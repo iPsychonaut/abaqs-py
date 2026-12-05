@@ -1,0 +1,34 @@
+ABAQS from input:	'input.gff3'
+before filtering
+
+Total records:	3
+Total genes:	1
+Total scaffolds:	1
+Total proteins:	2
+Total proteins with domains:	0
+Total unique domains:	0
+Protein lengths distribution factor:	0.0073
+Incomplete genes factor:	1.0000
+Transposable elements factor:	0.0000
+Isoforms count:	1
+Isoforms factor:	0.5000
+BUSCO duplicated factor:	0.2000
+BUSCO complete factor:	0.7500
+ABAQS score:	0.0580
+
+ABAQS after filtering
+
+Total records:	3
+Total genes:	1
+Total scaffolds:	1
+Total proteins:	1
+Total proteins with domains:	0
+Total unique domains:	0
+Protein lengths distribution factor:	0.0146
+Incomplete genes factor:	1.0000
+Transposable elements factor:	0.0000
+Isoforms count:	0
+Isoforms factor:	0.0000
+BUSCO duplicated factor:	0.2000
+BUSCO complete factor:	0.7500
+ABAQS score:	0.0987

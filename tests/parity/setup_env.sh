@@ -8,16 +8,34 @@
 # Usage:
 #   bash setup_env.sh
 #   ABAQS_ENV=myenv bash setup_env.sh     # install into a different/existing env
+#   ABAQS_JAVA_REV=02b5ba9772c3f8e5f2669cd1a590f95fab7796f4 bash setup_env.sh
 #
 set -euo pipefail
 
-ABAQS_JAVA_DIR="${ABAQS_JAVA_DIR:-/mnt/c/Users/theda/Desktop/abaqs-java}"
-ABAQS_PY_DIR="${ABAQS_PY_DIR:-/mnt/c/Users/theda/Desktop/abaqs-py}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=tests/parity/config.sh
+source "$SCRIPT_DIR/config.sh"
+ABAQS_PY_DIR="${ABAQS_PY_DIR:-$(cd "$SCRIPT_DIR/../.." && pwd)}"
 ABAQS_ENV="${ABAQS_ENV:-abaqs}"
 
 echo "==> Installing the JDK + Maven (apt) to build the Java jar…"
 sudo apt-get update
 sudo apt-get install -y openjdk-21-jdk maven tar gzip findutils gawk curl
+
+echo
+echo "==> Checking out Java reference $ABAQS_JAVA_REV…"
+mkdir -p "$ABAQS_PARITY_DIR"
+if ! git -C "$ABAQS_JAVA_DIR" rev-parse --git-dir >/dev/null 2>&1; then
+  [[ ! -e "$ABAQS_JAVA_DIR" ]] || {
+    echo "ERROR: not a git checkout: $ABAQS_JAVA_DIR" >&2
+    exit 2
+  }
+  git clone "$ABAQS_JAVA_REPO" "$ABAQS_JAVA_DIR"
+fi
+if ! git -C "$ABAQS_JAVA_DIR" cat-file -e "${ABAQS_JAVA_REV}^{commit}" 2>/dev/null; then
+  git -C "$ABAQS_JAVA_DIR" fetch origin "$ABAQS_JAVA_REV"
+fi
+git -C "$ABAQS_JAVA_DIR" checkout --detach "$ABAQS_JAVA_REV"
 
 echo
 echo "==> Building the Java jar…"
@@ -65,4 +83,4 @@ echo
 echo "==> Setup complete. Everything (abaqs + compleasm) lives in env '$ABAQS_ENV'."
 echo "    Run all three tests with:"
 echo "        conda activate $ABAQS_ENV"
-echo "        RAW_DIR=/mnt/c/Users/theda/Downloads bash run_all_tests.sh"
+echo "        RAW_DIR=/path/to/jgi/files bash $SCRIPT_DIR/run_all_tests.sh"

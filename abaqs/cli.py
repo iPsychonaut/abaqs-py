@@ -80,7 +80,7 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument('-o', '--output', metavar='FILE',
                    help='Output path for results (default: stdout)')
     p.add_argument('-og', '--output-gff', metavar='FILE',
-                   help='Write parsed GFF3 to this file')
+                   help='Write filtered GFF3 (TEs and non-longest isoforms removed)')
 
     # ---- Mapper patterns ----
     p.add_argument('-mg', '--gff3-protein-id-mapper',
@@ -108,10 +108,10 @@ def _build_parser() -> argparse.ArgumentParser:
                    help=f'Soft-masking detection function (default: {DEFAULT_MASKER_FUNCTION})')
     p.add_argument('-ndc', '--no-domain-masked-cutoff', type=float,
                    default=DEFAULT_NO_DOMAINS_CDS_MASKED_CUTOFF, metavar='FLOAT',
-                   help=f'CDS-masked cutoff for no-domain TE detection (default: {DEFAULT_NO_DOMAINS_CDS_MASKED_CUTOFF}; NaN = disabled)')
+                   help=f'CDS-masked cutoff for no-domain TE detection (default: {DEFAULT_NO_DOMAINS_CDS_MASKED_CUTOFF}; NaN = always TE)')
     p.add_argument('-sdc', '--suspected-domain-masked-cutoff', type=float,
                    default=DEFAULT_SUSPECTED_DOMAINS_MASKED_CUTOFF, metavar='FLOAT',
-                   help=f'CDS-masked cutoff for suspected-TE detection (default: NaN = always TE)')
+                   help=f'CDS-masked cutoff for suspected-only TE detection (default: {DEFAULT_SUSPECTED_DOMAINS_MASKED_CUTOFF}; NaN = always TE)')
     p.add_argument('-plb', '--protein-length-binning', type=int,
                    default=DEFAULT_PROTEIN_LENGTH_BINNING, metavar='INT',
                    help=f'Protein length bin size (default: {DEFAULT_PROTEIN_LENGTH_BINNING})')
@@ -165,14 +165,12 @@ def main(argv=None) -> None:
         verbose                       = args.verbose,
     )
 
-    # ---- Output GFF3 ----
+    # ---- Output filtered GFF3 ----
     if args.output_gff:
         import gzip as _gz
-        from abaqs.sequence import parse_gff3_file
-        gff3_out = parse_gff3_file(args.input_gff)
         opener = _gz.open if args.output_gff.endswith('.gz') else open
         with opener(args.output_gff, 'wt') as fh:
-            gff3_out.write_all(fh, fasta_width=args.fasta_width)
+            result.filtered_gff3.write_all(fh, fasta_width=args.fasta_width)
 
     # ---- Print result ----
     if args.output:
