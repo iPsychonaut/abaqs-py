@@ -1,0 +1,121 @@
+##gff-version 3
+#!gff-spec-version 1.21
+#!processor NCBI annotwriter
+#!genome-build Synth1
+##species https://www.ncbi.nlm.nih.gov/Taxonomy/Browser/wwwtax.cgi?id=1
+##sequence-region scaffold_1 1 36000
+scaffold_1	RefSeq	region	1	36000	.	+	.	ID=scaffold_1:1..36000;Dbxref=taxon:1;gbkey=Src;mol_type=genomic DNA
+scaffold_1	RefSeq	gene	201	563	.	+	.	ID=gene-SYN_00001;Dbxref=GeneID:9001;Name=SYN_00001;gbkey=Gene;gene_biotype=protein_coding;locus_tag=SYN_00001
+scaffold_1	RefSeq	mRNA	201	563	.	+	.	ID=rna-XM_000001.1;Parent=gene-SYN_00001;Dbxref=GeneID:9001%2CGenBank:XM_000001.1;Name=XM_000001.1;gbkey=mRNA;locus_tag=SYN_00001;product=hypothetical protein%2C variant 1
+scaffold_1	RefSeq	exon	201	563	.	+	.	ID=exon-XM_000001.1-1;Parent=rna-XM_000001.1;gbkey=mRNA
+scaffold_1	RefSeq	CDS	201	563	.	+	0	ID=cds-XP_000001.1;Parent=rna-XM_000001.1;Name=XP_000001.1;gbkey=CDS;protein_id=XP_000001.1
+scaffold_1	RefSeq	gene	714	1531	.	-	.	ID=gene-SYN_00002;Dbxref=GeneID:9002;Name=SYN_00002;gbkey=Gene;gene_biotype=protein_coding;locus_tag=SYN_00002
+scaffold_1	RefSeq	mRNA	714	1531	.	-	.	ID=rna-XM_000002.1;Parent=gene-SYN_00002;Dbxref=GeneID:9002%2CGenBank:XM_000002.1;Name=XM_000002.1;gbkey=mRNA;locus_tag=SYN_00002;product=hypothetical protein%2C variant 1
+scaffold_1	RefSeq	exon	1350	1531	.	-	.	ID=exon-XM_000002.1-1;Parent=rna-XM_000002.1;gbkey=mRNA
+scaffold_1	RefSeq	exon	921	1289	.	-	.	ID=exon-XM_000002.1-2;Parent=rna-XM_000002.1;gbkey=mRNA
+scaffold_1	RefSeq	exon	714	860	.	-	.	ID=exon-XM_000002.1-3;Parent=rna-XM_000002.1;gbkey=mRNA
+scaffold_1	RefSeq	CDS	1350	1491	.	-	0	ID=cds-XP_000002.1;Parent=rna-XM_000002.1;Name=XP_000002.1;gbkey=CDS;protein_id=XP_000002.1
+scaffold_1	RefSeq	CDS	921	1289	.	-	2	ID=cds-XP_000002.1;Parent=rna-XM_000002.1;Name=XP_000002.1;gbkey=CDS;protein_id=XP_000002.1
+scaffold_1	RefSeq	CDS	769	860	.	-	2	ID=cds-XP_000002.1;Parent=rna-XM_000002.1;Name=XP_000002.1;gbkey=CDS;protein_id=XP_000002.1
+scaffold_1	RefSeq	gene	2165	2614	.	-	.	ID=gene-SYN_00004;Dbxref=GeneID:9004;Name=SYN_00004;gbkey=Gene;gene_biotype=protein_coding;locus_tag=SYN_00004
+scaffold_1	RefSeq	mRNA	2165	2614	.	-	.	ID=rna-XM_000004.1;Parent=gene-SYN_00004;Dbxref=GeneID:9004%2CGenBank:XM_000004.1;Name=XM_000004.1;gbkey=mRNA;locus_tag=SYN_00004;product=hypothetical protein%2C variant 1
+scaffold_1	RefSeq	exon	2165	2614	.	-	.	ID=exon-XM_000004.1-1;Parent=rna-XM_000004.1;gbkey=mRNA
+scaffold_1	RefSeq	CDS	2165	2614	.	-	0	ID=cds-XP_000004.1;Parent=rna-XM_000004.1;Name=XP_000004.1;gbkey=CDS;protein_id=XP_000004.1
+scaffold_1	RefSeq	gene	3215	3694	.	+	.	ID=gene-SYN_00006;Dbxref=GeneID:9006;Name=SYN_00006;gbkey=Gene;gene_biotype=protein_coding;locus_tag=SYN_00006
+scaffold_1	RefSeq	mRNA	3215	3694	.	+	.	ID=rna-XM_000006.1;Parent=gene-SYN_00006;Dbxref=GeneID:9006%2CGenBank:XM_000006.1;Name=XM_000006.1;gbkey=mRNA;locus_tag=SYN_00006;product=hypothetical protein%2C variant 1
+scaffold_1	RefSeq	exon	3215	3239	.	+	.	ID=exon-XM_000006.1-1;Parent=rna-XM_000006.1;gbkey=mRNA
+scaffold_1	RefSeq	exon	3300	3694	.	+	.	ID=exon-XM_000006.1-2;Parent=rna-XM_000006.1;gbkey=mRNA
+scaffold_1	RefSeq	CDS	3215	3239	.	+	0	ID=cds-XP_000006.1;Parent=rna-XM_000006.1;Name=XP_000006.1;gbkey=CDS;protein_id=XP_000006.1
+scaffold_1	RefSeq	CDS	3300	3694	.	+	2	ID=cds-XP_000006.1;Parent=rna-XM_000006.1;Name=XP_000006.1;gbkey=CDS;protein_id=XP_000006.1
+scaffold_1	RefSeq	gene	3845	4204	.	-	.	ID=gene-SYN_00007;Dbxref=GeneID:9007;Name=SYN_00007;gbkey=Gene;gene_biotype=protein_coding;locus_tag=SYN_00007
+scaffold_1	RefSeq	mRNA	3845	4204	.	-	.	ID=rna-XM_000007.1;Parent=gene-SYN_00007;Dbxref=GeneID:9007%2CGenBank:XM_000007.1;Name=XM_000007.1;gbkey=mRNA;locus_tag=SYN_00007;product=hypothetical protein%2C variant 1
+scaffold_1	RefSeq	exon	3845	4204	.	-	.	ID=exon-XM_000007.1-1;Parent=rna-XM_000007.1;gbkey=mRNA
+scaffold_1	RefSeq	CDS	3845	4204	.	-	0	ID=cds-XP_000007.1;Parent=rna-XM_000007.1;Name=XP_000007.1;gbkey=CDS;protein_id=XP_000007.1
+scaffold_1	RefSeq	gene	7040	7324	.	+	.	ID=gene-SYN_00014;Dbxref=GeneID:9014;Name=SYN_00014;gbkey=Gene;gene_biotype=protein_coding;locus_tag=SYN_00014
+scaffold_1	RefSeq	mRNA	7040	7324	.	+	.	ID=rna-XM_000014.1;Parent=gene-SYN_00014;Dbxref=GeneID:9014%2CGenBank:XM_000014.1;Name=XM_000014.1;gbkey=mRNA;locus_tag=SYN_00014;product=hypothetical protein%2C variant 1
+scaffold_1	RefSeq	exon	7040	7324	.	+	.	ID=exon-XM_000014.1-1;Parent=rna-XM_000014.1;gbkey=mRNA
+scaffold_1	RefSeq	CDS	7040	7324	.	+	0	ID=cds-XP_000014.1;Parent=rna-XM_000014.1;Name=XP_000014.1;gbkey=CDS;protein_id=XP_000014.1
+scaffold_1	RefSeq	gene	7475	7849	.	-	.	ID=gene-SYN_00015;Dbxref=GeneID:9015;Name=SYN_00015;gbkey=Gene;gene_biotype=protein_coding;locus_tag=SYN_00015
+scaffold_1	RefSeq	mRNA	7475	7849	.	-	.	ID=rna-XM_000015.1;Parent=gene-SYN_00015;Dbxref=GeneID:9015%2CGenBank:XM_000015.1;Name=XM_000015.1;gbkey=mRNA;locus_tag=SYN_00015;product=hypothetical protein%2C variant 1
+scaffold_1	RefSeq	exon	7674	7849	.	-	.	ID=exon-XM_000015.1-1;Parent=rna-XM_000015.1;gbkey=mRNA
+scaffold_1	RefSeq	exon	7475	7613	.	-	.	ID=exon-XM_000015.1-2;Parent=rna-XM_000015.1;gbkey=mRNA
+scaffold_1	RefSeq	CDS	7674	7849	.	-	0	ID=cds-XP_000015.1;Parent=rna-XM_000015.1;Name=XP_000015.1;gbkey=CDS;protein_id=XP_000015.1
+scaffold_1	RefSeq	CDS	7475	7613	.	-	1	ID=cds-XP_000015.1;Parent=rna-XM_000015.1;Name=XP_000015.1;gbkey=CDS;protein_id=XP_000015.1
+scaffold_1	RefSeq	gene	9284	9555	.	+	.	ID=gene-SYN_00019;Dbxref=GeneID:9019;Name=SYN_00019;gbkey=Gene;gene_biotype=protein_coding;locus_tag=SYN_00019
+scaffold_1	RefSeq	mRNA	9284	9555	.	+	.	ID=rna-XM_000019.1;Parent=gene-SYN_00019;Dbxref=GeneID:9019%2CGenBank:XM_000019.1;Name=XM_000019.1;gbkey=mRNA;locus_tag=SYN_00019;product=hypothetical protein%2C variant 1
+scaffold_1	RefSeq	exon	9284	9481	.	+	.	ID=exon-XM_000019.1-1;Parent=rna-XM_000019.1;gbkey=mRNA
+scaffold_1	RefSeq	exon	9542	9555	.	+	.	ID=exon-XM_000019.1-2;Parent=rna-XM_000019.1;gbkey=mRNA
+scaffold_1	RefSeq	CDS	9284	9481	.	+	2	ID=cds-XP_000019.1;Parent=rna-XM_000019.1;Name=XP_000019.1;gbkey=CDS;protein_id=XP_000019.1
+scaffold_1	RefSeq	CDS	9542	9555	.	+	2	ID=cds-XP_000019.1;Parent=rna-XM_000019.1;Name=XP_000019.1;gbkey=CDS;protein_id=XP_000019.1
+scaffold_1	RefSeq	gene	10952	11791	.	+	.	ID=gene-SYN_00023;Dbxref=GeneID:9023;Name=SYN_00023;gbkey=Gene;gene_biotype=protein_coding;locus_tag=SYN_00023
+scaffold_1	RefSeq	mRNA	10952	11791	.	+	.	ID=rna-XM_000023.1;Parent=gene-SYN_00023;Dbxref=GeneID:9023%2CGenBank:XM_000023.1;Name=XM_000023.1;gbkey=mRNA;locus_tag=SYN_00023;product=hypothetical protein%2C variant 1
+scaffold_1	RefSeq	exon	10952	11056	.	+	.	ID=exon-XM_000023.1-1;Parent=rna-XM_000023.1;gbkey=mRNA
+scaffold_1	RefSeq	exon	11117	11309	.	+	.	ID=exon-XM_000023.1-2;Parent=rna-XM_000023.1;gbkey=mRNA
+scaffold_1	RefSeq	exon	11370	11791	.	+	.	ID=exon-XM_000023.1-3;Parent=rna-XM_000023.1;gbkey=mRNA
+scaffold_1	RefSeq	CDS	10952	11056	.	+	0	ID=cds-XP_000023.1;Parent=rna-XM_000023.1;Name=XP_000023.1;gbkey=CDS;protein_id=XP_000023.1
+scaffold_1	RefSeq	CDS	11117	11309	.	+	0	ID=cds-XP_000023.1;Parent=rna-XM_000023.1;Name=XP_000023.1;gbkey=CDS;protein_id=XP_000023.1
+scaffold_1	RefSeq	CDS	11370	11791	.	+	2	ID=cds-XP_000023.1;Parent=rna-XM_000023.1;Name=XP_000023.1;gbkey=CDS;protein_id=XP_000023.1
+scaffold_1	RefSeq	mRNA	10952	11791	.	+	.	ID=rna-XM_000023.2;Parent=gene-SYN_00023;Dbxref=GeneID:9023%2CGenBank:XM_000023.2;Name=XM_000023.2;gbkey=mRNA;locus_tag=SYN_00023;product=hypothetical protein%2C variant 2
+scaffold_1	RefSeq	exon	10952	11056	.	+	.	ID=exon-XM_000023.2-1;Parent=rna-XM_000023.2;gbkey=mRNA
+scaffold_1	RefSeq	exon	11370	11791	.	+	.	ID=exon-XM_000023.2-2;Parent=rna-XM_000023.2;gbkey=mRNA
+scaffold_1	RefSeq	CDS	10952	11056	.	+	0	ID=cds-XP_000023.2;Parent=rna-XM_000023.2;Name=XP_000023.2;gbkey=CDS;protein_id=XP_000023.2
+scaffold_1	RefSeq	CDS	11370	11791	.	+	0	ID=cds-XP_000023.2;Parent=rna-XM_000023.2;Name=XP_000023.2;gbkey=CDS;protein_id=XP_000023.2
+scaffold_1	RefSeq	gene	11942	12451	.	-	.	ID=gene-SYN_00024;Dbxref=GeneID:9024;Name=SYN_00024;gbkey=Gene;gene_biotype=protein_coding;locus_tag=SYN_00024
+scaffold_1	RefSeq	mRNA	11942	12451	.	-	.	ID=rna-XM_000024.1;Parent=gene-SYN_00024;Dbxref=GeneID:9024%2CGenBank:XM_000024.1;Name=XM_000024.1;gbkey=mRNA;locus_tag=SYN_00024;product=hypothetical protein%2C variant 1
+scaffold_1	RefSeq	exon	12404	12451	.	-	.	ID=exon-XM_000024.1-1;Parent=rna-XM_000024.1;gbkey=mRNA
+scaffold_1	RefSeq	exon	11942	12343	.	-	.	ID=exon-XM_000024.1-2;Parent=rna-XM_000024.1;gbkey=mRNA
+scaffold_1	RefSeq	CDS	12404	12451	.	-	0	ID=cds-XP_000024.1;Parent=rna-XM_000024.1;Name=XP_000024.1;gbkey=CDS;protein_id=XP_000024.1
+scaffold_1	RefSeq	CDS	11942	12343	.	-	0	ID=cds-XP_000024.1;Parent=rna-XM_000024.1;Name=XP_000024.1;gbkey=CDS;protein_id=XP_000024.1
+scaffold_1	RefSeq	mRNA	11942	12451	.	-	.	ID=rna-XM_000024.2;Parent=gene-SYN_00024;Dbxref=GeneID:9024%2CGenBank:XM_000024.2;Name=XM_000024.2;gbkey=mRNA;locus_tag=SYN_00024;product=hypothetical protein%2C variant 2
+scaffold_1	RefSeq	exon	12398	12451	.	-	.	ID=exon-XM_000024.2-1;Parent=rna-XM_000024.2;gbkey=mRNA
+scaffold_1	RefSeq	exon	11942	12337	.	-	.	ID=exon-XM_000024.2-2;Parent=rna-XM_000024.2;gbkey=mRNA
+scaffold_1	RefSeq	CDS	12398	12451	.	-	0	ID=cds-XP_000024.2;Parent=rna-XM_000024.2;Name=XP_000024.2;gbkey=CDS;protein_id=XP_000024.2
+scaffold_1	RefSeq	CDS	11942	12337	.	-	0	ID=cds-XP_000024.2;Parent=rna-XM_000024.2;Name=XP_000024.2;gbkey=CDS;protein_id=XP_000024.2
+scaffold_1	RefSeq	gene	14054	14653	.	+	.	ID=gene-SYN_00027;Dbxref=GeneID:9027;Name=SYN_00027;gbkey=Gene;gene_biotype=protein_coding;locus_tag=SYN_00027
+scaffold_1	RefSeq	mRNA	14054	14653	.	+	.	ID=rna-XM_000027.1;Parent=gene-SYN_00027;Dbxref=GeneID:9027%2CGenBank:XM_000027.1;Name=XM_000027.1;gbkey=mRNA;locus_tag=SYN_00027;product=hypothetical protein%2C variant 1
+scaffold_1	RefSeq	exon	14054	14653	.	+	.	ID=exon-XM_000027.1-1;Parent=rna-XM_000027.1;gbkey=mRNA
+scaffold_1	RefSeq	CDS	14054	14653	.	+	0	ID=cds-XP_000027.1;Parent=rna-XM_000027.1;Name=XP_000027.1;gbkey=CDS;protein_id=XP_000027.1
+scaffold_1	RefSeq	gene	14114	14563	.	+	.	ID=gene-SYN_00028;Dbxref=GeneID:9028;Name=SYN_00028;gbkey=Gene;gene_biotype=protein_coding;locus_tag=SYN_00028
+scaffold_1	RefSeq	mRNA	14114	14563	.	+	.	ID=rna-XM_000028.1;Parent=gene-SYN_00028;Dbxref=GeneID:9028%2CGenBank:XM_000028.1;Name=XM_000028.1;gbkey=mRNA;locus_tag=SYN_00028;product=hypothetical protein%2C variant 1
+scaffold_1	RefSeq	exon	14114	14563	.	+	.	ID=exon-XM_000028.1-1;Parent=rna-XM_000028.1;gbkey=mRNA
+scaffold_1	RefSeq	CDS	14114	14563	.	+	0	ID=cds-XP_000028.1;Parent=rna-XM_000028.1;Name=XP_000028.1;gbkey=CDS;protein_id=XP_000028.1
+##sequence-region scaffold_2 1 24000
+scaffold_2	RefSeq	region	1	24000	.	+	.	ID=scaffold_2:1..24000;Dbxref=taxon:1;gbkey=Src;mol_type=genomic DNA
+scaffold_2	RefSeq	gene	201	530	.	+	.	ID=gene-SYN_00045;Dbxref=GeneID:9045;Name=SYN_00045;gbkey=Gene;gene_biotype=protein_coding;locus_tag=SYN_00045
+scaffold_2	RefSeq	mRNA	201	530	.	+	.	ID=rna-XM_000045.1;Parent=gene-SYN_00045;Dbxref=GeneID:9045%2CGenBank:XM_000045.1;Name=XM_000045.1;gbkey=mRNA;locus_tag=SYN_00045;product=hypothetical protein%2C variant 1
+scaffold_2	RefSeq	exon	201	530	.	+	.	ID=exon-XM_000045.1-1;Parent=rna-XM_000045.1;gbkey=mRNA
+scaffold_2	RefSeq	CDS	201	530	.	+	0	ID=cds-XP_000045.1;Parent=rna-XM_000045.1;Name=XP_000045.1;gbkey=CDS;protein_id=XP_000045.1
+scaffold_2	RefSeq	gene	681	1115	.	-	.	ID=gene-SYN_00048;Dbxref=GeneID:9048;Name=SYN_00048;gbkey=Gene;gene_biotype=protein_coding;locus_tag=SYN_00048
+scaffold_2	RefSeq	mRNA	681	1115	.	-	.	ID=rna-XM_000048.1;Parent=gene-SYN_00048;Dbxref=GeneID:9048%2CGenBank:XM_000048.1;Name=XM_000048.1;gbkey=mRNA;locus_tag=SYN_00048;product=hypothetical protein%2C variant 1
+scaffold_2	RefSeq	exon	828	1115	.	-	.	ID=exon-XM_000048.1-1;Parent=rna-XM_000048.1;gbkey=mRNA
+scaffold_2	RefSeq	exon	681	767	.	-	.	ID=exon-XM_000048.1-2;Parent=rna-XM_000048.1;gbkey=mRNA
+scaffold_2	RefSeq	CDS	828	1115	.	-	0	ID=cds-XP_000048.1;Parent=rna-XM_000048.1;Name=XP_000048.1;gbkey=CDS;protein_id=XP_000048.1
+scaffold_2	RefSeq	CDS	681	767	.	-	0	ID=cds-XP_000048.1;Parent=rna-XM_000048.1;Name=XP_000048.1;gbkey=CDS;protein_id=XP_000048.1
+scaffold_2	RefSeq	gene	1266	2645	.	+	.	ID=gene-SYN_00051;Dbxref=GeneID:9051;Name=SYN_00051;gbkey=Gene;gene_biotype=protein_coding;locus_tag=SYN_00051
+scaffold_2	RefSeq	mRNA	1266	2645	.	+	.	ID=rna-XM_000051.1;Parent=gene-SYN_00051;Dbxref=GeneID:9051%2CGenBank:XM_000051.1;Name=XM_000051.1;gbkey=mRNA;locus_tag=SYN_00051;product=hypothetical protein%2C variant 1
+scaffold_2	RefSeq	exon	1266	1820	.	+	.	ID=exon-XM_000051.1-1;Parent=rna-XM_000051.1;gbkey=mRNA
+scaffold_2	RefSeq	exon	1881	2184	.	+	.	ID=exon-XM_000051.1-2;Parent=rna-XM_000051.1;gbkey=mRNA
+scaffold_2	RefSeq	exon	2245	2541	.	+	.	ID=exon-XM_000051.1-3;Parent=rna-XM_000051.1;gbkey=mRNA
+scaffold_2	RefSeq	exon	2602	2645	.	+	.	ID=exon-XM_000051.1-4;Parent=rna-XM_000051.1;gbkey=mRNA
+scaffold_2	RefSeq	CDS	1266	1820	.	+	0	ID=cds-XP_000051.1;Parent=rna-XM_000051.1;Name=XP_000051.1;gbkey=CDS;protein_id=XP_000051.1
+scaffold_2	RefSeq	CDS	1881	2184	.	+	0	ID=cds-XP_000051.1;Parent=rna-XM_000051.1;Name=XP_000051.1;gbkey=CDS;protein_id=XP_000051.1
+scaffold_2	RefSeq	CDS	2245	2541	.	+	2	ID=cds-XP_000051.1;Parent=rna-XM_000051.1;Name=XP_000051.1;gbkey=CDS;protein_id=XP_000051.1
+scaffold_2	RefSeq	CDS	2602	2645	.	+	2	ID=cds-XP_000051.1;Parent=rna-XM_000051.1;Name=XP_000051.1;gbkey=CDS;protein_id=XP_000051.1
+scaffold_2	RefSeq	pseudogene	15623	15922	.	+	.	ID=gene-SYN_P0001;Name=SYN_P0001;gbkey=Gene;gene_biotype=pseudogene;pseudo=true
+scaffold_2	RefSeq	exon	15623	15922	.	+	.	ID=id-SYN_P0001;Parent=gene-SYN_P0001;gbkey=exon;pseudo=true
+scaffold_2	RefSeq	gene	16123	16422	.	-	.	ID=gene-SYN_M0001;Name=SYN_M0001;gbkey=Gene;gene_biotype=protein_coding
+scaffold_2	RefSeq	CDS	16123	16422	.	-	0	ID=cds-YP_000001.1;Parent=gene-SYN_M0001;gbkey=CDS;transl_table=4
+scaffold_2	RefSeq	gene	16623	17022	.	+	.	ID=gene-SYN_L0001;Name=SYN_L0001;gbkey=Gene;gene_biotype=lncRNA
+scaffold_2	RefSeq	lnc_RNA	16623	17022	.	+	.	ID=rna-XR_000001.1;Parent=gene-SYN_L0001;gbkey=ncRNA
+scaffold_2	RefSeq	exon	16623	17022	.	+	.	ID=exon-XR_000001.1-1;Parent=rna-XR_000001.1;gbkey=ncRNA
+scaffold_2	RefSeq	gene	<17223	17295	.	+	.	ID=gene-SYN_T0001;Name=SYN_T0001;gbkey=Gene;gene_biotype=tRNA;partial=true
+scaffold_2	RefSeq	tRNA	<17223	17295	.	+	.	ID=rna-SYN_T0001;Parent=gene-SYN_T0001;gbkey=tRNA;product=tRNA-Ala
+scaffold_2	RefSeq	exon	17223	17295	.	+	.	ID=exon-SYN_T0001-1;Parent=rna-SYN_T0001;gbkey=tRNA
+##sequence-region scaffold_3 1 2500
+scaffold_3	RefSeq	region	1	2500	.	+	.	ID=scaffold_3:1..2500;Dbxref=taxon:1;gbkey=Src;mol_type=genomic DNA
+scaffold_3	RefSeq	gene	201	680	.	+	.	ID=gene-SYN_00058;Dbxref=GeneID:9058;Name=SYN_00058;gbkey=Gene;gene_biotype=protein_coding;locus_tag=SYN_00058
+scaffold_3	RefSeq	mRNA	201	680	.	+	.	ID=rna-XM_000058.1;Parent=gene-SYN_00058;Dbxref=GeneID:9058%2CGenBank:XM_000058.1;Name=XM_000058.1;gbkey=mRNA;locus_tag=SYN_00058;product=hypothetical protein%2C variant 1
+scaffold_3	RefSeq	exon	201	680	.	+	.	ID=exon-XM_000058.1-1;Parent=rna-XM_000058.1;gbkey=mRNA
+scaffold_3	RefSeq	CDS	201	680	.	+	0	ID=cds-XP_000058.1;Parent=rna-XM_000058.1;Name=XP_000058.1;gbkey=CDS;protein_id=XP_000058.1
+##sequence-region scaffold_4 1 1200
+scaffold_4	RefSeq	region	1	1200	.	+	.	ID=scaffold_4:1..1200;Dbxref=taxon:1;gbkey=Src;mol_type=genomic DNA

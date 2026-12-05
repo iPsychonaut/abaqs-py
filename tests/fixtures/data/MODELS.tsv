@@ -1,0 +1,79 @@
+gene	mRNA	proteinId	scaffold	strand	cds_nt	mask	domains	note
+gene_1	mRNA_1	101	scaffold_1	+	363	0	PF00069	complete, single exon, regular domain
+gene_2	mRNA_2	102	scaffold_1	-	603	0	PF00005,PF00069	complete, 3 exons, UTRs, minus strand
+gene_3	mRNA_3	103	scaffold_1	+	273	0	-	complete, 2 exons, no domains, unmasked
+gene_4	mRNA_4	104	scaffold_1	-	450	0.5	-	no domains, CDS 50% masked: TE by no-domain rule
+gene_5	mRNA_5	105	scaffold_1	+	300	0.2	-	no domains, CDS exactly 20% masked: not TE (strict >)
+gene_6	mRNA_6	106	scaffold_1	+	420	0	PF00078,PF00069	TE domain plus regular domain, unmasked: TE
+gene_7	mRNA_7	107	scaffold_1	-	360	0.95	PF00023	suspected domain only, 95% masked: TE
+gene_8	mRNA_8	108	scaffold_1	+	330	0.5	PF00023	suspected domain only, 50% masked: not TE
+gene_9	mRNA_9	109	scaffold_1	+	390	1	PF00023,PF00069	suspected plus regular domain, fully masked: not TE
+gene_10	mRNA_10	110	scaffold_1	-	270	1	PF00005	regular domain only, fully masked: not TE
+gene_11	mRNA_11	111	scaffold_1	+	300	0.9	PF00046	suspected only, exactly 90% masked: not TE (strict >)
+gene_12	mRNA_12	112	scaffold_1	+	240	1	PF00023,PF00046	two suspected domains, fully masked: TE
+gene_13	mRNA_13	113	scaffold_1	-	255	0	PF00665,PF00023	TE domain plus suspected domain, unmasked: TE
+gene_14	mRNA_14	114	scaffold_1	+	285	0	-	no start codon: incomplete
+gene_15	mRNA_15	115	scaffold_1	-	315	0	-	no stop codon: incomplete
+gene_16	mRNA_16	116	scaffold_1	+	345	0	-	internal stop codon: complete in Java (loop never fires)
+gene_17	mRNA_17	117	scaffold_1	+	225	0	-	no ATG but start_codon feature: complete
+gene_18	mRNA_18	118	scaffold_1	-	264	0	-	no stop in CDS but stop_codon feature: complete
+gene_19	mRNA_19	119	scaffold_1	+	212	0	-	phase 2 on first CDS then ATG: complete only with phase handling
+gene_20	mRNA_20	120	scaffold_1	-	298	0	-	phase 1 on first CDS, minus strand, 3 exons, no ATG: incomplete
+gene_21	mRNA_21	121	scaffold_1	+	180	0	-	no start and no stop: incomplete
+gene_22	mRNA_22	122	scaffold_1	+	198	0	-	N bases inside CDS: x residues
+gene_23	mRNA_23a	123	scaffold_1	+	720	0	PF00069	multi-mRNA gene, isoform a (longest), 3 exons
+gene_23	mRNA_23b	124	scaffold_1	+	527	0	-	multi-mRNA gene, isoform b skips exon 2 (shorter)
+gene_24	mRNA_24a	125	scaffold_1	-	450	0	-	multi-mRNA gene, tie: isoform a
+gene_24	mRNA_24b	126	scaffold_1	-	450	0	-	multi-mRNA gene, tie: isoform b, same CDS length, shifted intron
+gene_25	mRNA_25a	127	scaffold_1	+	210	0	-	multi-mRNA gene, mRNAs do not overlap: a
+gene_25	mRNA_25b	128	scaffold_1	+	192	0	-	multi-mRNA gene, mRNAs do not overlap: b
+gene_26	mRNA_26a	129	scaffold_1	+	540	0	-	three isoforms: a (longest)
+gene_26	mRNA_26b	130	scaffold_1	+	300	0	-	three isoforms: b, 100 aa
+gene_26	mRNA_26c	131	scaffold_1	+	420	0	-	three isoforms: c, 140 aa
+gene_27	mRNA_27	132	scaffold_1	+	600	0	-	overlap pair, longer member
+gene_28	mRNA_28	133	scaffold_1	+	450	0	-	overlap pair, shorter member (150 aa), overlap > 0.25
+gene_29	mRNA_29	134	scaffold_1	-	480	0	-	overlap tie pair, member 1
+gene_30	mRNA_30	135	scaffold_1	-	480	0	-	overlap tie pair, member 2, same protein length
+gene_31	mRNA_31	136	scaffold_1	+	450	0	-	small overlap pair, member 1
+gene_32	mRNA_32	137	scaffold_1	+	450	0	-	small overlap pair, member 2, overlap < 0.25: not isoforms
+gene_33	mRNA_33	138	scaffold_1	+	420	0	-	opposite strand overlap, plus member
+gene_34	mRNA_34	139	scaffold_1	-	414	0	-	opposite strand overlap, minus member: not isoforms
+gene_35	mRNA_35	140	scaffold_1	-	1002	0	-	chain, member 1 (1002 nt)
+gene_36	mRNA_36	141	scaffold_1	-	801	0	-	chain, member 2 (801 nt)
+gene_37	mRNA_37	142	scaffold_1	-	699	0	-	chain, member 3 (699 nt)
+gene_38	mRNA_38	143	scaffold_1	+	900	0	-	low-overlap third party cluster: A (900 nt)
+gene_39	mRNA_39	144	scaffold_1	+	840	0	-	third party cluster: B, inside A
+gene_40	mRNA_40	145	scaffold_1	+	900	0	-	third party cluster: C, overlaps A by 90 nt
+gene_41	mRNA_41	146	scaffold_1	+	660	0	PF00078	TE and longest of an overlap group
+gene_42	mRNA_42	147	scaffold_1	+	390	0	-	non-TE, shorter member of a group whose longest is a TE
+gene_43	mRNA_43	148	scaffold_1	-	630	0	-	non-TE longest of an overlap group
+gene_44	mRNA_44	149	scaffold_1	-	360	0	PF00665	TE, shorter member of an overlap group
+gene_45	mRNA_45	150	scaffold_2	+	330	0	PF00069	plain model on scaffold_2 plus strand
+gene_48	mRNA_48	151	scaffold_2	-	375	0	-	plain model on scaffold_2 minus strand
+gene_51	mRNA_51	152	scaffold_2	+	1200	0	PF00069,PF00005	long protein, 4 exons
+gene_52	mRNA_52	153	scaffold_2	-	99	0	-	short protein
+gene_53	mRNA_53	154	scaffold_2	+	750	0	pf00069	complete, lower-case domain id in table
+gene_60	mRNA_60	155	scaffold_2	+	360	0	-	tie pair 60/61, member 1
+gene_61	mRNA_61	156	scaffold_2	+	360	0	-	tie pair 60/61, member 2, same protein length
+gene_62	mRNA_62	157	scaffold_2	-	366	0	-	tie pair 62/63, member 1
+gene_63	mRNA_63	158	scaffold_2	-	366	0	-	tie pair 62/63, member 2, same protein length
+gene_64	mRNA_64	159	scaffold_2	+	372	0	-	tie pair 64/65, member 1
+gene_65	mRNA_65	160	scaffold_2	+	372	0	-	tie pair 64/65, member 2, same protein length
+gene_66	mRNA_66	161	scaffold_2	-	378	0	-	tie pair 66/67, member 1
+gene_67	mRNA_67	162	scaffold_2	-	378	0	-	tie pair 66/67, member 2, same protein length
+gene_68	mRNA_68	163	scaffold_2	+	384	0	-	tie pair 68/69, member 1
+gene_69	mRNA_69	164	scaffold_2	+	384	0	-	tie pair 68/69, member 2, same protein length
+gene_70	mRNA_70	165	scaffold_2	-	390	0	-	tie pair 70/71, member 1
+gene_71	mRNA_71	166	scaffold_2	-	390	0	-	tie pair 70/71, member 2, same protein length
+gene_72	mRNA_72	167	scaffold_2	+	396	0	-	tie pair 72/73, member 1
+gene_73	mRNA_73	168	scaffold_2	+	396	0	-	tie pair 72/73, member 2, same protein length
+gene_74	mRNA_74	169	scaffold_2	-	402	0	-	tie pair 74/75, member 1
+gene_75	mRNA_75	170	scaffold_2	-	402	0	-	tie pair 74/75, member 2, same protein length
+gene_76	mRNA_76a	171	scaffold_2	+	360	0	-	three-way tie: a
+gene_76	mRNA_76b	172	scaffold_2	+	360	0	-	three-way tie: b
+gene_76	mRNA_76c	173	scaffold_2	+	360	0	-	three-way tie: c
+gene_49	mRNA_49	174	scaffold_2	-	510	0	-	end-of-strand overlap pair, no CDS-less mRNA on this strand: 1
+gene_50	mRNA_50	175	scaffold_2	-	420	0	-	end-of-strand overlap pair, no CDS-less mRNA on this strand: 2
+gene_46	mRNA_46	176	scaffold_2	+	510	0	-	end-of-strand overlap pair on a strand with a CDS-less mRNA: 1
+gene_47	mRNA_47	177	scaffold_2	+	420	0	-	end-of-strand overlap pair on a strand with a CDS-less mRNA: 2
+gene_58	mRNA_58	178	scaffold_3	+	480	0	PF00078	only model on scaffold_3, TE: scaffold drops after filtering
