@@ -5,12 +5,18 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "abaqs"
 version = "1.0.0"
-description = "Accuracy-Based Annotation Quality Score — Python 3 port of the MycoCosm/JGI Java tool"
+description = "Accuracy-Based Annotation Quality Score: Python 3 port of the MycoCosm/JGI Java tool"
 readme = "README.md"
 requires-python = ">=3.9"
 license = {text = "BSD-3-Clause"}
 dependencies = [
     "biopython>=1.79",   # used for future BioPython integration; core algorithms use stdlib only
+]
+
+[project.optional-dependencies]
+test = [
+    "pytest>=7",
+    "openpyxl>=3.1",     # only for tests/published/export_tables.py
 ]
 
 [project.scripts]
