@@ -1,0 +1,6 @@
+##gff-version 3
+scaf	test	gene	1	30	.	+	.	ID=g1
+scaf	test	mRNA	1	12	.	+	.	ID=m1;Parent=g1;proteinId=1
+scaf	test	CDS	1	12	.	+	0	ID=c1;Parent=m1
+scaf	test	mRNA	1	24	.	+	.	ID=m2;Parent=g1;proteinId=2
+scaf	test	CDS	1	24	.	+	0	ID=c2;Parent=m2

@@ -9,14 +9,12 @@ Mirrors:
   org.mycocosm.abaqs.main.PfamDomain          (collapsed to plain strings)
 
 Public entry point:
-    compute_abaqs(...)  →  ABAQSResult
+    compute_abaqs(...)  →  ABAQSRunResult (before and after filtering)
 
 Intentional divergences from Java (Python is more correct or more compatible):
-  - A1: Pfam IDs are compared case-insensitively (uppercased before set lookup).
-        Java's PfamDomain.equals is case-sensitive, so a Pfam list of "PF00078"
-        will not match a domains file emitting "pf00078" in Java.
+  - A1: Pfam IDs are normalized to uppercase on both input paths.
   - A2: mRNAs with no associated protein are silently skipped from the
-        incomplete-genes factor (Java would NullPointerException).
+        incomplete-genes numerator, while retained in its denominator.
   - A3/A4: GFF3 mapper accepts both bare attribute names and Java's
         ``column:attr:pattern->template`` form; FASTA mapper supports named
         groups and the ``<<CI,DA`` flag-suffix syntax. Java named-group syntax
@@ -54,7 +52,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, Optional, Set
 
-from abaqs.features import Feature, FeaturePair, FeatureTrack
 from abaqs.sequence import (
     GFF3Data, Gff3Record, Gff3RecordCategory, Gff3Type,
     GeneCode,
@@ -73,7 +70,7 @@ DEFAULT_GFF3_PROTEIN_ID_ATTR         = 'proteinId'
 DEFAULT_ISOFORMS_MIN_OVERLAP         = 0.25
 DEFAULT_MASKER_FUNCTION              = 'TO_LOWER_CASE'
 DEFAULT_NO_DOMAINS_CDS_MASKED_CUTOFF = 0.20
-DEFAULT_SUSPECTED_DOMAINS_MASKED_CUTOFF = float('nan')  # NaN = always TE
+DEFAULT_SUSPECTED_DOMAINS_MASKED_CUTOFF = 0.90
 DEFAULT_PROTEIN_LENGTH_BINNING       = 5
 DEFAULT_GENE_CODE_ID                 = 1
 # BUSCO/compleasm auto-discovery + auto-run (Python extension, not in Java)
@@ -429,7 +426,7 @@ class GeneRecord:
 
 @dataclass
 class ABAQSResult:
-    """All computed factors and the final score."""
+    """Counts, factors, and final score for one filtering state."""
     abaqs_score:               float
     protein_length_dist_factor: float
     incomplete_genes_factor:    float
@@ -443,6 +440,15 @@ class ABAQSResult:
     total_proteins:             int
     proteins_with_domains:      int
     unique_domains:             int
+    isoforms_count:             int = 0
+
+
+@dataclass
+class ABAQSRunResult:
+    """Modern ABAQS two-pass result and its filtered annotation."""
+    before_filtering: ABAQSResult
+    after_filtering:  ABAQSResult
+    filtered_gff3:    GFF3Data
 
 
 # ---------------------------------------------------------------------------
@@ -612,7 +618,7 @@ def _load_proteins_fasta(path: str, id_mapper) -> Dict[str, ProteinRecord]:
     with opener(path, 'rt') as fh:
         for line in fh:
             line = line.rstrip('\n\r')
-            if line.startswith('>'):
+            if line.startswith(('>', ';')):
                 _flush()
                 parts = line[1:].split(None, 1)
                 current_id    = parts[0] if parts else ''
@@ -625,19 +631,28 @@ def _load_proteins_fasta(path: str, id_mapper) -> Dict[str, ProteinRecord]:
     return proteins
 
 
+def _is_coding_mrna(rec: Gff3Record) -> bool:
+    return (rec.type == Gff3Type.mRNA
+            and rec.parent is not None and rec.parent.type == Gff3Type.gene
+            and any(c.type == Gff3Type.CDS for c in rec.children))
+
+
 def _translate_proteins(gff3: GFF3Data, id_mapper, gene_code: GeneCode,
                         verbose: bool = False) -> Dict[str, ProteinRecord]:
-    """Translate CDS from GFF3 using *gene_code*."""
+    """Translate eligible gene→mRNA→CDS models using *gene_code*."""
     log.info("Translating proteins using gene code '%s' (%d)",
              gene_code.names[0], gene_code.id)
     proteins: Dict[str, ProteinRecord] = {}
-    for mrna in gff3.get_records_by_predicate(lambda r: r.type == Gff3Type.mRNA):
+    for mrna in gff3.get_records_by_predicate(_is_coding_mrna):
         scaffold_seq = gff3.scaffolds.get(mrna.seqid)
         if scaffold_seq is None:
-            continue
+            raise ValueError(f"Scaffold '{mrna.seqid}' is missing for '{mrna.id}'")
         seq, overhang = mrna.get_translated_aminoacid_sequence(scaffold_seq, gene_code)
         pid = id_mapper(mrna)
         if pid is None:
+            continue
+        if not seq:
+            log.warning("Skipping empty translation for '%s'", mrna.id)
             continue
         if verbose and overhang:
             log.warning("GFF record '%s' has overhang after translation: '%s'",
@@ -764,25 +779,21 @@ def _is_transposable_element(
     no_domain_cutoff: float,
     suspected_cutoff: float,
 ) -> bool:
-    """Classify a gene model as a transposable element.
+    """Classify a gene model using current-main ABAQS TE rules.
 
-    Mirrors ABAQS.isTransposableElement().
-    Rules (in order):
-      a. Any domain in known TE list → TE
-      c. Suspected TE domain AND (cutoff is NaN OR masked > cutoff) → TE
-    Rule (b) from the Java source — "no domains AND CDS masking > cutoff" —
-    is commented out in Java and not implemented here. The
-    ``no_domain_cds_masked_cutoff`` parameter is accepted but unused.
+    A known TE domain is sufficient. Domain-free models use the no-domain
+    masking cutoff. Suspected domains require both the masking cutoff and the
+    absence of every other, non-suspected domain.
     """
-    if domains:
-        # Rule a
-        if any(d in te_domains for d in domains):
-            return True
-        # Rule c (suspected)
-        if any(d in suspected_te_domains for d in domains):
-            if math.isnan(suspected_cutoff) or portion_cds_masked > suspected_cutoff:
-                return True
-    return False
+    if not domains:
+        return (math.isnan(no_domain_cutoff)
+                or portion_cds_masked > no_domain_cutoff)
+    if any(d in te_domains for d in domains):
+        return True
+    return (not any(d not in suspected_te_domains for d in domains)
+            and any(d in suspected_te_domains for d in domains)
+            and (math.isnan(suspected_cutoff)
+                 or portion_cds_masked > suspected_cutoff))
 
 
 def _create_gene_records(
@@ -803,9 +814,10 @@ def _create_gene_records(
     records: Dict[str, GeneRecord] = {}
 
     for gene_rec in gff3.records:
-        if gene_rec.category != Gff3RecordCategory.regular:
+        if (gene_rec.category != Gff3RecordCategory.regular
+                or gene_rec.type != Gff3Type.gene):
             continue
-        mrnas = gene_rec.get_all_by_predicate(lambda r: r.type == Gff3Type.mRNA)
+        mrnas = gene_rec.get_all_by_predicate(_is_coding_mrna)
 
         # Gene-level CDS span (across all isoforms, matching Java behaviour)
         all_cds = gene_rec.get_all_by_predicate(lambda r: r.type == Gff3Type.CDS)
@@ -840,16 +852,17 @@ def _create_gene_records(
 
 
 def _compute_incomplete_genes_factor(gene_records: Dict[str, GeneRecord]) -> float:
-    """Fraction of genes that start with M and end with *.
-
-    Returns 1 - incomplete_fraction.
-    Mirrors ABAQS.computeIncompleteGenesFactor().
-    """
+    """Return one minus the fraction with missing starts/stops or inner stops."""
     incomplete = 0
     for gr in gene_records.values():
         if gr.protein and gr.protein.sequence:
-            seq = gr.protein.sequence
-            if seq[0] != 'M' or seq[-1] != '*':
+            seq = gr.protein.sequence.upper()
+            has_start = seq[0] == 'M' or any(
+                c.type == Gff3Type.start_codon for c in gr.mrna.children)
+            has_stop = seq[-1] == '*' or any(
+                c.type == Gff3Type.stop_codon for c in gr.mrna.children)
+            # Fix upstream's protein[0] typo by actually inspecting inner residues.
+            if not has_start or not has_stop or '*' in seq[1:-1]:
                 incomplete += 1
     log.info("Found %d incomplete genes", incomplete)
     return 1.0 - incomplete / len(gene_records) if gene_records else 1.0
@@ -864,50 +877,6 @@ def _compute_te_factor(gene_records: Dict[str, GeneRecord]) -> float:
                    if gr.detected_transposable_element)
     log.info("Found %d TE/suspected TE", te_count)
     return te_count / len(gene_records) if gene_records else 0.0
-
-
-def _compute_isoforms_factor(
-    gff3: GFF3Data,
-    gene_records: Dict[str, GeneRecord],
-    isoforms_min_overlap: float,
-) -> float:
-    """Isoform factor: (gff3_isoform_genes + discovered_overlapping) / total_mRNAs.
-
-    Mirrors ABAQS.computeIsoformsFactor().
-    """
-    track = FeatureTrack.create_from_gff3(gff3, 'gff3Data', model=True)
-    self_mapping = FeatureTrack.map_two_tracks_by_position_overlap(
-        track, track, FeaturePair.compare_by_overlap_desc
-    )
-
-    # GFF3-defined isoforms: genes with > 1 mRNA child
-    gff3_isoform_mrna_ids: Set[str] = set()
-    isoforms_count = 0
-    for gene in gff3.get_records_by_predicate(lambda r: r.type == Gff3Type.gene):
-        mrnas = gene.get_all_by_predicate(lambda r: r.type == Gff3Type.mRNA)
-        if len(mrnas) > 1:
-            isoforms_count += 1
-            for m in mrnas:
-                gff3_isoform_mrna_ids.add(m.id)
-
-    log.info("Found %d GFF3 isoform genes", isoforms_count)
-
-    # Discovered overlapping pairs not already flagged as GFF3 isoforms
-    overlapped_count = 0
-    for pair in self_mapping.mapped_pairs:
-        if pair.overlap > isoforms_min_overlap:
-            id_a = pair.a.name
-            id_b = pair.b.name
-            if id_a not in gff3_isoform_mrna_ids or id_b not in gff3_isoform_mrna_ids:
-                overlapped_count += 1
-                gff3_isoform_mrna_ids.add(id_a)
-                gff3_isoform_mrna_ids.add(id_b)
-
-    log.info("Found %d genes overlapped by > %.0f%%",
-             overlapped_count, isoforms_min_overlap * 100)
-
-    total = len(gene_records)
-    return (isoforms_count + overlapped_count) / total if total else 0.0
 
 
 def _compute_organism_protein_length_distribution(
@@ -971,6 +940,67 @@ def _compute_protein_length_distribution_factor(
 # Main public API
 # ---------------------------------------------------------------------------
 
+def _score_pass(
+    gff3: GFF3Data,
+    gene_records: Dict[str, GeneRecord],
+    busco: Optional[BuscoData],
+    ref_pld: Dict[int, float],
+    isoforms_min_overlap: float,
+    protein_length_binning: int,
+    verbose: bool,
+) -> tuple[ABAQSResult, Dict[str, Set[str]]]:
+    from abaqs.isoforms import detect_isoforms
+
+    isoforms = detect_isoforms(
+        gff3, gene_records, isoforms_min_overlap, verbose=verbose)
+    total = len(gene_records)
+    isoforms_factor = len(isoforms) / total if total else 0.0
+    busco_complete_factor = busco.complete if busco is not None else 1.0
+    busco_duplicated_factor = (
+        busco.duplicated / (1.0 + busco.duplicated)
+        if busco is not None else 0.0
+    )
+    incomplete_factor = _compute_incomplete_genes_factor(gene_records)
+    te_factor = _compute_te_factor(gene_records)
+    non_te_proteins = [
+        gr.protein for gr in gene_records.values()
+        if not gr.detected_transposable_element and gr.protein is not None
+    ]
+    org_pld = _compute_organism_protein_length_distribution(
+        non_te_proteins, protein_length_binning)
+    pld_factor = _compute_protein_length_distribution_factor(org_pld, ref_pld)
+    upper = math.sqrt(pld_factor * incomplete_factor)
+    lower = 1.0 + 0.5 * (
+        te_factor + isoforms_factor + busco_duplicated_factor
+        + (1.0 - busco_complete_factor)
+    )
+    unique_domains: Set[str] = set()
+    for record in gene_records.values():
+        if record.domains:
+            unique_domains.update(record.domains)
+
+    result = ABAQSResult(
+        abaqs_score=upper / lower,
+        protein_length_dist_factor=pld_factor,
+        incomplete_genes_factor=incomplete_factor,
+        te_factor=te_factor,
+        isoforms_factor=isoforms_factor,
+        busco_complete_factor=busco_complete_factor,
+        busco_duplicated_factor=busco_duplicated_factor,
+        total_records=len(gff3.records),
+        total_genes=sum(
+            1 for r in gff3.records
+            if r.category == Gff3RecordCategory.regular and r.parent is None),
+        total_scaffolds=len(gff3.scaffolds),
+        total_proteins=total,
+        proteins_with_domains=sum(
+            1 for record in gene_records.values() if record.domains),
+        unique_domains=len(unique_domains),
+        isoforms_count=len(isoforms),
+    )
+    return result, isoforms
+
+
 def compute_abaqs(
     input_gff3:                str,
     input_scaffolds_fasta:     Optional[str]  = None,
@@ -995,11 +1025,8 @@ def compute_abaqs(
     busco_lineage:             str            = DEFAULT_BUSCO_LINEAGE,
     busco_threads:             int            = DEFAULT_BUSCO_THREADS,
     verbose:                   bool           = False,
-) -> ABAQSResult:
-    """Run the full ABAQS scoring pipeline and return an ABAQSResult.
-
-    Mirrors ABAQS.processInput().
-    """
+) -> ABAQSRunResult:
+    """Run current-main two-pass scoring and return both filtering states."""
     log.info("Starting ABAQS v1.0")
 
     # ---- Gene code ----
@@ -1025,7 +1052,16 @@ def compute_abaqs(
         raise ValueError(
             "Must supply either --input-scaffolds-fasta or a GFF3 with embedded ##FASTA"
         )
-    total_scaffolds = len(gff3.scaffolds)
+    missing_scaffolds = sorted({
+        rec.seqid for rec in gff3.get_records_by_predicate(
+            lambda r: r.category == Gff3RecordCategory.regular)
+        if rec.seqid and rec.seqid not in gff3.scaffolds
+    })
+    if missing_scaffolds:
+        raise ValueError(
+            f"GFF3 references {len(missing_scaffolds)} scaffold(s) missing from "
+            f"the assembly FASTA: {', '.join(missing_scaffolds[:5])}"
+        )
 
     # ---- ID mappers ----
     gff3_id_mapper = _make_gff3_protein_id_mapper(gff3_protein_id_attr)
@@ -1043,8 +1079,6 @@ def compute_abaqs(
     else:
         proteins_dict = _translate_proteins(gff3, gff3_id_mapper, gene_code, verbose)
 
-    total_proteins = len(proteins_dict)
-
     # ---- Domains ----
     if domains_pattern:
         dom_re = re.compile(domains_pattern, re.IGNORECASE)
@@ -1053,43 +1087,18 @@ def compute_abaqs(
     domains = _load_domains(input_domains, dom_re, verbose)
 
     # ---- TE domain lists ----
-    te_domains          = _load_te_domains(te_domains_file,
-                                           'transposable-elements-pfams.txt')
-    suspected_te_domains = _load_te_domains(suspected_te_domains_file,
-                                             'suspected-transposable-elements-pfams.txt')
-
-    # Normalise domain keys to upper-case for comparison
-    te_domains_upper          = {d.upper() for d in te_domains}
+    te_domains = _load_te_domains(te_domains_file,
+                                  'transposable-elements-pfams.txt')
+    suspected_te_domains = _load_te_domains(
+        suspected_te_domains_file, 'suspected-transposable-elements-pfams.txt')
+    te_domains_upper = {d.upper() for d in te_domains}
     suspected_te_domains_upper = {d.upper() for d in suspected_te_domains}
 
-    # ---- GeneRecords ----
-    gene_records = _create_gene_records(
-        gff3, masker_function, proteins_dict, domains,
-        gff3_id_mapper, te_domains_upper, suspected_te_domains_upper,
-        no_domain_cds_masked_cutoff, suspected_domain_masked_cutoff,
-    )
-    log.info("Built %d gene records", len(gene_records))
-
-    # ---- Isoforms factor ----
-    isoforms_factor = _compute_isoforms_factor(gff3, gene_records, isoforms_min_overlap)
-    log.info("Isoforms factor: %.4f", isoforms_factor)
-
-    # ---- BUSCO / compleasm ----
-    # Resolution order (Python extension over Java):
-    #   1. Explicit --busco-data string         (-ib)
-    #   2. Explicit --busco-data-file path      (-ibf)
-    #   3. Auto-discover beside the scaffolds FASTA: compleasm summary first,
-    #      then BUSCO summary, matching EGAP-style
-    #      '<basename>_<lineage>_compleasm/summary.txt' or
-    #      '<basename>_<lineage>_busco/short_summary*.txt'.
-    #   4. Run compleasm; if that fails, run BUSCO.
-    #   5. Warn and skip (downstream sets complete=1.0, duplicated=0.0).
+    # ---- BUSCO / compleasm (the same values are reused after filtering) ----
     if busco_string:
         busco = BuscoData.of(busco_string)
         log.info("Parsed BUSCO from string: '%s'", busco_string)
     elif busco_file:
-        # Allow either format: peek at extension; compleasm output is
-        # conventionally named 'summary.txt', BUSCO 'short_summary*.txt'.
         bf_name = Path(busco_file).name.lower()
         if bf_name == 'summary.txt' or 'compleasm' in bf_name:
             busco = BuscoData.of_compleasm_file(busco_file)
@@ -1104,84 +1113,61 @@ def compute_abaqs(
         busco = None
         log.info("No BUSCO/compleasm data provided and auto-run disabled")
 
-    if busco is not None:
-        busco_complete_factor    = busco.complete
-        busco_duplicated_factor  = busco.duplicated
-    else:
-        busco_complete_factor    = 1.0
-        busco_duplicated_factor  = 0.0
-    log.info("BUSCO complete factor: %.4f", busco_complete_factor)
-    log.info("BUSCO duplicated factor: %.4f", busco_duplicated_factor)
-
-    # ---- Incomplete genes factor ----
-    incomplete_factor = _compute_incomplete_genes_factor(gene_records)
-    log.info("Incomplete genes factor: %.4f", incomplete_factor)
-
-    # ---- TE factor ----
-    te_factor = _compute_te_factor(gene_records)
-    log.info("TE factor: %.4f", te_factor)
-
-    # ---- Protein length distribution factor ----
-    non_te_proteins = [
-        gr.protein
-        for gr in gene_records.values()
-        if not gr.detected_transposable_element and gr.protein is not None
-    ]
-    org_pld = _compute_organism_protein_length_distribution(
-        non_te_proteins, protein_length_binning
-    )
     ref_pld = _load_reference_protein_length_distribution(reference_pld_file)
-    pld_factor = _compute_protein_length_distribution_factor(org_pld, ref_pld)
-    log.info("Protein length distribution factor: %.4f", pld_factor)
-
-    # ---- Final ABAQS score ----
-    upper      = math.sqrt(pld_factor * incomplete_factor)
-    lower      = 1.0 + 0.5 * (te_factor + isoforms_factor +
-                               busco_duplicated_factor + (1.0 - busco_complete_factor))
-    abaqs_score = upper / lower
-    log.info("ABAQS score: %.4f", abaqs_score)
-
-    # ---- Stats for output ----
-    proteins_with_domains = sum(
-        1 for pid in proteins_dict if pid in domains
+    gene_records = _create_gene_records(
+        gff3, masker_function, proteins_dict, domains,
+        gff3_id_mapper, te_domains_upper, suspected_te_domains_upper,
+        no_domain_cds_masked_cutoff, suspected_domain_masked_cutoff,
     )
-    unique_domains: set = set()
-    for pid, dom_set in domains.items():
-        if pid in proteins_dict:
-            unique_domains |= dom_set
+    log.info("Built %d gene records", len(gene_records))
 
-    return ABAQSResult(
-        abaqs_score               = abaqs_score,
-        protein_length_dist_factor = pld_factor,
-        incomplete_genes_factor    = incomplete_factor,
-        te_factor                  = te_factor,
-        isoforms_factor            = isoforms_factor,
-        busco_complete_factor      = busco_complete_factor,
-        busco_duplicated_factor    = busco_duplicated_factor,
-        total_records              = total_records,
-        total_genes                = total_genes,
-        total_scaffolds            = total_scaffolds,
-        total_proteins             = total_proteins,
-        proteins_with_domains      = proteins_with_domains,
-        unique_domains             = len(unique_domains),
+    log.info("***** First pass (before filtering) *****")
+    before, isoforms = _score_pass(
+        gff3, gene_records, busco, ref_pld, isoforms_min_overlap,
+        protein_length_binning, verbose)
+
+    removed_ids = {
+        mrna_id for mrna_id, record in gene_records.items()
+        if record.detected_transposable_element
+    }
+    for non_longest in isoforms.values():
+        removed_ids.update(non_longest)
+    filtered_gff3 = gff3.clone_without_mrnas(removed_ids)
+    filtered_gene_records = _create_gene_records(
+        filtered_gff3, masker_function, proteins_dict, domains,
+        gff3_id_mapper, te_domains_upper, suspected_te_domains_upper,
+        no_domain_cds_masked_cutoff, suspected_domain_masked_cutoff,
     )
 
+    log.info("***** Second pass (after filtering) *****")
+    after, _ = _score_pass(
+        filtered_gff3, filtered_gene_records, busco, ref_pld,
+        isoforms_min_overlap, protein_length_binning, verbose)
+    return ABAQSRunResult(before, after, filtered_gff3)
 
-def print_result(result: ABAQSResult, gff3_path: str, out=None) -> None:
-    """Print the ABAQS result in the same tab-separated format as the Java tool."""
+
+def _write_result_block(result: ABAQSResult, out) -> None:
+    out.write(f"Total records:\t{result.total_records}\n")
+    out.write(f"Total genes:\t{result.total_genes}\n")
+    out.write(f"Total scaffolds:\t{result.total_scaffolds}\n")
+    out.write(f"Total proteins:\t{result.total_proteins}\n")
+    out.write(f"Total proteins with domains:\t{result.proteins_with_domains}\n")
+    out.write(f"Total unique domains:\t{result.unique_domains}\n")
+    out.write(f"Protein lengths distribution factor:\t{result.protein_length_dist_factor:.4f}\n")
+    out.write(f"Incomplete genes factor:\t{result.incomplete_genes_factor:.4f}\n")
+    out.write(f"Transposable elements factor:\t{result.te_factor:.4f}\n")
+    out.write(f"Isoforms count:\t{result.isoforms_count:,}\n")
+    out.write(f"Isoforms factor:\t{result.isoforms_factor:.4f}\n")
+    out.write(f"BUSCO duplicated factor:\t{result.busco_duplicated_factor:.4f}\n")
+    out.write(f"BUSCO complete factor:\t{result.busco_complete_factor:.4f}\n")
+    out.write(f"ABAQS score:\t{result.abaqs_score:.4f}\n")
+
+
+def print_result(result: ABAQSRunResult, gff3_path: str, out=None) -> None:
+    """Print current-main before/after results in the Java output format."""
     import sys
     fh = out or sys.stdout
-    fh.write(f"Computing ABAQS score from input:\t'{gff3_path}'\n")
-    fh.write(f"Total records:\t{result.total_records}\n")
-    fh.write(f"Total genes:\t{result.total_genes}\n")
-    fh.write(f"Total scaffolds:\t{result.total_scaffolds}\n")
-    fh.write(f"Total proteins:\t{result.total_proteins}\n")
-    fh.write(f"Total proteins with domains:\t{result.proteins_with_domains}\n")
-    fh.write(f"Total unique domains:\t{result.unique_domains}\n")
-    fh.write(f"Protein lengths distrbution factor:\t{result.protein_length_dist_factor:.4f}\n")
-    fh.write(f"Incomplete genes factor:\t{result.incomplete_genes_factor:.4f}\n")
-    fh.write(f"Transposable elements factor:\t{result.te_factor:.4f}\n")
-    fh.write(f"Isoforms factor:\t{result.isoforms_factor:.4f}\n")
-    fh.write(f"BUSCO duplicated factor:\t{result.busco_duplicated_factor:.4f}\n")
-    fh.write(f"BUSCO complete factor:\t{result.busco_complete_factor:.4f}\n")
-    fh.write(f"ABAQS score:\t{result.abaqs_score:.4f}\n")
+    fh.write(f"ABAQS from input:\t'{gff3_path}'\nbefore filtering\n\n")
+    _write_result_block(result.before_filtering, fh)
+    fh.write("\nABAQS after filtering\n\n")
+    _write_result_block(result.after_filtering, fh)

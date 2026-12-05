@@ -9,8 +9,11 @@ Two independent checks:
   * PARITY   (A vs B): the port must reproduce Java on every field.
        - tier1 = exact formatted match; tier2 = ints equal, floats within --tol.
   * REGRESS  (B vs C): switching the BUSCO source must change ONLY the 2 BUSCO
-       factors + ABAQS score. The 6 counts + 4 non-BUSCO factors must match;
+       factors + ABAQS score. Counts + non-BUSCO factors must match;
        the BUSCO-driven rows are informational (reported with deltas, never fail).
+
+Current before/after-filtering blocks are compared separately. Legacy one-block
+outputs remain supported when neither input has an after-filtering block.
 
 Exit 0 iff PARITY holds (tier2; tier1 with --strict) AND REGRESS holds over the
 non-BUSCO metrics. Else exit 1.
@@ -20,50 +23,15 @@ from __future__ import annotations
 import argparse
 import sys
 
-INT_KEYS = [
-    "Total records", "Total genes", "Total scaffolds",
-    "Total proteins", "Total proteins with domains", "Total unique domains",
-]
-FLOAT_KEYS = [
-    "Protein lengths distrbution factor",   # NB: 'distrbution' typo preserved
-    "Incomplete genes factor",
-    "Transposable elements factor",
-    "Isoforms factor",
-    "BUSCO duplicated factor",
-    "BUSCO complete factor",
-    "ABAQS score",
-]
-ORDER = INT_KEYS + FLOAT_KEYS
-BUSCO_INFO_KEYS = {"BUSCO duplicated factor", "BUSCO complete factor", "ABAQS score"}
-
-
-def parse(path: str) -> dict:
-    d = {}
-    with open(path, encoding="utf-8") as fh:
-        for line in fh:
-            if "\t" not in line:
-                continue
-            key, val = line.rstrip("\n").split("\t", 1)
-            d[key.rstrip(":").strip()] = val.strip()
-    return d
-
-
-def _num_eq(key, x, y, tol):
-    try:
-        if key in INT_KEYS:
-            return int(x) == int(y)
-        return abs(float(x) - float(y)) <= tol
-    except (ValueError, TypeError):
-        return False
-
-
-def _delta(key, x, y):
-    try:
-        if key in INT_KEYS:
-            return f"{int(y) - int(x):+d}"
-        return f"{float(y) - float(x):+.4f}"
-    except (ValueError, TypeError):
-        return ""
+from compare_abaqs import (
+    BUSCO_INFO_KEYS,
+    OPTIONAL_KEYS,
+    ORDER,
+    _block_names,
+    _delta,
+    _num_eq,
+    parse,
+)
 
 
 def main() -> int:
@@ -77,6 +45,8 @@ def main() -> int:
     ap.add_argument("--secs-java", default="?")
     ap.add_argument("--secs-py-busco", default="?")
     ap.add_argument("--secs-py-compleasm", default="?")
+    ap.add_argument("--java-rev", default="unknown")
+    ap.add_argument("--python-rev", default="unknown")
     ap.add_argument("--strict", action="store_true",
                     help="PARITY requires exact (tier1) match for exit 0")
     a = ap.parse_args()
@@ -85,32 +55,44 @@ def main() -> int:
 
     rows = []
     parity_t1 = parity_t2 = regress_ok = True
-    for key in ORDER:
-        av, bv, cv = A.get(key), B.get(key), C.get(key)
-        info = key in BUSCO_INFO_KEYS
+    block_names = _block_names(A, B, C)
+    for block in block_names:
+        a_block = A.get(block, {})
+        b_block = B.get(block, {})
+        c_block = C.get(block, {})
+        for key in ORDER:
+            av = a_block.get(key)
+            bv = b_block.get(key)
+            cv = c_block.get(key)
+            metric = f"{block}: {key}" if len(block_names) > 1 else key
+            info = key in BUSCO_INFO_KEYS
 
-        # PARITY: Java (A) vs Python fixed-BUSCO (B)
-        if av is None or bv is None:
-            p_stat, p_t1, p_t2 = "MISSING", False, False
-        else:
-            p_t1 = (av == bv)
-            p_t2 = _num_eq(key, av, bv, a.tol)
-            p_stat = "OK" if p_t1 else ("~tol" if p_t2 else "DIFF")
-        parity_t1 = parity_t1 and p_t1
-        parity_t2 = parity_t2 and p_t2
+            # PARITY: Java (A) vs Python fixed-BUSCO (B)
+            if key in OPTIONAL_KEYS and len(block_names) == 1 and av is None and bv is None:
+                p_stat, p_t1, p_t2 = "N/A", True, True
+            elif av is None or bv is None:
+                p_stat, p_t1, p_t2 = "MISSING", False, False
+            else:
+                p_t1 = (av == bv)
+                p_t2 = _num_eq(key, av, bv, a.tol)
+                p_stat = "OK" if p_t1 else ("~tol" if p_t2 else "DIFF")
+            parity_t1 = parity_t1 and p_t1
+            parity_t2 = parity_t2 and p_t2
 
-        # REGRESS: Python fixed (B) vs Python compleasm (C)
-        if bv is None or cv is None:
-            r_stat, r_ok = "MISSING", False
-        elif info:
-            r_stat, r_ok = "INFO", True            # expected to move
-        else:
-            r_ok = _num_eq(key, bv, cv, a.tol)
-            r_stat = "OK" if r_ok else "DIFF"
-        if not info:
-            regress_ok = regress_ok and r_ok
+            # REGRESS: Python fixed (B) vs Python compleasm (C)
+            if key in OPTIONAL_KEYS and len(block_names) == 1 and bv is None and cv is None:
+                r_stat, r_ok = "N/A", True
+            elif bv is None or cv is None:
+                r_stat, r_ok = "MISSING", False
+            elif info:
+                r_stat, r_ok = "INFO", True            # expected to move
+            else:
+                r_ok = _num_eq(key, bv, cv, a.tol)
+                r_stat = "OK" if r_ok else "DIFF"
+            if not info:
+                regress_ok = regress_ok and r_ok
 
-        rows.append((key, av, bv, cv, _delta(key, bv, cv), p_stat, r_stat))
+            rows.append((metric, av, bv, cv, _delta(key, bv, cv), p_stat, r_stat))
 
     parity_pass = parity_t1 if a.strict else parity_t2
     overall = parity_pass and regress_ok
@@ -121,9 +103,10 @@ def main() -> int:
     regress_word = "non-BUSCO identical" if regress_ok else "FAILED"
 
     # ---- combined report ----
-    w = max(len(k) for k in ORDER)
+    w = max(len(row[0]) for row in rows)
     out = []
     out.append(f"# ABAQS three-way report   genome={a.genome}   tol={a.tol}")
+    out.append(f"# revisions  java={a.java_rev}  python={a.python_rev}")
     out.append(f"# runtime  java={a.secs_java}s  py-busco={a.secs_py_busco}s  "
                f"py-compleasm={a.secs_py_compleasm}s")
     out.append("")
@@ -131,7 +114,8 @@ def main() -> int:
                         ("PYTHON (fixed BUSCO)", a.py_busco),
                         ("PYTHON (compleasm)", a.py_compleasm)):
         out.append(f"=== {title} ===")
-        out.append(open(path, encoding="utf-8").read().rstrip("\n"))
+        with open(path, encoding="utf-8") as fh:
+            out.append(fh.read().rstrip("\n"))
         out.append("")
     out.append("=== COMPARISON ===")
     out.append(f"{'metric'.ljust(w)}\t{'java':>13}\t{'py-busco':>13}\t"

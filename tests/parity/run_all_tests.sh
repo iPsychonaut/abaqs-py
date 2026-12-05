@@ -15,8 +15,9 @@
 set -euo pipefail
 
 # ---------- Configuration (override via env) ----------
-ABAQS_JAVA_DIR="${ABAQS_JAVA_DIR:-/mnt/c/Users/theda/Desktop/abaqs-java}"
-JAR="${JAR:-$ABAQS_JAVA_DIR/target/abaqs-jar-with-dependencies.jar}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=tests/parity/config.sh
+source "$SCRIPT_DIR/config.sh"
 PY_ABAQS="${PY_ABAQS:-abaqs}"
 ABAQS_ENV="${ABAQS_ENV:-abaqs}"
 # Work even without `conda activate abaqs`: fall back to the env's abaqs binary
@@ -25,11 +26,13 @@ if ! command -v "$PY_ABAQS" >/dev/null 2>&1; then
   cand="$(conda info --base 2>/dev/null)/envs/$ABAQS_ENV/bin/abaqs"
   [ -x "$cand" ] && PY_ABAQS="$cand"
 fi
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 COMPARE="${COMPARE:-$SCRIPT_DIR/compare_three.py}"
+# JAVA_REV and PYTHON_REV override the detected report metadata.
+JAVA_REV="${JAVA_REV:-$(parity_revision "$ABAQS_JAVA_DIR" "configured:$ABAQS_JAVA_REV")}"
+PYTHON_REV="${PYTHON_REV:-$(parity_revision "$ABAQS_PY_DIR" unknown)}"
 
-RAW_DIR="${RAW_DIR:-$HOME/abaqs-parity/raw}"
-OUT_DIR="${OUT_DIR:-$HOME/abaqs-parity/out}"
+RAW_DIR="${RAW_DIR:-$ABAQS_PARITY_DIR/raw}"
+OUT_DIR="${OUT_DIR:-$ABAQS_PARITY_DIR/out}"
 GENOME="${GENOME:-Altalt1}"
 TOL="${TOL:-0.0001}"
 LINEAGE="${LINEAGE:-fungi_odb10}"               # matches the placeholder n:758
@@ -59,7 +62,7 @@ DOMAINS="${DOMAINS:-$(find_one "${GENOME}_GeneCatalog_*_IPR.tab.gz")}"
 [[ -z "$DOMAINS" ]] && DOMAINS="$(find_one "${GENOME}_*_IPR.tab.gz")"
 
 # Shared scoring args (identical across all three runs, sans BUSCO source).
-SCORE_ARGS=( -ig "$GFF3" -is "$SCAFFOLDS" )
+SCORE_ARGS=( -ig "$GFF3" -is "$SCAFFOLDS" -mg 'attributes:proteinId:.*->{0}' )
 [[ -n "$DOMAINS" ]] && SCORE_ARGS+=( -id "$DOMAINS" ) \
   || echo "WARNING: no IPR domains file — TE factor/domain counts ~0 in all runs." >&2
 
@@ -137,6 +140,7 @@ python3 "$COMPARE" \
   --genome "$GENOME" \
   --java "$JAVA_OUT" --py-busco "$PB_OUT" --py-compleasm "$PC_OUT" \
   --secs-java "$J_SECS" --secs-py-busco "$PB_SECS" --secs-py-compleasm "$PC_SECS" \
+  --java-rev "$JAVA_REV" --python-rev "$PYTHON_REV" \
   --tol "$TOL" --report "$REPORT" || status=$?
 
 echo

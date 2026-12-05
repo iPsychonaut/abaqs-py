@@ -7,19 +7,22 @@
 # Prereq: run setup_env.sh once, then `conda activate abaqs`.
 #
 # Put the downloaded JGI files in $RAW_DIR (or point RAW_DIR at them), e.g.:
-#   RAW_DIR=/mnt/c/Users/theda/Downloads bash run_parity.sh
+#   RAW_DIR=/path/to/jgi/files bash run_parity.sh
 #
 set -euo pipefail
 
 # ---------- Configuration (override via env) ----------
-ABAQS_JAVA_DIR="${ABAQS_JAVA_DIR:-/mnt/c/Users/theda/Desktop/abaqs-java}"
-JAR="${JAR:-$ABAQS_JAVA_DIR/target/abaqs-jar-with-dependencies.jar}"
-PY_ABAQS="${PY_ABAQS:-abaqs}"                 # console script from `pip install -e`
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=tests/parity/config.sh
+source "$SCRIPT_DIR/config.sh"
+PY_ABAQS="${PY_ABAQS:-abaqs}"                 # console script from `pip install -e`
 COMPARE="${COMPARE:-$SCRIPT_DIR/compare_abaqs.py}"
+# JAVA_REV and PYTHON_REV override the detected report metadata.
+JAVA_REV="${JAVA_REV:-$(parity_revision "$ABAQS_JAVA_DIR" "configured:$ABAQS_JAVA_REV")}"
+PYTHON_REV="${PYTHON_REV:-$(parity_revision "$ABAQS_PY_DIR" unknown)}"
 
-RAW_DIR="${RAW_DIR:-$HOME/abaqs-parity/raw}"   # where the downloaded JGI files live
-OUT_DIR="${OUT_DIR:-$HOME/abaqs-parity/out}"   # where results are written
+RAW_DIR="${RAW_DIR:-$ABAQS_PARITY_DIR/raw}"    # where the downloaded JGI files live
+OUT_DIR="${OUT_DIR:-$ABAQS_PARITY_DIR/out}"    # where results are written
 GENOME="${GENOME:-Altalt1}"
 TOL="${TOL:-0.0001}"                           # Tier-2 tolerance = 1 unit of last displayed digit
 
@@ -74,7 +77,7 @@ if [[ -n "$DOMAINS" ]] && command -v zcat >/dev/null 2>&1; then
 fi
 
 # Shared argument list — byte-for-byte identical for both tools.
-COMMON_ARGS=( -ig "$GFF3" -is "$SCAFFOLDS" -ib "$BUSCO_STRING" )
+COMMON_ARGS=( -ig "$GFF3" -is "$SCAFFOLDS" -mg 'attributes:proteinId:.*->{0}' -ib "$BUSCO_STRING" )
 if [[ -n "$DOMAINS" ]]; then
   COMMON_ARGS+=( -id "$DOMAINS" )
 else
@@ -110,6 +113,7 @@ python3 "$COMPARE" \
   --genome "$GENOME" \
   --java "$JAVA_OUT" --python "$PY_OUT" \
   --java-secs "$J_SECS" --python-secs "$P_SECS" \
+  --java-rev "$JAVA_REV" --python-rev "$PYTHON_REV" \
   --tol "$TOL" \
   --report "$REPORT" || status=$?
 

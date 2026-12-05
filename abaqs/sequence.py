@@ -20,7 +20,6 @@ Intentional divergences from Java:
         as context (matches Java's ExceptionsHelper wrapping).
   - C4: ``load_gene_codes_file(path)`` and ``parse_gene_codes_text(text)``
         are separate entry points (Java takes a single InputStream).
-  - D3: FASTA reader accepts ``>`` and ``;`` header lines; Java only ``>``.
   - Binning: empty input returns ``[]`` instead of indexing an empty list.
 """
 
@@ -72,6 +71,8 @@ class Gff3Type(Enum):
     three_prime_UTR       = 'three_prime_UTR'
     exon                  = 'exon'
     CDS                   = 'CDS'
+    start_codon           = 'start_codon'
+    stop_codon            = 'stop_codon'
     intron                = 'intron'
     TF_binding_site       = 'TF_binding_site'
     mobile_genetic_element = 'mobile_genetic_element'
@@ -475,15 +476,31 @@ class Gff3Record:
                                           ) -> Tuple[str, Optional[str]]:
         """Translate CDS to protein. Returns ``(protein_seq, overhang)``.
 
-        Mirrors ``Gff3Record.getTranslatedAminoacidSequence()``. CDS segments
-        are sorted by position, concatenated, then reverse-complemented if on
-        the minus strand, then translated.
+        CDS records are sorted by genomic position and concatenated before the
+        transcriptionally first CDS phase is removed. On the minus strand that
+        is the genomically last CDS, applied after reverse complementation.
         """
-        cds_segs = self.get_segments_by_type(Gff3Type.CDS)
-        cds = ''.join(scaffold_seq[s - 1:e] for s, e in cds_segs)
-        if self.strand == Strand.minus:
+        cds_records = self.get_all_by_predicate(
+            lambda record: record.type == Gff3Type.CDS
+        )
+        if not cds_records:
+            return translate_sequence('', code)
+        cds_records.sort(key=lambda record: (record.start, record.end))
+        cds = ''.join(
+            scaffold_seq[record.start - 1:record.end]
+            for record in cds_records
+        )
+        if self.strand == Strand.plus:
+            first_phase = cds_records[0].phase
+        else:
+            first_phase = cds_records[-1].phase
             cds = _reverse_complement(cds)
-        return translate_sequence(cds, code)
+        if first_phase not in (0, 1, 2):
+            raise ValueError(
+                f"Invalid phase {first_phase} for transcriptionally first CDS "
+                f"of '{self.id}'"
+            )
+        return translate_sequence(cds[first_phase:], code)
 
     def get_transcript_sequence(self, scaffold_seq: str) -> str:
         """Return cDNA sequence (exon concatenation, oriented)."""
@@ -609,8 +626,73 @@ class GFF3Data:
             result.extend(rec.get_all_by_predicate(predicate))
         return result
 
+    def clone_without_mrnas(self, removed_ids) -> 'GFF3Data':
+        """Return a deep copy without the named mRNA subtrees.
+
+        As in the Java filtering pass, genes and mRNAs left without children
+        are omitted. Surviving records retain their fields, attributes and
+        parent-child hierarchy. Scaffolds are limited to names referenced by
+        surviving top-level records. A FASTA marker is added when externally
+        supplied scaffolds survive but the copied records do not contain one.
+        """
+        removed = set(removed_ids)
+
+        def clone_record(record: Gff3Record) -> Optional[Gff3Record]:
+            if (record.category == Gff3RecordCategory.regular
+                    and record.type == Gff3Type.mRNA
+                    and record.id in removed):
+                return None
+
+            new_record = Gff3Record(
+                record.category, record.id, record.seqid, record.source,
+                record.type, record.start, record.end, record.score,
+                record.strand, record.phase, dict(record.attributes),
+                record.meta_key, record.meta_val,
+            )
+            for child in record.children:
+                new_child = clone_record(child)
+                if new_child is not None:
+                    new_child._set_parent(new_record)
+
+            if (record.category == Gff3RecordCategory.regular
+                    and record.type in (Gff3Type.gene, Gff3Type.mRNA)
+                    and not new_record.children):
+                return None
+            return new_record
+
+        new_records = []
+        for record in self.records:
+            new_record = clone_record(record)
+            if new_record is not None:
+                new_records.append(new_record)
+
+        new_scaffolds: Dict[str, str] = {}
+        if self.scaffolds:
+            referenced = {
+                record.seqid for record in new_records
+                if record.seqid is not None
+            }
+            new_scaffolds = {
+                name: sequence for name, sequence in self.scaffolds.items()
+                if name in referenced
+            }
+
+        cloned = GFF3Data(new_records, new_scaffolds)
+        if (new_scaffolds and not any(
+                record.category == Gff3RecordCategory.fasta
+                for record in new_records)):
+            cloned.records.append(Gff3Record._fasta_marker())
+        return cloned
+
     def replace_scaffolds(self, new_scaffolds: Dict[str, str]) -> 'GFF3Data':
-        return GFF3Data(self.records, new_scaffolds)
+        records = list(self.records)
+        if new_scaffolds:
+            if not any(r.category == Gff3RecordCategory.fasta for r in records):
+                records.append(Gff3Record._fasta_marker())
+        else:
+            records = [r for r in records
+                       if r.category != Gff3RecordCategory.fasta]
+        return GFF3Data(records, new_scaffolds)
 
     def write_all(self, out, fasta_width: int = 70) -> None:
         for rec in self.records:

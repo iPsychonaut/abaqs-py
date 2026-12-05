@@ -1,0 +1,9 @@
+{
+  "upstream_repository": "https://github.com/mycocosm-lbl/abaqs",
+  "upstream_commit": "3059a8040aebb99c9bdaa0d5f2f1353057a4301d",
+  "java_runtime": "OpenJDK 21.0.13",
+  "gff3_protein_id_mapper": "attributes:proteinId:.*->{0}",
+  "reference_distribution_sha256": "4f0d3b32c541aef48b5ac1fd70bd465479cde4efa40db6393d6e2a11705f9589",
+  "expected_results": "expected-main.tsv",
+  "expected_filtered_annotation": "expected-filtered.gff3"
+}
