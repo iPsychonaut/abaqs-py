@@ -3,23 +3,26 @@
 **Accuracy-Based Annotation Quality Score** — a Python 3 port/refactor of the original
 **ABAQS** tool developed for the LBL/JGI MycoCosm annotation-quality workflow.
 
-ABAQS scores the quality of a eukaryotic genome annotation from its GFF3, assembly,
+ABAQS scores the quality of a eukaryotic genome annotation from its GFF3 or GTF, assembly,
 protein-domain annotations, and BUSCO completeness. It reports separate **before-filtering**
 and **after-filtering** blocks, each containing seven counts, six quality factors, and one
 composite score.
 
-This branch aligns selected behavior with upstream ABAQS **current main** at commit
+The compatibility target is upstream ABAQS current main at commit
 [`3059a8040aebb99c9bdaa0d5f2f1353057a4301d`](https://github.com/mycocosm-lbl/abaqs/commit/3059a8040aebb99c9bdaa0d5f2f1353057a4301d).
-Phase 0 establishes the pinned scoring baseline, resources, output parsing, and tests;
-Phase 1 adds grouped/iterative isoform handling, two-pass scoring, and filtered GFF3 output.
-The repository retains **compleasm** support with automatic **BUSCO** fallback as a
-Python-specific extension.
+Phases 0/1 established the pinned scoring baseline, biological resources, corrected CDS
+translation, grouped/iterative isoform handling, two-pass scoring, and filtered GFF3 output.
+The current Phase 2–3 work adds GTF and current-main mapper compatibility, optional external
+InterProScan/BUSCO execution, protein and diagnostic outputs, and reproducibility/package
+checks. The repository also retains **compleasm** support with automatic **BUSCO** fallback as
+a Python-specific extension.
 
-Validation is deliberately narrower than a general parity claim: on the checked-in
-`two_isoforms` fixture, all reported metrics in both blocks match the pinned Java reference
-exactly, and the filtered GFF3 is byte-identical (see [Validation](#validation)). This does
-not establish parity for every input or current-main feature. See [PR_NOTES.md](PR_NOTES.md)
-for the change inventory, intentional deviations, and remaining work.
+Validation is deliberately narrower than universal parity: 70 standard-library tests pass;
+the six prior Phase 0/1 synthetic scenarios remain passing; and fresh pinned-Java comparisons
+for GTF and current `id:`/modern-Pfam defaults show exact metric, protein, and filtered-output
+agreement. External BUSCO/InterPro execution is tested with safe local stubs, not the real
+scientific tools. See [PR_NOTES.md](PR_NOTES.md) for the current Phase 2–3 review and
+[PHASE0_1_NOTES.md](PHASE0_1_NOTES.md) for the preserved scoring/filtering foundation.
 
 ## Relationship to the original ABAQS
 
@@ -40,32 +43,35 @@ interpreted as endorsement of this Python port.
 1. [Relationship to the original ABAQS](#relationship-to-the-original-abaqs)
 2. [Installation](#installation)
 3. [Usage](#usage)
-4. [Input requirements and current-main scope](#input-requirements-and-current-main-scope)
-5. [Interpreting the results](#interpreting-the-results)
-6. [BUSCO completeness: compleasm by default, BUSCO as backup](#busco-completeness-compleasm-by-default-busco-as-backup)
-7. [Validation](#validation)
-8. [Optional integration test data](#optional-integration-test-data)
-9. [Attribution and license](#attribution-and-license)
+4. [Input requirements and current-main compatibility](#input-requirements-and-current-main-compatibility)
+5. [External commands and diagnostic outputs](#external-commands-and-diagnostic-outputs)
+6. [Interpreting the results](#interpreting-the-results)
+7. [BUSCO completeness: compleasm by default, BUSCO as backup](#busco-completeness-compleasm-by-default-busco-as-backup)
+8. [Validation](#validation)
+9. [Optional integration test data](#optional-integration-test-data)
+10. [Attribution and license](#attribution-and-license)
 
 ---
 
 ## Installation
 
-ABAQS itself is pure-Python (stdlib + biopython). The optional BUSCO-completeness step uses
-**compleasm** (which needs **miniprot**); BUSCO can be used as a fallback. The reproducible
-path is a conda/mamba environment:
+ABAQS core scoring, parsing, and command-line code use only the **Python standard library**;
+Biopython is not required. Python 3.9 or newer is supported by the package metadata. The
+optional compleasm workflow uses external **miniprot** and the compleasm script's runtime
+requirements, including pandas. BUSCO can be used as a fallback. One reproducible environment
+setup is:
 
 ```bash
-# 1. Environment with the native tools ABAQS shells out to
-mamba create -n abaqs -c conda-forge -c bioconda python=3.12 miniprot biopython pandas pip
+# 1. Native tools and the runtime used by the optional compleasm script
+mamba create -n abaqs -c conda-forge -c bioconda python=3.12 miniprot pandas pip
 conda activate abaqs
 
-# 2. ABAQS itself
+# 2. ABAQS itself (no third-party Python runtime dependencies)
 pip install git+https://github.com/iPsychonaut/abaqs-py.git
 
 # 3. compleasm — installed as its self-contained script.
 #    (It is not on PyPI, and the bioconda recipe's sepp/pasta/dendropy pins do not solve;
-#     compleasm's only real runtime dependency is miniprot, already installed above.)
+#     compleasm's only real native runtime dependency is miniprot, already installed above.)
 curl -fsSL https://raw.githubusercontent.com/huangnengCSU/compleasm/v0.2.6/compleasm.py \
      -o "$CONDA_PREFIX/bin/compleasm" && chmod +x "$CONDA_PREFIX/bin/compleasm"
 
@@ -86,28 +92,47 @@ tests or the checked-in fixture comparison below.
 
 ## Usage
 
+GFF3 or GTF input is inferred from the input basename, case-insensitively; gzip is supported.
+Filtered output is selected independently from the `-og` filename:
+
 ```bash
+# GFF3 input and filtered GFF3 output
 abaqs -ig annotation.gff3.gz \
       -is assembly.fasta.gz \
       -id domains_IPR.tab.gz \
       -o results.tsv \
-      -og filtered.gff3.gz
+      -og filtered.gff3.gz \
+      -op proteins.fasta
+
+# GTF input and filtered GTF output
+abaqs -ig annotation.gtf.gz \
+      -is assembly.fasta.gz \
+      -id domains_Pfam.tsv \
+      -o results.tsv \
+      -og filtered.gtf.gz
 ```
 
-Only `-ig` (GFF3) is strictly required by the argument parser. Scoring additionally requires
-either `-is` or an input GFF3 with an embedded `##FASTA` section. If proteins are not supplied
-(`-ip`), they are translated from eligible gene→mRNA→CDS models. If a domains table is not
-supplied (`-id`), ABAQS warns and uses an empty domain mapping; the masking-based no-domain
-TE rule still applies.
+Only `-ig` is strictly required by the argument parser. Scoring additionally requires either
+`-is` or an input annotation with an embedded `##FASTA` section. If proteins are not supplied
+(`-ip`), they are translated from eligible gene→mRNA/transcript→CDS models. If a domains table
+is not supplied (`-id`), `-icl` can run InterProScan; without either, ABAQS warns and uses an
+empty domain mapping. The masking-based no-domain TE rule still applies.
 
-BUSCO/compleasm auto-discovery and auto-run are enabled by default when neither `-ib` nor
-`-ibf` is supplied. Use `--no-busco-auto-run` for a fixed-input run that must not invoke
-external completeness tools. Run `abaqs --help` for the implemented flag list.
+The `-mg` default is now current-main **`id:`**, which uses the mRNA/transcript record ID.
+Legacy JGI inputs that key proteins and domains by a `proteinId` attribute must explicitly use:
 
-This is **not yet a drop-in replacement for every current-main Java option**. In particular,
-GTF input/output, the current-main `id:` mapper/default, `-op`, `-bcl`, `-icl`, and `-wd` are
-not implemented in this Phase 0/1 branch. The Python `-mg` default remains the legacy
-`proteinId` attribute.
+```bash
+-mg 'attributes:proteinId:.*->{0}'
+```
+
+The bare convenience form `-mg proteinId` is also supported. The default domain mapper accepts
+modern `Pfam` and legacy `HMMPfam` records with non-whitespace protein IDs. Custom `-md`
+patterns accept either Java named groups (`(?<id>...)`, `(?<domain>...)`) or Python named groups
+(`(?P<id>...)`, `(?P<domain>...)`).
+
+BUSCO resolution is explicit-string/file first, then optional `-bcl`, then the Python
+compleasm/BUSCO auto workflow. Use `--no-busco-auto-run` for a fixed-input run that must not
+invoke compleasm or its BUSCO fallback. Run `abaqs --help` for the complete implemented flags.
 
 ### Output
 
@@ -139,60 +164,108 @@ members of isoform groups, then recomputes the annotation-derived metrics. BUSCO
 data are resolved once and reused, so the BUSCO complete and duplicated factors remain fixed
 between the two blocks.
 
-`-og/--output-gff` now writes the **post-filtering GFF3**, not an unfiltered copy of the
-input. Removed mRNA subtrees and empty parent gene/mRNA records are pruned; surviving records
-retain their attributes and hierarchy. Scaffolds are limited to those referenced by surviving
-records, with a `##FASTA` section emitted when scaffolds remain. GTF output is not supported.
+`-og/--output-gff` writes the **post-filtering annotation**, not an unfiltered copy of the
+input. Removed mRNA/transcript subtrees and empty parents are pruned; surviving records retain
+their hierarchy. GFF3 output limits scaffolds to surviving references and emits a `##FASTA`
+section when scaffolds remain. GTF output omits metadata/FASTA sections and writes `mRNA` back
+as `transcript`.
+
+Current-main filtered-GTF behavior is preserved: gene and transcript rows carry `gene_id`, but
+lower-level rows such as CDS currently carry `transcript_id` without `gene_id` after cloning.
+The pinned Java/Python filtered-GTF fixture is byte-identical with this behavior. It is an
+observed compatibility behavior, not a claim that this is ideal for every downstream GTF reader.
 
 ---
 
-## Input requirements and current-main scope
+## Input requirements and current-main compatibility
 
 Basic ABAQS scoring is designed around four major inputs:
 
 1. **Assembly FASTA (`-is`)**
-   - Required unless the GFF3 embeds a `##FASTA` section.
+   - Required unless the input annotation embeds a `##FASTA` section.
    - The assembly FASTA should generally be soft-masked with a repeat-masking program.
    - Low-complexity repeats are ideally ignored during repeat masking, for example, by
      running RepeatMasker with `-nolow` when appropriate.
-   - Every scaffold referenced by a regular GFF3 record must be present; missing references
-     fail before scoring rather than silently dropping proteins.
+   - Every scaffold referenced by a regular record must be present; missing references fail
+     before scoring rather than silently dropping proteins.
 
-2. **Gene models in GFF3 format (`-ig`)**
-   - This is the only strictly required CLI input.
-   - This branch parses GFF3, not GTF.
-   - The Python default extracts protein identifiers from the `proteinId` attribute. Use
-     `-mg 'attributes:proteinId:.*->{0}'` for the explicit Java-style mapper form used by the
-     reproducible fixture. Current-main `id:` mapping and its default are not yet supported.
-   - Only coding gene→mRNA→CDS models are scored. Explicit `start_codon` and `stop_codon`
-     features are recognized during incomplete-gene assessment.
+2. **Gene models in GFF3 or GTF (`-ig`)**
+   - Format is inferred from the basename, including names such as `.gtf.gz`; GFF3 remains the
+     default for non-GTF names.
+   - GTF attributes, gene/transcript hierarchy, dotted transcript parent fallback, generated
+     feature IDs, and `transcript`→internal-`mRNA` normalization are implemented.
+   - GTF transcripts marked with a true-like `pseudo` attribute are excluded from coding-model
+     scoring, as are transcripts without CDS features. This exclusion is format-specific.
+   - Current-main GenBank feature types are recognized. Unknown feature types produce a warning
+     and are ignored rather than retained as untyped scoring records.
+   - The default protein-ID mapper is `id:`. Use the explicit legacy `proteinId` override above
+     for older JGI fixtures and datasets.
+   - Explicit `start_codon` and `stop_codon` features are recognized during incomplete-gene
+     assessment.
 
-3. **BUSCO or compleasm completeness data (`-ib` or `-ibf`)**
-   - BUSCO data can be supplied directly as a summary string with `-ib`.
-   - A BUSCO `short_summary*.txt` or compleasm `summary.txt` file can be supplied with
-     `-ibf`.
-   - `abaqs-py` can also discover or run compleasm/BUSCO automatically when assembly
-     inputs and lineage settings are available.
-   - This automatic workflow is a Python extension, not evidence of equivalence to the
-     paper's BUSCO protocol or current-main external-command options.
+3. **BUSCO or compleasm completeness data (`-ib`, `-ibf`, or `-bcl`)**
+   - Supply a BUSCO summary string with `-ib`, or a BUSCO `short_summary*.txt` / compleasm
+     `summary.txt` with `-ibf`.
+   - If neither is present, `-bcl` runs the supplied external BUSCO command on proteins.
+   - Otherwise the Python-specific compleasm/BUSCO discovery and auto-run workflow may be used.
+   - These alternative workflows are not evidence of equivalence to the paper's BUSCO protocol.
 
-4. **Protein-domain data (`-id`)**
-   - Domain data are used for the transposable-element and domain-loading components.
-   - The retained legacy default mapper expects tab-separated records whose source contains
-     `HMMPfam`. If using InterProScan TSV output where the source field contains `Pfam`, use
-     an appropriate `-md` mapper.
-   - A missing domain file is handled as an empty mapping with a warning. This intentionally
-     avoids pinned Java's no-domain null-pointer failure; it does not turn off no-domain TE
-     detection through CDS masking.
+4. **Protein-domain data (`-id` or `-icl`)**
+   - `-id` takes precedence over `-icl` when both are supplied.
+   - The default mapper handles modern `Pfam` and legacy `HMMPfam` tabular records, including
+     non-whitespace IDs such as `jgi|...`; domain IDs are normalized for case-insensitive use.
+   - Custom `-md` expressions accept Java and Python named-group syntax.
+   - With no `-id`, `-icl` runs InterProScan and parses its generated Pfam TSV. Without either,
+     the empty-domain warning path remains safe and no-domain CDS masking still applies.
 
-Optional protein FASTA input can be supplied with `-ip`; both `>` and `;` record headers are
-accepted, matching Java. If proteins are not supplied, `abaqs-py` translates proteins from CDS
-features when possible, applying the phase of the transcriptionally first CDS on either strand.
+Optional protein FASTA input (`-ip`) accepts both `>` and `;` record headers. Original source
+IDs and descriptions are retained for downstream protein output. Internally translated records
+use `geneID:mRNAID` as their descriptions.
 
-The Phase 0/1 target is the pinned current-main scoring and GFF3 filtering behavior described
-above. Broader parser, mapper, external-command, and output-option compatibility remains
-Phase 2 work; broader real-data validation and specification reconciliation remain Phase 3
-work.
+The remaining Phase 3 questions are external acceptance and policy work, not hidden claims in
+this document: real-data acceptance, real BUSCO/InterPro runs, the publication/current-code TE
+threshold decision, reference provenance, scientific compleasm/BUSCO policy, and release/API
+versioning.
+
+---
+
+## External commands and diagnostic outputs
+
+### Protein output (`-op`)
+
+`-op/--output-proteins-fasta` writes loaded or internally translated proteins before filtering,
+with natural ID sorting and `-fw` line wrapping. A final `.gz` suffix produces gzip-compressed
+output. Loaded proteins retain their original source IDs/descriptions; translated proteins use
+descriptions such as `gene1:transcript1`. Normal protein output and BUSCO input retain stop
+characters. Only the temporary InterProScan input has **all** `*` characters removed; records
+empty after that removal are omitted.
+
+### External tools (`-icl`, `-bcl`, `-wd`)
+
+- `-wd/--working-dir` defaults to `.` and holds `interpro/` and/or `busco/` subdirectories.
+- User commands execute from that top-level working directory, preserving Java-compatible
+  relative executable and argument resolution. `${working-dir}` and `$[working-dir]` placeholders
+  denote the relevant tool subdirectory.
+- Command strings use POSIX `shlex` tokenization, so quotes, backslash escapes, and paths with
+  spaces are honored. Commands run directly with `shell=False`: shell expansion, pipelines, and
+  redirection are deliberately not interpreted.
+- InterProScan receives appended `--applications Pfam --formats TSV` arguments and absolute
+  input/output paths in `interpro/`.
+- BUSCO receives appended `--mode prot --in <absolute-proteins-path> --out <absolute-output-path>
+  --force`. Absolute generated paths correct the pinned Java relative-path/process-directory
+  mismatch without changing where the user's own paths resolve.
+- Nonzero exits include captured stdout/stderr; successful commands must still produce their
+  expected output files. BUSCO summary selection is deterministic.
+
+These paths are exercised with local test stubs. No real InterProScan or BUSCO execution is
+claimed by the current validation.
+
+### Diagnostics (`-vo`)
+
+`-vo DIR` now writes `bins.tsv` and `computations.tsv`. The current two-pass implementation uses
+the same filenames for both passes, so the **after-filtering second pass overwrites the first**.
+The files therefore describe the filtered proteins, not both states side by side. This matches
+the currently compared Java output but is a limitation to consider before changing the contract.
 
 ---
 
@@ -202,10 +275,10 @@ Each before/after block reports seven counts, six factors, and the final score.
 
 | Output row | Meaning |
 |---|---|
-| `Total records` | Number of top-level parsed records after hierarchy construction, including retained metadata/FASTA markers; this is not a count of every GFF3 feature line. |
+| `Total records` | Number of top-level parsed records after hierarchy construction, including retained metadata/FASTA markers; this is not a count of every annotation feature line. |
 | `Total genes` | Count of top-level regular records. It is not restricted to single-isoform protein-coding genes. |
 | `Total scaffolds` | Number of sequence records available for that filtering state. |
-| `Total proteins` | Number of scored coding mRNA records; multiple isoforms can make this exceed the gene count before filtering. |
+| `Total proteins` | Number of scored coding mRNA/transcript records; multiple isoforms can make this exceed the gene count before filtering. |
 | `Total proteins with domains` | Number of scored records with at least one mapped domain. Very low values may indicate incomplete domain annotation or a domain-file parsing issue. |
 | `Total unique domains` | Number of unique domain identifiers associated with scored records. |
 | `Protein lengths distribution factor` | Protein-length distribution factor. Values closer to 1 are better; low values reduce the final ABAQS score. Detected TE proteins are excluded from this distribution. |
@@ -221,45 +294,45 @@ Each before/after block reports seven counts, six factors, and the final score.
 
 ## BUSCO completeness: compleasm by default, BUSCO as backup
 
-ABAQS resolves the BUSCO `complete`/`duplicated` factors in this order; the first that
-succeeds wins:
+ABAQS resolves BUSCO data in this order; the first available source wins:
 
 1. **`-ib "C:..%[S:..%,D:..%],...,n:758"`** — an explicit BUSCO summary string.
-2. **`-ibf summary.txt`** — an explicit compleasm `summary.txt` or BUSCO `short_summary*.txt`
-   (format auto-detected).
-3. **Auto-discovery** next to `--input-scaffolds-fasta` (EGAP layout):
+2. **`-ibf summary.txt`** — an explicit compleasm `summary.txt` or BUSCO `short_summary*.txt`.
+3. **`-bcl COMMAND`** — an explicit external BUSCO command, using the proteins and `-wd` layout
+   described above.
+4. **Auto-discovery** next to `--input-scaffolds-fasta` (EGAP layout):
    `<basename>_<lineage>_compleasm/summary.txt`, then
    `<basename>_<lineage>_busco/short_summary*.txt`.
-4. **Auto-run** (default): run **compleasm** on the assembly; **if that fails, run BUSCO**.
-5. If nothing yields data, ABAQS warns and assumes `complete=1.0, duplicated=0.0`.
+5. **Auto-run** (default): run **compleasm** on the assembly; **if that fails, run BUSCO**.
+6. If nothing yields data, ABAQS warns and assumes `complete=1.0, duplicated=0.0`.
 
-So out of the box ABAQS **runs compleasm by default and falls back to BUSCO**. Relevant flags:
+Relevant Python auto-workflow flags:
 
 | Flag | Default | Meaning |
 |---|---|---|
 | `--busco-lineage` | `eukaryota_odb10` | Lineage to discover/run (e.g. `fungi_odb10`) |
 | `--busco-threads` | `4` | Threads passed to compleasm/BUSCO |
-| `--no-busco-auto-run` | (off) | Disable discovery + auto-run; use only `-ib`/`-ibf` |
-| `-ib` / `-ibf` | — | Provide BUSCO data directly (skips running anything) |
+| `--no-busco-auto-run` | (off) | Disable discovery + auto-run; does not disable explicit `-bcl` |
+| `-ib` / `-ibf` / `-bcl` | — | Provide or explicitly generate BUSCO data before auto-run |
 
 The ideal-value fallback can overestimate completeness and should not be presented as a
-measured BUSCO result. Use explicit, fixed data for reproducible comparisons.
+measured BUSCO result. Use explicit, fixed data for reproducible comparisons. The preferred
+scientific compleasm/BUSCO policy remains a Phase 3 acceptance question.
 
 ---
 
 ## Validation
 
-### Reproducible `two_isoforms` fixture
+### Checked-in `two_isoforms` fixture
 
 The self-contained fixture in
-[`tests/fixtures/two_isoforms/`](tests/fixtures/two_isoforms) compares this branch with
-upstream Java commit `3059a8040aebb99c9bdaa0d5f2f1353057a4301d`. Its manifest records the
-upstream revision, mapper, expected files, reference-distribution checksum, and OpenJDK
-21.0.13 runtime. The input contains one gene with two isoforms and an explicit fixed BUSCO
-summary; `domains.tsv` is intentionally empty so the pinned Java implementation can run
-without its missing-domain-file failure.
+[`tests/fixtures/two_isoforms/`](tests/fixtures/two_isoforms) compares against upstream Java
+commit `3059a8040aebb99c9bdaa0d5f2f1353057a4301d`. Its manifest records the upstream revision,
+legacy mapper override, expected files, reference-distribution checksum, and OpenJDK runtime.
+The input contains one gene with two isoforms and a fixed BUSCO summary; `domains.tsv` is empty
+so pinned Java avoids its missing-domain-file null-pointer failure.
 
-All **14 metrics in each block** match Java exactly under the comparator's strict Tier 1 mode:
+All **14 metrics in each block** match Java exactly under strict Tier 1 comparison:
 
 | Metric | Before filtering | After filtering |
 |---|---:|---:|
@@ -279,13 +352,41 @@ All **14 metrics in each block** match Java exactly under the comparator's stric
 | ABAQS score | 0.0580 | 0.0987 |
 
 The filtered GFF3 also matches the Java-generated expectation byte-for-byte. Strict metric
-comparison does not compare the `ABAQS from input` header's path text, which naturally varies
-with the invocation path.
+comparison does not compare the `ABAQS from input` header's path text, which varies with the
+invocation path.
 
-This is reproducible evidence for a small synthetic GFF3 fixture, **not** a claim of exact
-parity across real genomes, all current-main options, or the publication's complete method.
-The previous unpinned, legacy single-block *Alternaria* result table is therefore not used as
-validation evidence for this branch.
+### Phase 2–3 differential and diagnostic evidence
+
+Fresh runs against the actual pinned Java implementation add two format/workflow fixtures:
+
+- **GTF/current `id:` default:** exact agreement for every metric in both result blocks, exact
+  translated protein FASTA, and byte-identical filtered GTF. This fixture also records the
+  lower-level `gene_id` omission described above.
+- **Current `id:` plus modern Pfam defaults:** exact agreement for every metric in both blocks,
+  exact protein FASTA, and byte-identical filtered GFF3. The two-model fixture exercises a
+  known-TE domain and an unrelated domain without legacy mapper overrides.
+
+The six prior Phase 0/1 synthetic Java/Python scenarios remain passing: the base two-isoform
+case, both-strand CDS phase translation, transitive overlap grouping, nonoverlapping same-gene
+transcripts, `NaN` overlap-threshold behavior, and the TE rule matrix. Their historical evidence
+and intentional scoring deviations are preserved in
+[PHASE0_1_NOTES.md](PHASE0_1_NOTES.md).
+
+For the after-filtering `two_isoforms` diagnostics, Java and Python `bins.tsv` are exact. The
+printed raw PLD factor is exactly `0.014617932766` in both. `Total diff` and `Total base` agree
+to 12 decimal places and differ only in the final displayed digit (a nominal displayed delta of
+`1e-12`); they are not claimed to be byte-identical floating-point accumulations.
+
+A local wheel build, isolated installation, `ABAQS 1.0` version invocation, and imports of the
+CLI, sequence, and external-tool modules also pass without third-party runtime dependencies.
+The GitHub Actions configuration installs the package with `--no-deps`, checks `abaqs --version`,
+runs test discovery, builds a wheel with `--no-deps`, and checks shell syntax. No hosted CI result
+is claimed here.
+
+These remain narrow, reproducible synthetic checks—not universal parity across genomes,
+annotation flavors, external-tool versions, or the publication's complete scientific protocol.
+No real JGI dataset, real BUSCO/InterPro execution, or author resolution of the TE threshold is
+claimed.
 
 ### Run the local checks
 
@@ -295,6 +396,10 @@ From the repository root:
 python -m unittest discover -s tests -v
 bash -n tests/parity/*.sh
 
+# Build an uninstalled wheel using the same no-dependency policy as CI
+python -m pip wheel . --no-deps --wheel-dir dist
+
+# Checked-in fixture regression; legacy mapper remains explicit
 fixture=tests/fixtures/two_isoforms
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
@@ -323,28 +428,21 @@ python tests/parity/compare_abaqs.py \
 diff -u "$fixture/expected-filtered.gff3" "$work/filtered.gff3"
 ```
 
-At final documentation verification, the standard-library discovery command ran **35 tests,
-all passing**, and every `tests/parity/*.sh` file passed `bash -n`. The fixture strict
-comparison and filtered-GFF3 `diff` also passed. Shell syntax checks do not execute the
-external Java/JGI/compleasm integration workflows.
-
-For a fresh Java differential run, first use `tests/parity/setup_env.sh` to build the pinned
-reference, then run the Java equivalent of the fixture command without
-`--no-busco-auto-run`. Keep `-id "$fixture/domains.tsv"` for Java. The two-way and three-way
-comparators understand current two-block output, compare `Isoforms count`, normalize grouped
-integer formatting, and retain legacy one-block/label parsing for older reports.
+At final documentation verification, standard-library discovery ran **70 tests, all passing**,
+and every `tests/parity/*.sh` file passed `bash -n`. Shell syntax checks and wheel builds do not
+execute the external Java/JGI/compleasm/BUSCO/InterPro scientific workflows.
 
 ### Optional JGI/compleasm integration
 
-The larger differential harness remains available for integration testing:
+The larger differential harness remains available for future acceptance testing:
 
 ```bash
 bash tests/parity/setup_env.sh
 RAW_DIR=/path/to/jgi/files bash tests/parity/run_all_tests.sh
 ```
 
-This requires external downloads and tools. No new full-genome or compleasm integration result
-is claimed by this documentation update.
+This requires external downloads and tools. No new full-genome, real-compleasm, real-BUSCO, or
+real-InterPro result is claimed by this documentation update.
 
 ---
 
@@ -363,8 +461,8 @@ the JGI Data Use Policy) — download them from the MycoCosm `Altalt1` portal:
 | `Altalt1_GeneCatalog_proteins_20170627.aa.fasta.gz` *(optional)* | Annotation ▸ Filtered Models (best) ▸ Proteins | pre-translated proteins (`-ip`) |
 
 Keep all inputs from the same **Filtered Models (best)** set so protein IDs line up across the
-GFF3 and the domain table. These external data are not needed for the checked-in fixture or
-standard-library test suite.
+annotation and domain table. Legacy `proteinId` datasets require the explicit `-mg` override.
+These external data are not needed for the checked-in fixture or standard-library test suite.
 
 ---
 
@@ -386,8 +484,8 @@ additional abaqs-py copyright notice.
 
 abaqs-py adds:
 
-- a Python 3 implementation,
-- Python packaging,
+- a standard-library Python 3 implementation,
+- Python packaging and wheel checks,
 - differential and fixture-based tests against identified Java implementations,
 - compleasm support,
 - BUSCO fallback/discovery logic,
