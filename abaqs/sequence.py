@@ -63,20 +63,37 @@ class Strand(Enum):
 
 
 class Gff3Type(Enum):
-    gene                  = 'gene'
-    mRNA                  = 'mRNA'
-    tRNA                  = 'tRNA'
-    rRNA                  = 'rRNA'
-    five_prime_UTR        = 'five_prime_UTR'
-    three_prime_UTR       = 'three_prime_UTR'
-    exon                  = 'exon'
-    CDS                   = 'CDS'
-    start_codon           = 'start_codon'
-    stop_codon            = 'stop_codon'
-    intron                = 'intron'
-    TF_binding_site       = 'TF_binding_site'
+    gene                   = 'gene'
+    mRNA                   = 'mRNA'
+    tRNA                   = 'tRNA'
+    rRNA                   = 'rRNA'
+    five_prime_UTR         = 'five_prime_UTR'
+    three_prime_UTR        = 'three_prime_UTR'
+    exon                   = 'exon'
+    CDS                    = 'CDS'
+    intron                 = 'intron'
+    TF_binding_site        = 'TF_binding_site'
     mobile_genetic_element = 'mobile_genetic_element'
-    repeat_region         = 'repeat_region'
+    repeat_region          = 'repeat_region'
+    transcript             = 'transcript'
+    long_terminal_repeat   = 'long_terminal_repeat'
+    snoRNA                 = 'snoRNA'
+    origin_of_replication  = 'origin_of_replication'
+    centromere             = 'centromere'
+    pseudogene             = 'pseudogene'
+    regulatory_region      = 'regulatory_region'
+    ncRNA                  = 'ncRNA'
+    telomere               = 'telomere'
+    antisense_RNA          = 'antisense_RNA'
+    region                 = 'region'
+    telomerase_RNA         = 'telomerase_RNA'
+    sequence_feature       = 'sequence_feature'
+    snRNA                  = 'snRNA'
+    SRP_RNA                = 'SRP_RNA'
+    RNase_P_RNA            = 'RNase_P_RNA'
+    RNase_MRP_RNA          = 'RNase_MRP_RNA'
+    start_codon            = 'start_codon'
+    stop_codon             = 'stop_codon'
 
     @staticmethod
     def value_of_or_none(s: str) -> Optional['Gff3Type']:
@@ -157,6 +174,120 @@ def _parse_attributes(attr_str: str) -> Dict[str, str]:
         else:
             raise ValueError(f"Cannot parse GFF3 attribute: {part!r}")
     return result
+
+
+_GTF_ATTRIBUTES_SPLIT_RE = re.compile(r';\s*')
+_GTF_ATTRIBUTE_PARSE_RE = re.compile(r'(\S+)[= ](.*)')
+_GTF_SINGLE_ATTRIBUTE_VALUE_RE = re.compile(r'\S+')
+_GTF_GUESS_TRANSCRIPT_ID_RE = re.compile(r'(\w+)\.(\w+)')
+_GTF_FILENAME_RE = re.compile(r'.*\.gtf.*', re.IGNORECASE)
+_GTF_ID_GENERATOR: Dict[Gff3Type, int] = {}
+_GTF_TRUE_VALUES = {'true', '1', 'yes', 'y', 't'}
+_GTF_EXCLUDED_OUTPUT_ATTRIBUTES = {'gene_id', 'transcript_id', 'ID', 'Parent'}
+
+
+def is_gtf_filename(path) -> bool:
+    """Infer GTF using the basename rule from GffParserSupport."""
+    return _GTF_FILENAME_RE.fullmatch(Path(path).name) is not None
+
+
+def _trim_gtf_value(value: str) -> str:
+    value = _unescape(value).strip()
+    while len(value) > 1 and value.startswith('"') and value.endswith('"'):
+        value = value[1:-1].strip()
+    return value
+
+
+def _parse_gtf_attributes(attr_str: str) -> Dict[str, str]:
+    result: Dict[str, str] = {}
+    if not attr_str:
+        return result
+    for part in _GTF_ATTRIBUTES_SPLIT_RE.split(attr_str):
+        part = part.strip()
+        if not part:
+            continue
+        m = _GTF_ATTRIBUTE_PARSE_RE.fullmatch(part)
+        if m:
+            result[_unescape(m.group(1))] = _trim_gtf_value(m.group(2))
+        elif _GTF_SINGLE_ATTRIBUTE_VALUE_RE.fullmatch(part):
+            result[Gff3Record.ATTRIBUTE_ID] = _trim_gtf_value(part)
+        else:
+            raise ValueError(f"Cannot parse GTF attribute: {part!r}")
+    return result
+
+
+def _get_gtf_id(type_: Gff3Type, attributes: Dict[str, str]) -> Optional[str]:
+    if type_ in (Gff3Type.gene, Gff3Type.mRNA):
+        id_ = attributes.get(Gff3Record.ATTRIBUTE_ID)
+        if id_ is not None:
+            return id_
+        key = 'gene_id' if type_ == Gff3Type.gene else 'transcript_id'
+        return attributes.get(key)
+    index = _GTF_ID_GENERATOR.get(type_, 0)
+    _GTF_ID_GENERATOR[type_] = index + 1
+    return f'{type_.value}_{index}'
+
+
+def _get_gtf_parent_id(record: 'Gff3Record') -> Optional[str]:
+    if record.type == Gff3Type.gene:
+        return None
+    if record.type in (Gff3Type.mRNA, Gff3Type.transcript):
+        gene_id = record.attributes.get('gene_id')
+        if gene_id is not None:
+            return gene_id
+        match = _GTF_GUESS_TRANSCRIPT_ID_RE.fullmatch(record.id or '')
+        if match:
+            return match.group(1)
+        raise ValueError(f"Unable to get parent id for transcript {record.id!r}")
+    transcript_id = record.attributes.get('transcript_id')
+    if transcript_id is None:
+        raise ValueError(
+            f"Unable to get parent id for {record.type} {record.id!r}"
+        )
+    return transcript_id
+
+
+def _get_ancestor_id(record: 'Gff3Record', type_: Gff3Type) -> Optional[str]:
+    if record.type == type_:
+        return record.id
+    if record.parent is not None:
+        return _get_ancestor_id(record.parent, type_)
+    return None
+
+
+def _format_gtf_attributes(record: 'Gff3Record') -> str:
+    parts: List[str] = []
+    # Current-main filtered GTF output keeps gene_id on gene/transcript rows;
+    # its clone implementation drops that ancestor from lower-level rows.
+    gene_id = (_get_ancestor_id(record, Gff3Type.gene)
+               if record.type in (Gff3Type.gene, Gff3Type.mRNA) else None)
+    transcript_id = _get_ancestor_id(record, Gff3Type.mRNA)
+    if gene_id is not None:
+        parts.append(f'gene_id "{_escape(gene_id)}"')
+    if transcript_id is not None:
+        parts.append(f'transcript_id "{_escape(transcript_id)}"')
+    for key, value in sorted(record.attributes.items(), key=lambda item: item[0].lower()):
+        if key not in _GTF_EXCLUDED_OUTPUT_ATTRIBUTES:
+            parts.append(f'{_escape(key)} "{_escape(value)}"')
+    return '; '.join(parts)
+
+
+def is_coding_mrna(record: 'Gff3Record', gtf: bool = False) -> bool:
+    """Match the format-specific geneCodingPredicate from current main."""
+    coding = (
+        record.category == Gff3RecordCategory.regular
+        and record.type == Gff3Type.mRNA
+        and record.parent is not None
+        and record.parent.type == Gff3Type.gene
+        and any(child.type == Gff3Type.CDS for child in record.children)
+    )
+    if not coding:
+        return False
+    if gtf:
+        pseudo = record.attributes.get('pseudo')
+        if pseudo is not None and pseudo.strip().lower() in _GTF_TRUE_VALUES:
+            return False
+    return True
 
 
 # =============================================================================
@@ -399,7 +530,8 @@ class Gff3Record:
     # ---- Parsing ---------------------------------------------------------
 
     @staticmethod
-    def from_line(line: str, accept_missing_id: bool = False) -> Optional['Gff3Record']:
+    def from_line(line: str, accept_missing_id: bool = False,
+                  gtf: bool = False) -> Optional['Gff3Record']:
         # Mirrors Java Gff3Record.fromLine — wraps every per-line failure with
         # the original line as context (A5), matching ExceptionsHelper.
         line = line.rstrip('\n\r')
@@ -419,13 +551,23 @@ class Gff3Record:
             seqid   = _unescape(parts[0])
             source  = _unescape(parts[1])
             type_   = Gff3Type.value_of_or_none(parts[2])
+            if gtf and type_ == Gff3Type.transcript:
+                type_ = Gff3Type.mRNA
+            if type_ is None:
+                log.warning("Unrecognized GFF record type: %r", parts[2])
+                return None
             start   = _parse_position(parts[3])
             end     = _parse_position(parts[4])
             score   = _parse_score(parts[5])
             strand  = Strand.of(parts[6])
             phase   = _parse_phase(parts[7])
-            attrs   = _parse_attributes(parts[8]) if len(parts) > 8 else {}
-            id_     = attrs.get(Gff3Record.ATTRIBUTE_ID)
+            if len(parts) > 8:
+                attrs = (_parse_gtf_attributes(parts[8]) if gtf
+                         else _parse_attributes(parts[8]))
+            else:
+                attrs = {}
+            id_ = (_get_gtf_id(type_, attrs) if gtf
+                   else attrs.get(Gff3Record.ATTRIBUTE_ID))
             if id_ is not None:
                 return Gff3Record._regular(id_, seqid, source, type_,
                                            start, end, score, strand, phase, attrs)
@@ -525,7 +667,9 @@ class Gff3Record:
     def _format_phase(self) -> str:
         return '.' if self.phase < 0 else str(self.phase)
 
-    def _format_attributes(self) -> str:
+    def _format_attributes(self, gtf: bool = False) -> str:
+        if gtf:
+            return _format_gtf_attributes(self)
         parts: List[str] = []
         if self.id is not None:
             parts.append(f"{_escape(self.ATTRIBUTE_ID)}={_escape(self.id)}")
@@ -536,20 +680,23 @@ class Gff3Record:
                 parts.append(f"{_escape(k)}={_escape(v)}")
         return ';'.join(parts)
 
-    def write(self, out) -> None:
-        """Write this record (and children) in GFF3 format."""
+    def write(self, out, gtf: bool = False) -> None:
+        """Write this record (and children) in GFF3 or GTF format."""
         if self.category == Gff3RecordCategory.regular:
+            type_name = self.type.value if self.type else '.'
+            if gtf and self.type == Gff3Type.mRNA:
+                type_name = Gff3Type.transcript.value
             out.write(
                 f"{_escape(self.seqid)}\t{_escape(self.source)}\t"
-                f"{self.type.value if self.type else '.'}\t"
+                f"{type_name}\t"
                 f"{self.start}\t{self.end}\t"
                 f"{self._format_score()}\t"
                 f"{self.strand.value if self.strand else '.'}\t"
                 f"{self._format_phase()}\t"
-                f"{self._format_attributes()}\n"
+                f"{self._format_attributes(gtf)}\n"
             )
             for child in self.children:
-                child.write(out)
+                child.write(out, gtf=gtf)
         elif self.category == Gff3RecordCategory.meta:
             if self.meta_val:
                 out.write(f"##{_escape(self.meta_key)} {_escape(self.meta_val)}\n")
@@ -577,8 +724,8 @@ class GFF3Data:
         self.scaffolds: Dict[str, str] = scaffolds or {}
 
     @staticmethod
-    def parse(reader) -> 'GFF3Data':
-        """Parse GFF3 from a text-mode iterable (file or StringIO)."""
+    def parse(reader, gtf: bool = False) -> 'GFF3Data':
+        """Parse GFF3 or GTF from a text-mode iterable (file or StringIO)."""
         all_records: List[Gff3Record] = []
         by_id: Dict[str, Gff3Record]  = {}
         scaffolds: Optional[Dict[str, str]] = None
@@ -586,7 +733,7 @@ class GFF3Data:
         for line in reader:
             if isinstance(line, bytes):
                 line = line.decode()
-            rec = Gff3Record.from_line(line)
+            rec = Gff3Record.from_line(line, gtf=gtf)
             if rec is None:
                 continue
             all_records.append(rec)
@@ -602,7 +749,8 @@ class GFF3Data:
             if rec.category != Gff3RecordCategory.regular:
                 top_level.append(rec)
                 continue
-            parent_id = rec.attributes.get(Gff3Record.ATTRIBUTE_PARENT)
+            parent_id = (_get_gtf_parent_id(rec) if gtf else
+                         rec.attributes.get(Gff3Record.ATTRIBUTE_PARENT))
             if parent_id is None:
                 top_level.append(rec)
             else:
@@ -694,9 +842,11 @@ class GFF3Data:
                        if r.category != Gff3RecordCategory.fasta]
         return GFF3Data(records, new_scaffolds)
 
-    def write_all(self, out, fasta_width: int = 70) -> None:
+    def write_all(self, out, fasta_width: int = 70, gtf: bool = False) -> None:
         for rec in self.records:
-            rec.write(out)
+            if gtf and rec.category != Gff3RecordCategory.regular:
+                continue
+            rec.write(out, gtf=gtf)
             if rec.category == Gff3RecordCategory.fasta:
                 for name, seq in self.scaffolds.items():
                     out.write(f">{name}\n")
@@ -754,6 +904,12 @@ def parse_gff3_file(path: str) -> 'GFF3Data':
     """Convenience: open (optionally gzipped) GFF3 file and parse it."""
     with open_gzipped_or_plain(path) as fh:
         return GFF3Data.parse(fh)
+
+
+def parse_annotation_file(path: str) -> 'GFF3Data':
+    """Open an optionally gzipped annotation and infer GTF versus GFF3."""
+    with open_gzipped_or_plain(path) as fh:
+        return GFF3Data.parse(fh, gtf=is_gtf_filename(path))
 
 
 # =============================================================================

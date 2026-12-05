@@ -37,7 +37,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
     # ---- Required ----
     p.add_argument('-ig', '--input-gff', required=True, metavar='FILE',
-                   help='Input GFF3 file path (plain or .gz)')
+                   help='Input GFF3 or GTF file path (plain or .gz)')
 
     # ---- Optional inputs ----
     p.add_argument('-is', '--input-scaffolds-fasta', metavar='FILE',
@@ -76,24 +76,35 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument('-igc', '--gene-code-input-file', metavar='FILE',
                    help='NCBI gc.prt gene-code file (uses bundled file if omitted)')
 
+    # ---- External tools ----
+    p.add_argument('-bcl', '--busco-command-line', metavar='COMMAND',
+                   help='Command line to run BUSCO when no BUSCO data are provided')
+    p.add_argument('-icl', '--interpro-command-line', metavar='COMMAND',
+                   help='Command line to run InterProScan when no domain data are provided')
+    p.add_argument('-wd', '--working-dir', default='.', metavar='DIR',
+                   help='Working directory for computation files (default: .)')
+
     # ---- Optional outputs ----
     p.add_argument('-o', '--output', metavar='FILE',
                    help='Output path for results (default: stdout)')
     p.add_argument('-og', '--output-gff', metavar='FILE',
-                   help='Write filtered GFF3 (TEs and non-longest isoforms removed)')
+                   help='Write filtered GFF3 or GTF, selected from the filename')
+    p.add_argument('-op', '--output-proteins-fasta', metavar='FILE',
+                   help='Write loaded or translated proteins to this FASTA file')
 
     # ---- Mapper patterns ----
     p.add_argument('-mg', '--gff3-protein-id-mapper',
-                   default='proteinId', metavar='ATTR_OR_SPEC',
-                   help=("GFF3 protein-ID mapper. Either an attribute name (e.g. 'proteinId') "
-                         "or the Java form 'column:attribute:pattern->template' where column "
-                         "is seqid/source/attributes (default: 'proteinId')"))
+                   default='id:', metavar='ATTR_OR_SPEC',
+                   help=("GFF3 protein-ID mapper: 'id:' for the record ID, an attribute name "
+                         "(e.g. 'proteinId'), or the Java form "
+                         "'column:attribute:pattern->template' where column is "
+                         "seqid/source/attributes (default: 'id:')"))
     p.add_argument('-mp', '--protein-fasta-protein-id-mapper', metavar='PATTERN',
                    help=(r"PatternTransformer for protein FASTA ID, format 'regex->template' "
                          r"with optional '<<CI,DA' flags; supports {0..n} and {name} groups "
                          r"(default: .+proteinId\s*=\s*(\d+).*->{1})"))
     p.add_argument('-md', '--domains-protein-id-mapper', metavar='PATTERN',
-                   help='Regex with named groups <id> and <domain> for the domain TSV (default: HMMPfam TSV)')
+                   help='Regex with named groups <id> and <domain> for the domain TSV (default: Pfam/HMMPfam TSV)')
 
     # ---- Numeric tuning ----
     p.add_argument('-g', '--gene-code', type=int, default=DEFAULT_GENE_CODE_ID,
@@ -143,9 +154,13 @@ def main(argv=None) -> None:
         input_gff3                    = args.input_gff,
         input_scaffolds_fasta         = args.input_scaffolds_fasta,
         input_proteins_fasta          = args.input_proteins_fasta,
+        output_proteins_fasta         = args.output_proteins_fasta,
         input_domains                 = args.input_domains,
         busco_string                  = args.busco_data,
         busco_file                    = args.busco_data_file,
+        busco_command                 = args.busco_command_line,
+        interpro_command              = args.interpro_command_line,
+        working_dir                   = args.working_dir,
         te_domains_file               = args.te_input_file,
         suspected_te_domains_file     = args.suspected_te_input_file,
         reference_pld_file            = args.reference_protein_lengths_input_file,
@@ -162,15 +177,20 @@ def main(argv=None) -> None:
         busco_auto_run                = args.busco_auto_run,
         busco_lineage                 = args.busco_lineage,
         busco_threads                 = args.busco_threads,
+        verbose_output_folder         = args.verbose_output_folder,
         verbose                       = args.verbose,
+        fasta_width                   = args.fasta_width,
     )
 
-    # ---- Output filtered GFF3 ----
+    # ---- Output filtered GFF3 or GTF, selected from the output filename ----
     if args.output_gff:
         import gzip as _gz
+        from abaqs.sequence import is_gtf_filename
         opener = _gz.open if args.output_gff.endswith('.gz') else open
         with opener(args.output_gff, 'wt') as fh:
-            result.filtered_gff3.write_all(fh, fasta_width=args.fasta_width)
+            result.filtered_gff3.write_all(
+                fh, fasta_width=args.fasta_width,
+                gtf=is_gtf_filename(args.output_gff))
 
     # ---- Print result ----
     if args.output:

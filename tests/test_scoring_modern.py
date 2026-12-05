@@ -109,6 +109,7 @@ class ModernPipelineTest(unittest.TestCase):
             str(self.gff),
             input_scaffolds_fasta=str(self.fasta),
             input_proteins_fasta=str(self.proteins),
+            gff3_protein_id_attr="attributes:proteinId:.*->{0}",
             busco_string=self.busco,
             busco_auto_run=False,
         )
@@ -156,6 +157,7 @@ class ModernPipelineTest(unittest.TestCase):
         cli_main([
             "-ig", str(self.gff), "-is", str(self.fasta),
             "-ip", str(self.proteins), "-ib", self.busco,
+            "-mg", "attributes:proteinId:.*->{0}",
             "--no-busco-auto-run", "-o", str(results), "-og", str(filtered),
         ])
         annotation = filtered.read_text(encoding="utf-8")
