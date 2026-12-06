@@ -41,14 +41,15 @@ Where upstream stops with an exception:
 Python-only extensions (outside the parity set):
   - compleasm support: ``BuscoData.of_compleasm_file`` parses compleasm's
     ``summary.txt``; ABAQS uses ``complete = S + D``.
-  - Auto-discovery: when neither --busco-data, --busco-data-file nor
+  - Auto-discovery and auto-run, only with ``busco_auto_run=True``
+    (``--busco-auto-run``): when neither --busco-data, --busco-data-file nor
     --busco-command-line is given, ABAQS looks for
     ``<basename>_<lineage>_compleasm/summary.txt`` and
     ``<basename>_<lineage>_busco/short_summary*.txt`` beside the
     --input-scaffolds-fasta (EGAP layout). If nothing is found it tries to
     run ``compleasm run``, then ``busco``. On failure it warns and uses
-    ``complete=1.0, duplicated=0.0``. ``--no-busco-auto-run`` turns this off
-    and gives the upstream behaviour.
+    ``complete=1.0, duplicated=0.0``. It is off by default, so missing BUSCO
+    data gives the upstream result.
   - ``-mg`` also accepts a bare attribute name such as ``proteinId``.
 """
 
@@ -1726,7 +1727,7 @@ def compute_abaqs(
     no_domain_cds_masked_cutoff: float        = DEFAULT_NO_DOMAINS_CDS_MASKED_CUTOFF,
     suspected_domain_masked_cutoff: float     = DEFAULT_SUSPECTED_DOMAINS_MASKED_CUTOFF,
     protein_length_binning:    int            = DEFAULT_PROTEIN_LENGTH_BINNING,
-    busco_auto_run:            bool           = True,
+    busco_auto_run:            bool           = False,
     busco_lineage:             str            = DEFAULT_BUSCO_LINEAGE,
     busco_threads:             int            = DEFAULT_BUSCO_THREADS,
     verbose:                   bool           = False,
@@ -1746,7 +1747,9 @@ def compute_abaqs(
 
     Mirrors ABAQS.processInput() at upstream commit 3059a80.
 
-    ``fix_busco_counts`` and ``shuffle_seed`` are not upstream options.
+    ``busco_auto_run``, ``fix_busco_counts`` and ``shuffle_seed`` are not
+    upstream options and are off by default. ``busco_auto_run`` looks for,
+    or runs, compleasm or BUSCO when no BUSCO data is given.
     ``shuffle_seed`` shuffles the feature order used by the overlap mapping,
     to test whether a result depends on an order that upstream leaves
     undefined. ``gff3_protein_id_attr`` is the old name of
@@ -1823,8 +1826,8 @@ def compute_abaqs(
 
     # ---- BUSCO ----
     # Order: --busco-data, --busco-data-file, --busco-command-line (upstream),
-    # then the Python extension (discover or run compleasm/BUSCO beside the
-    # scaffolds FASTA) unless busco_auto_run is off.
+    # then, only with busco_auto_run, the Python extension (discover or run
+    # compleasm/BUSCO beside the scaffolds FASTA).
     busco: Optional[BuscoData]
     if busco_string:
         log.info("Using provided BUSCO summary:'%s'", busco_string)

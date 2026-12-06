@@ -91,7 +91,7 @@ J_SECS=$(secs "$t0" "$t1")
 # ---------- 2) Python (fixed BUSCO) ----------
 echo "==> [2/3] Python (fixed BUSCO)..."
 t0=$(now)
-$PY_ABAQS "${SCORE_ARGS[@]}" -ib "$BUSCO_STRING" --no-busco-auto-run -o "$PB_OUT"
+$PY_ABAQS "${SCORE_ARGS[@]}" -ib "$BUSCO_STRING" -o "$PB_OUT"
 t1=$(now); PB_SECS=$(secs "$t0" "$t1")
 
 # ---------- obtain a compleasm summary.txt (reuse if already computed) ----------

@@ -48,7 +48,7 @@ def run_abaqs_py(args, tmp_path: Path, ext: str) -> subprocess.CompletedProcess:
     env = dict(os.environ)
     env["PYTHONPATH"] = str(ROOT) + os.pathsep + env.get("PYTHONPATH", "")
     args = [x.replace("{tools}", str(FIXTURES / "tools")).replace("{tmp}", str(tmp_path)) for x in args]
-    cmd = [sys.executable, "-m", "abaqs", *args, "--no-busco-auto-run",
+    cmd = [sys.executable, "-m", "abaqs", *args,
            "-v", "-vo", str(tmp_path), "-og", str(tmp_path / f"filtered.{ext}"),
            "-o", str(tmp_path / "result.tsv")]
     return subprocess.run(cmd, cwd=FIXTURES / "data", env=env, capture_output=True, text=True)

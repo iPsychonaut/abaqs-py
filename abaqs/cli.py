@@ -6,10 +6,11 @@ Mirrors the options of org.mycocosm.abaqs.main.ABAQS at upstream commit
 Differences from upstream:
   - Log lines go to stderr (upstream writes them to stdout, mixed with the
     result table when no ``-o`` is given).
-  - Options that upstream does not have: ``--no-busco-auto-run``,
+  - Options that upstream does not have: ``--busco-auto-run``,
     ``--busco-lineage``, ``--busco-threads`` (compleasm/BUSCO discovery and
-    auto-run, a Python extension), ``--fix-busco-counts`` and
-    ``--shuffle-seed``.
+    auto-run, a Python extension, off by default), ``--fix-busco-counts``
+    and ``--shuffle-seed``. ``--no-busco-auto-run`` is accepted for old
+    command lines and changes nothing.
 """
 
 from __future__ import annotations
@@ -150,19 +151,22 @@ def _build_parser() -> argparse.ArgumentParser:
 
     # ---- Python extensions (not in upstream) ----
     ext = p.add_argument_group('Python extensions (not in upstream ABAQS)')
-    ext.add_argument('--no-busco-auto-run', dest='busco_auto_run',
-                     action='store_false', default=True,
-                     help=("Do not look for or run compleasm/BUSCO when no BUSCO data is "
-                           "given. Without this flag ABAQS looks for "
+    ext.add_argument('--busco-auto-run', dest='busco_auto_run',
+                     action='store_true', default=False,
+                     help=("When no --busco-data, --busco-data-file or "
+                           "--busco-command-line is given, look for "
                            "'<basename>_<lineage>_compleasm/summary.txt' and "
                            "'<basename>_<lineage>_busco/short_summary*.txt' beside "
-                           "--input-scaffolds-fasta, then tries to run compleasm, then "
-                           "busco. With this flag missing BUSCO data means "
+                           "--input-scaffolds-fasta, then try to run compleasm, then "
+                           "busco. Off by default: missing BUSCO data then means "
                            "complete=1.0, duplicated=0.0, as in upstream."))
+    ext.add_argument('--no-busco-auto-run', dest='busco_auto_run',
+                     action='store_false',
+                     help='Deprecated. Auto-run is off by default; this flag changes nothing.')
     ext.add_argument('--busco-lineage', metavar='LINEAGE', default=DEFAULT_BUSCO_LINEAGE,
-                     help=f'Lineage for compleasm/BUSCO discovery or auto-run (default: {DEFAULT_BUSCO_LINEAGE})')
+                     help=f'Lineage for --busco-auto-run (default: {DEFAULT_BUSCO_LINEAGE})')
     ext.add_argument('--busco-threads', type=int, metavar='INT', default=DEFAULT_BUSCO_THREADS,
-                     help=f'Threads for compleasm/BUSCO auto-run (default: {DEFAULT_BUSCO_THREADS})')
+                     help=f'Threads for --busco-auto-run (default: {DEFAULT_BUSCO_THREADS})')
     ext.add_argument('--fix-busco-counts', action='store_true',
                      help=_pct("Read --busco-data values without '%' as counts and divide "
                                "them by n. Upstream divides them by 100."))

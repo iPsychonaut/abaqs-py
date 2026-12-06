@@ -120,10 +120,10 @@ java -jar "$JAR" "${COMMON_ARGS[@]}" -v -vo "$JAVA_VO" -og "$JAVA_OG" -o "$JAVA_
 j_end=$(date +%s.%N)
 J_SECS=$(awk "BEGIN{printf \"%.2f\", $j_end-$j_start}")
 
-# ---------- Run PYTHON (same inputs; auto-run disabled so it matches Java) ----------
+# ---------- Run PYTHON (same inputs, same arguments) ----------
 echo "==> Running Python..."
 p_start=$(date +%s.%N)
-$PY_ABAQS "${COMMON_ARGS[@]}" --no-busco-auto-run -v -vo "$PY_VO" -og "$PY_OG" -o "$PY_OUT" 2> "$PY_LOG"
+$PY_ABAQS "${COMMON_ARGS[@]}" -v -vo "$PY_VO" -og "$PY_OG" -o "$PY_OUT" 2> "$PY_LOG"
 p_end=$(date +%s.%N)
 P_SECS=$(awk "BEGIN{printf \"%.2f\", $p_end-$p_start}")
 
