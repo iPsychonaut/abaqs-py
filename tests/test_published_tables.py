@@ -3,7 +3,7 @@
 Recomputes the ABAQS score of every row of supplementary tables S1A, S1B and
 S5 of the paper (doi:10.1093/bioinformatics/btag832) from the published
 component columns with abaqs.scoring.composite_score, and the no-TE variant
-of table S4. All within 1e-6.
+of table S4 for the 88 S4 rows that have a row in S5. All within 1e-6.
 
 The CSV files are produced from the publisher's xlsx files by
 tests/published/export_tables.py. The module is skipped while they are
@@ -22,7 +22,8 @@ PUBLISHED = Path(__file__).resolve().parent / "published"
 TABLE_NAMES = ("S1A", "S1B", "S4", "S5")
 TOLERANCE = 1e-6
 
-# Row counts stated in the parity handoff (section 2.1).
+# Row counts stated in the parity handoff (section 2.1). S4 has 93 rows; 88
+# of them have a row in S5.
 EXPECTED_ROWS = {"S1A": 1573, "S1B": 171, "S5": 88}
 EXPECTED_S4_ROWS = 88
 
@@ -97,39 +98,58 @@ def test_raw_duplication_term_does_not_reproduce_the_tables(tables):
     assert changed > 100
 
 
+# S4 rows whose portal has no row in S5 (nor in S1A or S1B), so the components
+# other than PLD and TE are not published and the row cannot be recomputed.
+S4_ROWS_WITHOUT_COMPONENTS = {"Chabra1", "Cyapar1", "Dunsal1_1", "Pico_ML_1", "Tetstr1"}
+
+
 def _s4_source_rows(tables):
-    """For each S4 row, the row of S1A, S1B or S5 with the same identifier
-    that supplies the other components. Identifiers present in more than one
-    table (S1B and S5 hold the filtered and the published annotation of the
-    same portal) are resolved by the with-TE ABAQS value that S4 repeats."""
+    """Pair each S4 row with the S5 row of the same portal.
+
+    S4 covers the published (unfiltered) PhycoCosm annotations, which are the
+    rows of S5; S1B holds the filtered annotation of the same portals under
+    the same identifiers and is not the source. Returns the pairs and the
+    identifiers of the S4 rows with no S5 row."""
     by_id = {}
-    for name in ("S1A", "S1B", "S5"):
-        for row in tables[name]:
-            by_id.setdefault(row["id"], []).append(row)
-    pairs, ambiguous = [], []
+    for row in tables["S5"]:
+        assert row["id"] not in by_id, "duplicate S5 identifier %s" % row["id"]
+        by_id[row["id"]] = row
+    pairs, unmatched = [], []
     for row in tables["S4"]:
-        candidates = by_id.get(row["id"], [])
-        if len(candidates) > 1:
-            target = float(row["abaqs"])
-            close = [c for c in candidates if abs(float(c["abaqs"]) - target) <= 1e-4]
-            if len(close) != 1:
-                ambiguous.append(row["id"])
-                continue
-            candidates = close
-        if candidates:
-            pairs.append((row, candidates[0]))
-    return pairs, ambiguous
+        source = by_id.get(row["id"])
+        if source is None:
+            unmatched.append(row["id"])
+        else:
+            pairs.append((row, source))
+    return pairs, unmatched
+
+
+def test_s4_rows_join_to_s5(tables):
+    pairs, unmatched = _s4_source_rows(tables)
+    assert set(unmatched) == S4_ROWS_WITHOUT_COMPONENTS
+    assert len(pairs) == EXPECTED_S4_ROWS
+    # S4 repeats the with-TE PLD and ABAQS of the source row.
+    failures = []
+    for s4, source in pairs:
+        differences = (abs(float(s4["pld score"]) - float(source["pld"])),
+                       abs(float(s4["abaqs"]) - float(source["abaqs"])))
+        if not max(differences) <= TOLERANCE:
+            failures.append((s4["id"],) + differences)
+    assert not failures, "S4: %d rows differ from S5 in PLD or ABAQS: %s" % (
+        len(failures), failures[:10])
 
 
 def test_s4_no_te_variant(tables):
-    pairs, ambiguous = _s4_source_rows(tables)
-    assert not ambiguous, "S4 rows with no unique source row: %s" % ambiguous[:10]
-    assert len(pairs) == EXPECTED_S4_ROWS
+    """ABAQS_noTEData: PLD_noTEData, TE factor 0, other components from S5."""
+    pairs, _unmatched = _s4_source_rows(tables)
+    worst = 0.0
     failures = []
     for s4, source in pairs:
         _pld, complete, _te, isoforms, dup, busco_complete = _components(source)
         score = composite_score(float(s4["pld_notedata"]), complete, 0.0, isoforms, dup, busco_complete)
         difference = abs(score - float(s4["abaqs_notedata"]))
+        worst = max(worst, difference)
         if not difference <= TOLERANCE:
             failures.append((s4["id"], difference))
-    assert not failures, "S4: %d rows beyond %g: %s" % (len(failures), TOLERANCE, failures[:10])
+    assert not failures, "S4: %d of %d rows beyond %g (worst %.3g): %s" % (
+        len(failures), len(pairs), TOLERANCE, worst, failures[:10])

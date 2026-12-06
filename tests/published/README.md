@@ -16,7 +16,7 @@ repository.
 |---|---|---|---|
 | `S1A.csv` | `SupplementaryTableS1.xlsx`, sheet "A (MycoCosm Data)" | 1,573 | portal ID, components, ABAQS |
 | `S1B.csv` | `SupplementaryTableS1.xlsx`, sheet "B (PhycoCosm Data)" | 171 | same columns, filtered annotations |
-| `S4.csv` | `SupplementaryTableS4.xlsx`, sheet "supTable4" | 93 | PLD score, ABAQS, PLD_noTEData, ABAQS_noTEData |
+| `S4.csv` | `SupplementaryTableS4.xlsx`, sheet "supTable4" | 93 | PLD score, ABAQS, PLD_noTEData, ABAQS_noTEData; 88 rows have a row in S5 |
 | `S5.csv` | `SupplementaryTableS5.xlsx`, sheet "subTable5" | 88 | components and ABAQS, published (unfiltered) PhycoCosm annotations |
 
 Column mapping used by `tests/test_published_tables.py`:
@@ -54,4 +54,13 @@ not exported here; apply the swap when using it.
 
 ## Status
 
-`tests/test_published_tables.py` is skipped while the CSV files are absent.
+The CSV files are not committed. `tests/test_published_tables.py` is skipped
+while they are absent.
+
+S4 rows are joined to S5 by portal ID. The same IDs also occur in S1B, which
+holds the filtered annotation and is not the source of S4. Five S4 rows
+(Chabra1, Cyapar1, Dunsal1_1, Pico_ML_1, Tetstr1) have no row in S1A, S1B or
+S5, so their no-TE score cannot be recomputed from the published components.
+
+Run on 2026-12-06 against the publisher's files: S1A, S1B and S5 reproduce
+within 1e-6 (1,832 rows).
