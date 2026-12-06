@@ -3,7 +3,7 @@
 Parity target: upstream Java ABAQS, https://github.com/mycocosm-lbl/abaqs,
 commit `3059a8040aebb99c9bdaa0d5f2f1353057a4301d` (2026-11-17).
 
-Report date: 2026-12-05.
+Report date: 2026-12-05. Updated 2026-12-06: BUSCO auto-run is opt-in; `README.md` rewritten.
 
 ## 1. Status
 
@@ -14,8 +14,9 @@ Report date: 2026-12-05.
 | C, published per-genome numbers | report only | Not started. Needs JGI data. |
 
 Phase 6 (improvement metrics) has not been started. Default behaviour was not
-changed for any improvement. One correction is available behind a flag that is
-off by default (`--fix-busco-counts`, section 7).
+changed for any improvement. Every option that can change a result relative
+to upstream is off by default (`--busco-auto-run`, `--fix-busco-counts`,
+`--shuffle-seed`; section 7).
 
 ## 2. Environment record
 
@@ -49,7 +50,7 @@ committed.
 
 `tests/parity/make_java_goldens.py` ran the upstream jar on every argument set
 of `tests/fixtures/cases.json` and stored the outputs. `tests/test_parity_goldens.py`
-runs abaqs-py with the same arguments (plus `--no-busco-auto-run`) and compares.
+runs abaqs-py with exactly the same arguments and compares.
 No Java is needed to run the tests.
 
 Result for all 20 argument sets:
@@ -214,7 +215,7 @@ Limits of the emulation:
 | Gene record without protein, isoform candidate that is not a gene record, CDS outside the scaffold, missing scaffold, phase `.` on the first CDS: Java stops with an exception. abaqs-py raises `ValueError` and names the record. | on | Same outcome (no result), clearer message. |
 | Log lines go to stderr; Java writes them to stdout. The message text after the prefix is the same. | on | Keeps stdout for the result table. |
 | `-mg` also accepts a bare attribute name (`-mg proteinId`). | accepted | Old abaqs-py syntax. Java rejects it. |
-| BUSCO auto-discovery and auto-run (compleasm, then BUSCO) when no `-ib`, `-ibf` or `-bcl` is given. Java uses completeness 1 and duplication 0. | on, as before the port | The handoff says to keep the compleasm path as it is. `--no-busco-auto-run` gives the Java behaviour. This is the only default that can change a score relative to Java. Decision for Ian: keep, or make it opt-in. |
+| `--busco-auto-run`: BUSCO auto-discovery and auto-run (compleasm, then BUSCO) when no `-ib`, `-ibf` or `-bcl` is given. Without the flag missing BUSCO data means completeness 1 and duplication 0, as in Java. | off | Python extension. It was on by default before 2026-12-06; `--no-busco-auto-run` is still accepted and changes nothing. `tests/test_busco_auto_run.py`. |
 | `--fix-busco-counts`: BUSCO strings without `%` are read as counts. | off | Correction of item 3 in section 5. |
 | `--shuffle-seed`: diagnostic for order dependence. | off | Section 6. |
 
@@ -249,7 +250,7 @@ for an upstream report. Others:
 python3 -m pytest tests -q
 ```
 
-261 tests pass, 1 is skipped (published tables absent). No Java needed.
+266 tests pass, 1 is skipped (published tables absent). No Java needed.
 
 Regenerate the fixtures and the Java golden files:
 
@@ -303,9 +304,10 @@ python3 -m pytest tests/test_published_tables.py -q
    repeat-masked assembly, `*_IPR.tab.gz` and a BUSCO 5.0.0 proteins-mode
    `short_summary*.txt`. Add one table per genome to this report.
 3. Phase 5 and Phase 6.
-4. `README.md` still describes the old defaults, the one-block output and
-   "exact numerical parity" with the Altalt1 table. The handoff asks to change
-   it only after Phase 4.
+4. `README.md` was rewritten on 2026-12-06 at Ian's request, before the
+   real-genome part of Phase 4. It states parity for the synthetic fixtures
+   only and no longer shows the Altalt1 table. Add the real-genome results
+   when they exist.
 5. The port was developed as one change and committed in a few logical
    commits, not one commit per drift row group. Section 4 maps each row to its
    tests.
