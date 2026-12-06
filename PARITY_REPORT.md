@@ -10,7 +10,7 @@ Report date: 2026-12-05. Updated 2026-12-06: BUSCO auto-run is opt-in; `README.m
 | Target | Criterion | Status |
 |---|---|---|
 | A, formula | composite reproduces published tables S1A, S1B, S5 and the S4 no-TE variant within 1e-6 | Passes. Run by Ian on 2026-12-06 at commit `c7f7e14` against CSVs exported from the publisher's xlsx files: 9 tests pass. S1A, S1B and S5 reproduce within 1e-6 (1,832 rows); the S4 no-TE variant reproduces within 1e-6 for the 88 S4 rows that have a row in S5; the raw-D guard passes. Five S4 rows have no published components (section 10, item 1). The derived CSVs are committed (`17d5230`, confirmed by Ian on 2026-12-06), so the test runs in every checkout. |
-| B, upstream Java at `3059a80` | every row of both blocks identical at 4 decimals, intermediates within 1e-9, identical TE, incomplete, isoform and retained-mRNA sets | Passes on the synthetic fixtures (20 argument sets, section 3). Not run on real genomes: no JGI data was available. |
+| B, upstream Java at `3059a80` | every row of both blocks identical at 4 decimals, intermediates within 1e-9, identical TE, incomplete, isoform and retained-mRNA sets | Passes on the synthetic fixtures (20 argument sets, section 3) and on one real genome, Altalt1, with a fixed BUSCO string (section 3, Real genomes). Six genomes of the matrix are not run yet. |
 | C, published per-genome numbers | report only | Not started. Needs JGI data. |
 
 Phase 6 (improvement metrics) has not been started. Default behaviour was not
@@ -36,7 +36,7 @@ now checks out the pinned commit and writes the same record to
 `<abaqs-java>/target/abaqs-build-provenance.txt`. The golden files carry their
 own record in `tests/fixtures/expected/java-3059a80/PROVENANCE.txt`.
 
-## 3. Target B on synthetic fixtures
+## 3. Target B on synthetic fixtures and real genomes
 
 `tests/fixtures/generate_fixtures.py` writes a small soft-masked genome
 (4 scaffolds, 77 genes, 78 coding mRNAs, list in `tests/fixtures/data/MODELS.tsv`)
@@ -116,7 +116,57 @@ JGI domain table, `-ib 'C:99.3%[S:98.9%,D:0.4%],F:0.3%,M:0.4%,n:758'`):
 | ABAQS score | 0.3584 | 0.3550 |
 | Second block | absent | present |
 
-The Altalt1 baseline asked for in Phase 2 was not produced (no JGI data).
+The Altalt1 baseline asked for in Phase 2 (abaqs-py at `229dcc7` against
+Java) was not produced.
+
+### Real genomes
+
+Run by Ian on 2026-12-06 with `tests/parity/run_parity.sh`, abaqs-py at
+`e70b0b3`, on WSL2 (Ubuntu 24.04). The jar was built on that machine by
+`setup_env.sh` from a fresh clone at the pinned commit: OpenJDK 21.0.13.1,
+Apache Maven 3.8.7, jar SHA-256
+`85752a862cf5c56314d84cb00a5b9428c616201f04de0f40d43de244e832f020`.
+
+Altalt1 (*Alternaria alternata* MPI-PUGE-AT-0064 v1.0). Inputs:
+`Altalt1_GeneCatalog_20170627.gff3.gz`,
+`Altalt1_AssemblyScaffolds_Repeatmasked.fasta.gz`,
+`Altalt1_GeneCatalog_proteins_20170627_IPR.tab.gz`,
+`-mg 'attributes:proteinId:.*->{0}'`, and the fixed string
+`-ib 'C:99.3%[S:98.9%,D:0.4%],F:0.3%,M:0.4%,n:758'` in place of a BUSCO
+summary. Java and abaqs-py print the same value in every row:
+
+| Row | Before filtering | After filtering |
+|---|---|---|
+| Total records | 13112 | 13093 |
+| Total genes | 13086 | 13067 |
+| Total scaffolds | 26 | 24 |
+| Total proteins | 13086 | 13067 |
+| Total proteins with domains | 8702 | 8698 |
+| Total unique domains | 3579 | 3574 |
+| Protein lengths distribution factor | 0.9116 | 0.9116 |
+| Incomplete genes factor | 0.9745 | 0.9747 |
+| Transposable elements factor | 0.0015 | 0.0000 |
+| Isoforms count | 0 | 0 |
+| Isoforms factor | 0.0000 | 0.0000 |
+| BUSCO duplicated factor | 0.0040 | 0.0040 |
+| BUSCO complete factor | 0.9930 | 0.9930 |
+| ABAQS score | 0.9367 | 0.9374 |
+
+| Comparison | Result |
+|---|---|
+| Result table, both blocks (28 rows) | identical as printed |
+| `bins.tsv` | no difference beyond 1e-9 |
+| `computations.tsv` | no difference beyond 1e-9 |
+| TE mRNA ids | 19 and 19, identical sets |
+| Incomplete mRNA ids | 665 and 665, identical sets |
+| Isoform groups | 0 and 0 |
+| Retained mRNA ids in `-og` | 13067 and 13067, identical sets |
+
+Limits of this run: the BUSCO values are a fixed string, not the BUSCO
+5.0.0 result of this genome, so the scores are not the published Altalt1
+score (Target C). The gene catalog has no isoforms, so isoform selection
+was not exercised on real data. Runtime of this single run: Java 7.51 s,
+abaqs-py 9.29 s.
 
 ## 4. Drift rows and their evidence
 
@@ -297,17 +347,19 @@ python3 -m pytest tests/test_published_tables.py -q
    have a row in S5 (and in S1B under the same identifier) and are tested; 5
    (Chabra1, Cyapar1, Dunsal1_1, Pico_ML_1, Tetstr1) have no row in S1A, S1B
    or S5 and cannot be recomputed from published components.
-2. Phase 2 baseline and Phase 4 on real genomes: Aalte1, Altalt1, Neucr2,
-   Sclci1, Mycoli1, Hanuv1, Alaesc1. Each needs the GeneCatalog GFF3, the
-   repeat-masked assembly, `*_IPR.tab.gz` and a BUSCO 5.0.0 proteins-mode
-   `short_summary*.txt`. Add one table per genome to this report.
+2. Phase 4 on the remaining real genomes: Aalte1, Neucr2, Sclci1, Mycoli1,
+   Hanuv1, Alaesc1. Each needs the GeneCatalog GFF3, the repeat-masked
+   assembly, `*_IPR.tab.gz` and a BUSCO 5.0.0 proteins-mode
+   `short_summary*.txt`. Altalt1 passes with a fixed BUSCO string (section
+   3); repeat it with its BUSCO summary. None of the runs so far has
+   isoforms in real data. Add one table per genome to this report.
 3. Phase 5 and Phase 6.
 4. `README.md` was rewritten on 2026-12-06 at Ian's request, before the
    real-genome part of Phase 4. It states parity for the synthetic fixtures
-   only and no longer shows the Altalt1 table. Add the real-genome results
-   when they exist.
+   and, since the Altalt1 run of 2026-12-06, for that one genome. Add the
+   other genomes when they exist.
 5. The port was developed as one change and committed in a few logical
    commits, not one commit per drift row group. Section 4 maps each row to its
    tests.
-6. Performance was not measured. abaqs-py is pure Python; expect it to be
-   slower than the JVM on real genomes.
+6. Performance was not measured systematically. The single Altalt1 run
+   took 7.51 s in Java and 9.29 s in abaqs-py.

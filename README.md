@@ -11,8 +11,9 @@ removing transposable-element models and all but the longest isoform.
 This port follows upstream ABAQS at commit
 [`3059a80`](https://github.com/mycocosm-lbl/abaqs/commit/3059a8040aebb99c9bdaa0d5f2f1353057a4301d)
 (2026-11-17). On the synthetic test genome in this repository its output is byte-identical to
-the output of the upstream Java program built from that commit. A comparison on real genomes
-has not been run yet. See [Validation](#validation) and [PARITY_REPORT.md](PARITY_REPORT.md).
+the output of the upstream Java program built from that commit. On one real genome
+(JGI `Altalt1`) every row of the result table and all intermediate values agree. The other
+genomes of the test matrix have not been run yet. See [Validation](#validation) and [PARITY_REPORT.md](PARITY_REPORT.md).
 
 ## Relationship to the original ABAQS
 
@@ -331,9 +332,15 @@ The tests need no Java and no genome data.
   of table S4, all within 1e-6. The tables are stored as CSV files exported with
   `tests/published/export_tables.py`; see [tests/published/README.md](tests/published/README.md).
 
-Not yet done: a comparison with the upstream program on real genomes, and a comparison with
-the per-genome numbers of the paper. The Altalt1 comparison shown in earlier versions of this
-file was made against upstream code from May 2026 and no longer applies.
+- **One real genome.** `tests/parity/run_parity.sh` on JGI `Altalt1` (13,086 gene models),
+  with the same fixed BUSCO string for both programs: all 28 rows of the result table are
+  identical, `bins.tsv` and `computations.tsv` agree within 1e-9, and the sets of TE models
+  (19), incomplete models (665) and retained models (13,067) are the same. This genome has
+  no isoforms.
+
+Not yet done: the other six genomes of the test matrix, and a comparison with the per-genome
+numbers of the paper. The Altalt1 comparison shown in earlier versions of this file was made
+against upstream code from May 2026 and no longer applies.
 
 ### Comparing with the Java program on a real genome
 
