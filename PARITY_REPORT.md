@@ -9,7 +9,7 @@ Report date: 2026-12-05. Updated 2026-12-06: BUSCO auto-run is opt-in; `README.m
 
 | Target | Criterion | Status |
 |---|---|---|
-| A, formula | composite reproduces published tables S1A, S1B, S5 and the S4 no-TE variant within 1e-6 | S1A, S1B and S5 pass: all 1,832 rows within 1e-6, run by Ian on 2026-12-06 against CSVs exported from the publisher's xlsx files (commit `26d8311`). The raw-D guard passes. The S4 test failed in that run because of a wrong join in the test, not a score difference; the join is corrected (section 10, item 1) and the S4 result is pending a rerun. The CSVs are not committed. |
+| A, formula | composite reproduces published tables S1A, S1B, S5 and the S4 no-TE variant within 1e-6 | Passes. Run by Ian on 2026-12-06 at commit `c7f7e14` against CSVs exported from the publisher's xlsx files: 9 tests pass. S1A, S1B and S5 reproduce within 1e-6 (1,832 rows); the S4 no-TE variant reproduces within 1e-6 for the 88 S4 rows that have a row in S5; the raw-D guard passes. Five S4 rows have no published components (section 10, item 1). The CSVs are not committed. |
 | B, upstream Java at `3059a80` | every row of both blocks identical at 4 decimals, intermediates within 1e-9, identical TE, incomplete, isoform and retained-mRNA sets | Passes on the synthetic fixtures (20 argument sets, section 3). Not run on real genomes: no JGI data was available. |
 | C, published per-genome numbers | report only | Not started. Needs JGI data. |
 
@@ -294,15 +294,11 @@ python3 -m pytest tests/test_published_tables.py -q
 
 ## 10. Open items
 
-1. Rerun `tests/test_published_tables.py` for S4. The real S4 sheet has 93
-   rows: 88 have a row in S5 and in S1B under the same identifier, 5
-   (Chabra1, Cyapar1, Dunsal1_1, Pico_ML_1, Tetstr1) have no row in S1A, S1B
-   or S5 and cannot be recomputed. The test now joins S4 to S5 only, checks
-   that S4 repeats the S5 PLD and ABAQS, and recomputes ABAQS_noTEData for
-   the 88 rows. The earlier join also considered S1B and could not separate
-   the two PedYPF701_1 rows (ABAQS 0.930704 in S1B, 0.930714 in S5 and S4).
-   Committing the CSV files needs Ian's confirmation; while they are absent
-   the module is skipped.
+1. Commit the four CSV files in `tests/published/` once Ian confirms; while
+   they are absent the published-table module is skipped. The S4 sheet has
+   93 rows: 88 have a row in S5 (and in S1B under the same identifier) and
+   are tested; 5 (Chabra1, Cyapar1, Dunsal1_1, Pico_ML_1, Tetstr1) have no
+   row in S1A, S1B or S5 and cannot be recomputed from published components.
 2. Phase 2 baseline and Phase 4 on real genomes: Aalte1, Altalt1, Neucr2,
    Sclci1, Mycoli1, Hanuv1, Alaesc1. Each needs the GeneCatalog GFF3, the
    repeat-masked assembly, `*_IPR.tab.gz` and a BUSCO 5.0.0 proteins-mode

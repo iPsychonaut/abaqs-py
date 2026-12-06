@@ -63,4 +63,5 @@ holds the filtered annotation and is not the source of S4. Five S4 rows
 S5, so their no-TE score cannot be recomputed from the published components.
 
 Run on 2026-12-06 against the publisher's files: S1A, S1B and S5 reproduce
-within 1e-6 (1,832 rows).
+within 1e-6 (1,832 rows), and the S4 no-TE variant reproduces within 1e-6
+for the 88 joined rows.
