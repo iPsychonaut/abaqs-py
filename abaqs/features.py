@@ -4,26 +4,38 @@ Mirrors:
   org.mycocosm.framework.biology.{FeatureGeneric,FeatureModel,Locus,LocusKey}
   org.mycocosm.abaqs.compare_tracks.{FeaturePair,FeatureTrack,TrackToTrackMapping}
 
-Intentional divergences from Java (Python is more correct):
-  - B2: A model feature with no CDS falls back to the mRNA genomic span
-        instead of Integer.MAX_VALUE / Integer.MIN_VALUE sentinels.
-  - B3: ``TrackToTrackMapping.percent_mapped`` uses the same denominator as
-        Java (``mapped + side_a_not + side_b_not``) — earlier port omitted
-        ``side_b_not_mapped``.
-  - C1: ``map_two_tracks_by_position_overlap`` iterates ``track_a.features``
-        in deterministic order (sorted by ``feature_id``). Java's HashSet
-        iteration is non-deterministic; tie resolution during displacement
-        contests previously depended on hash order.
+Parity target: upstream commit 3059a80 (2026-11-17).
+
+Behaviour reproduced from upstream on purpose:
+  - A model feature built from an mRNA without CDS gets the CDS span
+    ``Integer.MAX_VALUE .. Integer.MIN_VALUE``. It sorts last in its
+    scaffold/strand index and stops the walk-back in
+    ``_find_best_by_overlap``, so an overlapping pair at the end of that
+    index is not detected.
+  - Candidate pairs are ranked with the reversed comparator, so the
+    lowest-overlap candidate is tried first.
+
+Differences from upstream:
+  - ``map_two_tracks_by_position_overlap`` and the per-locus index iterate
+    features in ``feature_id`` order (GFF order). Upstream iterates a
+    ``HashSet`` of objects with identity hash codes, so its order is not
+    defined. The order only matters when two candidate pairs have exactly
+    the same overlap, or two features have the same effective start.
+    ``shuffle_seed`` replaces the order with a seeded shuffle, to test
+    whether a result depends on it.
 """
 
 from __future__ import annotations
 
 import functools
 import logging
-from dataclasses import dataclass, field
-from typing import Callable, Dict, List, Optional, Set, Tuple
+import random
+from dataclasses import dataclass
+from typing import Callable, Dict, List, Optional
 
-from abaqs.sequence import GFF3Data, Gff3Record, Gff3Type, Strand
+from abaqs.sequence import (
+    GFF3Data, Gff3Record, Gff3Type, JAVA_INT_MAX, JAVA_INT_MIN, Strand,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -122,8 +134,9 @@ class Feature:
         starts = [s for s, _ in exon_segs]
         ends   = [e for _, e in exon_segs]
         cds_segs = mrna.get_segments_by_type(Gff3Type.CDS)
-        cds_start = min((s for s, _ in cds_segs), default=mrna.start)
-        cds_end   = max((e for _, e in cds_segs), default=mrna.end)
+        # Upstream sentinels when the mRNA has no CDS.
+        cds_start = min((s for s, _ in cds_segs), default=JAVA_INT_MAX)
+        cds_end   = max((e for _, e in cds_segs), default=JAVA_INT_MIN)
         lkey = LocusKey(mrna.seqid, mrna.strand)
         return Feature(
             feature_id      = feature_id,
@@ -204,11 +217,10 @@ class TrackToTrackMapping:
     Mirrors org.mycocosm.abaqs.compare_tracks.TrackToTrackMapping.
     """
     mapped_pairs:    List[FeaturePair]
-    side_a_not_mapped: Set[Feature]
-    side_b_not_mapped: Set[Feature]
+    side_a_not_mapped: List[Feature]
+    side_b_not_mapped: List[Feature]
 
     def percent_mapped(self) -> float:
-        # B3: Java denominator includes both unmapped sides.
         total = (len(self.mapped_pairs)
                  + len(self.side_a_not_mapped)
                  + len(self.side_b_not_mapped))
@@ -228,7 +240,7 @@ class FeatureTrack:
     def __init__(self, name: str, model_mode: bool = True):
         self.name       = name
         self.model_mode = model_mode          # True → use CDS coords
-        self.features:  Set[Feature] = set()
+        self.features:  List[Feature] = []    # in feature_id order
         self._index:    Dict[LocusKey, List[Feature]] = {}  # sorted by eff_start
 
     # ------------------------------------------------------------------
@@ -237,7 +249,8 @@ class FeatureTrack:
 
     @staticmethod
     def create_from_gff3(gff3: GFF3Data, name: str = 'track',
-                         model: bool = True) -> 'FeatureTrack':
+                         model: bool = True,
+                         shuffle_seed: Optional[int] = None) -> 'FeatureTrack':
         """Build a track from all mRNA records in *gff3*.
 
         Mirrors FeatureTrack.createTrackFromGff3Data().
@@ -250,7 +263,9 @@ class FeatureTrack:
                 feat = Feature.from_gff3_mrna_model(mrna, counter)
             else:
                 feat = Feature.from_gff3_mrna_generic(mrna, counter)
-            track.features.add(feat)
+            track.features.append(feat)
+        if shuffle_seed is not None:
+            random.Random(shuffle_seed).shuffle(track.features)
         track._build_index()
         return track
 
@@ -259,7 +274,6 @@ class FeatureTrack:
 
         Mirrors FeatureTrack.createFeaturesIndex().
         """
-        from collections import defaultdict
         tmp: Dict[LocusKey, List[Feature]] = {}
         for feat in self.features:
             lk = feat.locus_key
@@ -289,11 +303,7 @@ class FeatureTrack:
         lower-overlap pairs are "preferred" (more conservative detection).
         """
         mapped_pairs:          Dict[int, FeaturePair] = {}  # id(feat_b) → pair
-        reconsider:            List[Feature]           = []
-        # C1: deterministic iteration order (feature_id assigned by counter
-        # while parsing the GFF3, so this reflects GFF3 source order).
-        side_a_list:           List[Feature]           = sorted(
-            track_a.features, key=lambda f: f.feature_id)
+        side_a_list:           List[Feature]           = list(track_a.features)
 
         while side_a_list:
             next_reconsider: List[Feature] = []
@@ -308,8 +318,8 @@ class FeatureTrack:
         all_pairs  = list(mapped_pairs.values())
         mapped_a   = {id(p.a) for p in all_pairs}
         mapped_b   = {id(p.b) for p in all_pairs}
-        not_a      = {f for f in track_a.features if id(f) not in mapped_a}
-        not_b      = {f for f in track_b.features if id(f) not in mapped_b}
+        not_a      = [f for f in track_a.features if id(f) not in mapped_a]
+        not_b      = [f for f in track_b.features if id(f) not in mapped_b]
 
         return TrackToTrackMapping(all_pairs, not_a, not_b)
 

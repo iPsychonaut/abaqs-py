@@ -5,9 +5,13 @@
 #   2. Python port on the SAME inputs            + fixed BUSCO string
 #   3. Python port on the SAME inputs            + REAL compleasm BUSCO
 #
-# Checks (see compare_three.py):
+# Checks (see compare_three.py), on both blocks of the result table:
 #   PARITY   = Java vs Python(fixed)      -> the port must reproduce Java.
 #   REGRESS  = Python(fixed) vs compleasm -> only BUSCO factors + score may move.
+#
+# GFF3_ID_MAPPER is the -mg value for all three runs. The default reads the JGI
+# proteinId attribute; set it empty for the upstream default (the mRNA ID).
+# For intermediate files and per-model decisions use run_parity.sh.
 #
 # Prereqs: run setup_env.sh once, then `conda activate abaqs` (the env holds
 # both the port and compleasm). Put the JGI files in $RAW_DIR.
@@ -37,6 +41,8 @@ THREADS="${BUSCO_THREADS:-4}"
 BUSCO_STRING="${BUSCO_STRING:-C:99.3%[S:98.9%,D:0.4%],F:0.3%,M:0.4%,n:758}"
 COMPLEASM_SUMMARY="${COMPLEASM_SUMMARY:-}"      # precomputed summary.txt (optional)
 COMPLEASM_LIB="${COMPLEASM_LIB:-}"              # pre-downloaded lineage library (-L, optional)
+JGI_GFF3_ID_MAPPER='attributes:proteinId:.*->{0}'
+GFF3_ID_MAPPER="${GFF3_ID_MAPPER-$JGI_GFF3_ID_MAPPER}"
 
 mkdir -p "$OUT_DIR"; WORK="$OUT_DIR/work"; mkdir -p "$WORK"
 [[ -f "$JAR" ]] || { echo "ERROR: jar not found: $JAR  (run setup_env.sh)" >&2; exit 2; }
@@ -60,8 +66,14 @@ DOMAINS="${DOMAINS:-$(find_one "${GENOME}_GeneCatalog_*_IPR.tab.gz")}"
 
 # Shared scoring args (identical across all three runs, sans BUSCO source).
 SCORE_ARGS=( -ig "$GFF3" -is "$SCAFFOLDS" )
-[[ -n "$DOMAINS" ]] && SCORE_ARGS+=( -id "$DOMAINS" ) \
-  || echo "WARNING: no IPR domains file — TE factor/domain counts ~0 in all runs." >&2
+[[ -n "$GFF3_ID_MAPPER" ]] && SCORE_ARGS+=( -mg "$GFF3_ID_MAPPER" )
+if [[ -n "$DOMAINS" ]]; then
+  SCORE_ARGS+=( -id "$DOMAINS" )
+else
+  echo "ERROR: no IPR domains file. Upstream ABAQS at the pinned commit stops with a" >&2
+  echo "       NullPointerException when neither -id nor -icl is given." >&2
+  exit 3
+fi
 
 echo "==> Inputs:"
 printf '    %s\n' "GFF3:      $GFF3" "SCAFFOLDS: $SCAFFOLDS" "DOMAINS:   ${DOMAINS:-<none>}"
@@ -72,14 +84,14 @@ PC_OUT="$OUT_DIR/${GENOME}_python_compleasm.tsv"
 REPORT="$OUT_DIR/${GENOME}_three_way_report.tsv"
 
 # ---------- 1) Java (fixed BUSCO) ----------
-echo "==> [1/3] Java (fixed BUSCO)…"
+echo "==> [1/3] Java (fixed BUSCO)..."
 t0=$(now); java -jar "$JAR" "${SCORE_ARGS[@]}" -ib "$BUSCO_STRING" -o "$JAVA_OUT"; t1=$(now)
 J_SECS=$(secs "$t0" "$t1")
 
 # ---------- 2) Python (fixed BUSCO) ----------
-echo "==> [2/3] Python (fixed BUSCO)…"
+echo "==> [2/3] Python (fixed BUSCO)..."
 t0=$(now)
-$PY_ABAQS "${SCORE_ARGS[@]}" -ib "$BUSCO_STRING" --no-busco-auto-run -o "$PB_OUT"
+$PY_ABAQS "${SCORE_ARGS[@]}" -ib "$BUSCO_STRING" -o "$PB_OUT"
 t1=$(now); PB_SECS=$(secs "$t0" "$t1")
 
 # ---------- obtain a compleasm summary.txt (reuse if already computed) ----------
@@ -118,18 +130,18 @@ else
   [[ -x "$CL_PY" ]] || CL_PY="$(command -v python3)"
   cl=(run -a "$GENOME_FA" -o "$CDIR" -l "$LINEAGE" -t "$THREADS")
   [[ -n "$COMPLEASM_LIB" ]] && cl+=(-L "$COMPLEASM_LIB")
-  echo "==> Running compleasm ($COMPLEASM_BIN, lineage=$LINEAGE, threads=$THREADS)…"
+  echo "==> Running compleasm ($COMPLEASM_BIN, lineage=$LINEAGE, threads=$THREADS)..."
   PATH="$CL_DIR:$PATH" "$CL_PY" "$COMPLEASM_BIN" "${cl[@]}"
   SUMMARY="$CDIR/summary.txt"
 fi
 [[ -f "$SUMMARY" ]] || { echo "ERROR: compleasm summary not found: $SUMMARY" >&2; exit 4; }
 
 # ---------- 3) Python (compleasm BUSCO) ----------
-echo "==> [3/3] Python (compleasm BUSCO)…"
+echo "==> [3/3] Python (compleasm BUSCO)..."
 t0=$(now); $PY_ABAQS "${SCORE_ARGS[@]}" -ibf "$SUMMARY" -o "$PC_OUT"; t1=$(now)
 PC_SECS=$(secs "$t0" "$t1")
 
-echo "==> Runtime — java:${J_SECS}s  py-busco:${PB_SECS}s  py-compleasm:${PC_SECS}s"
+echo "==> Runtime: java ${J_SECS}s  py-busco ${PB_SECS}s  py-compleasm ${PC_SECS}s"
 
 # ---------- compare all three ----------
 status=0

@@ -1,0 +1,248 @@
+{
+  "_comment": "Argument sets shared by the Java golden runner and the pytest parity tests. Paths are relative to tests/fixtures/data. Both tools also get -v, -vo <dir>, -og <dir>/filtered.<ext> and -o <dir>/result.tsv; abaqs-py gets no further option. In an argument, {tools} stands for tests/fixtures/tools and {tmp} for the output folder of the run. 'og_ext' sets the -og file extension for a case (default: same format as the input). 'extra_files' lists further files of a case, relative to {tmp}, whose SHA-256 is compared. 'java_fails' lists argument sets on which upstream stops with an exception; they have no golden output.",
+  "cases": {
+    "gff3_default": [
+      "-ig",
+      "synth1.gff3",
+      "-is",
+      "synth1.fasta",
+      "-id",
+      "synth1.interpro.tsv",
+      "-ibf",
+      "short_summary.specific.synth_odb10.synth1.txt"
+    ],
+    "gff3_embedded_fasta": [
+      "-ig",
+      "synth1.embedded.gff3",
+      "-id",
+      "synth1.interpro.tsv"
+    ],
+    "gff3_jgi_ids": [
+      "-ig",
+      "synth1.gff3",
+      "-is",
+      "synth1.fasta",
+      "-id",
+      "synth1.jgi_ipr.tab",
+      "-mg",
+      "attributes:proteinId:.*->{0}",
+      "-ib",
+      "C:99.3%[S:98.9%,D:0.4%],F:0.3%,M:0.4%,n:758"
+    ],
+    "gff3_busco_counts_no_percent": [
+      "-ig",
+      "synth1.gff3",
+      "-is",
+      "synth1.fasta",
+      "-id",
+      "synth1.interpro.tsv",
+      "-ib",
+      "C:720[S:630,D:90],F:18,M:20,n:758"
+    ],
+    "gff3_cutoffs_nan": [
+      "-ig",
+      "synth1.gff3",
+      "-is",
+      "synth1.fasta",
+      "-id",
+      "synth1.interpro.tsv",
+      "-sdc",
+      "NaN",
+      "-ndc",
+      "NaN"
+    ],
+    "gff3_cutoffs_paper": [
+      "-ig",
+      "synth1.gff3",
+      "-is",
+      "synth1.fasta",
+      "-id",
+      "synth1.interpro.tsv",
+      "-sdc",
+      "0.5",
+      "-ndc",
+      "0.2",
+      "-ib",
+      "C:95.0%[S:83.1%,D:11.9%],F:2.4%,M:2.6%,n:758"
+    ],
+    "gff3_overlap_050_bin_20": [
+      "-ig",
+      "synth1.gff3",
+      "-is",
+      "synth1.fasta",
+      "-id",
+      "synth1.interpro.tsv",
+      "-io",
+      "0.5",
+      "-plb",
+      "20"
+    ],
+    "gff3_overlap_005": [
+      "-ig",
+      "synth1.gff3",
+      "-is",
+      "synth1.fasta",
+      "-id",
+      "synth1.interpro.tsv",
+      "-io",
+      "0.05"
+    ],
+    "gtf_default": [
+      "-ig",
+      "synth1.gtf",
+      "-is",
+      "synth1.fasta",
+      "-id",
+      "synth1.interpro.tsv",
+      "-ibf",
+      "short_summary.specific.synth_odb10.synth1.txt"
+    ],
+    "genbank_gff3": [
+      "-ig",
+      "synth1.genbank.gff3",
+      "-is",
+      "synth1.fasta",
+      "-id",
+      "synth1.genbank.interpro.tsv"
+    ],
+    "gff3_masker_to_n": [
+      "-ig",
+      "synth1.gff3",
+      "-is",
+      "synth1.fasta",
+      "-id",
+      "synth1.interpro.tsv",
+      "-mf",
+      "TO_N"
+    ],
+    "gff3_masker_to_dot": [
+      "-ig",
+      "synth1.gff3",
+      "-is",
+      "synth1.fasta",
+      "-id",
+      "synth1.interpro.tsv",
+      "-mf",
+      "to_dot"
+    ],
+    "gff3_reference_f1123e3": [
+      "-ig",
+      "synth1.gff3",
+      "-is",
+      "synth1.fasta",
+      "-id",
+      "synth1.interpro.tsv",
+      "-ilr",
+      "reference-proteins-length-distribution.f1123e3.tsv.gz"
+    ],
+    "gff3_proteins_fasta": [
+      "-ig",
+      "synth1.gff3",
+      "-is",
+      "synth1.fasta",
+      "-id",
+      "synth1.interpro.tsv",
+      "-ip",
+      "synth1.proteins.fasta",
+      "-mp",
+      "(\\S+)\\s.*->{1}"
+    ],
+    "gff3_gene_code_4": [
+      "-ig",
+      "synth1.gff3",
+      "-is",
+      "synth1.fasta",
+      "-id",
+      "synth1.interpro.tsv",
+      "-g",
+      "4"
+    ],
+    "gff3_domains_mapper_custom": [
+      "-ig",
+      "synth1.gff3",
+      "-is",
+      "synth1.fasta",
+      "-id",
+      "synth1.interpro.tsv",
+      "-md",
+      "(?<id>\\S+)\\t\\S+\\t\\d+\\tPfam\\t(?<domain>PF\\d+)\\t.*"
+    ],
+    "gff3_to_gtf_output": [
+      "-ig",
+      "synth1.gff3",
+      "-is",
+      "synth1.fasta",
+      "-id",
+      "synth1.interpro.tsv"
+    ],
+    "gtf_to_gff3_output": [
+      "-ig",
+      "synth1.gtf",
+      "-is",
+      "synth1.fasta",
+      "-id",
+      "synth1.interpro.tsv"
+    ],
+    "gff3_external_commands": [
+      "-ig",
+      "synth1.gff3",
+      "-is",
+      "synth1.fasta",
+      "-icl",
+      "bash {tools}/fake_interproscan.sh",
+      "-bcl",
+      "bash {tools}/fake_busco.sh $[working-dir]",
+      "-wd",
+      "{tmp}/wd",
+      "-op",
+      "{tmp}/proteins.fasta"
+    ],
+    "gff3_proteins_fasta_width_60": [
+      "-ig",
+      "synth1.gff3",
+      "-is",
+      "synth1.fasta",
+      "-id",
+      "synth1.interpro.tsv",
+      "-op",
+      "{tmp}/proteins.fasta",
+      "-fw",
+      "60"
+    ]
+  },
+  "og_ext": {
+    "gff3_to_gtf_output": "gtf",
+    "gtf_to_gff3_output": "gff3"
+  },
+  "extra_files": {
+    "gff3_external_commands": [
+      "proteins.fasta",
+      "wd/busco/busco-proteins.fasta",
+      "wd/busco/args.txt",
+      "wd/interpro/interpro-proteins.fasta",
+      "wd/interpro/args.txt",
+      "wd/interpro/interpro-domains.tsv"
+    ],
+    "gff3_proteins_fasta_width_60": [
+      "proteins.fasta"
+    ]
+  },
+  "java_fails": {
+    "gff3_no_domains": {
+      "args": [
+        "-ig",
+        "synth1.gff3",
+        "-is",
+        "synth1.fasta"
+      ],
+      "reason": "NullPointerException in ABAQS.loadOrComputePfamDomains when neither -id nor -icl is given"
+    },
+    "gff3_embedded_fasta_no_domains": {
+      "args": [
+        "-ig",
+        "synth1.embedded.gff3"
+      ],
+      "reason": "NullPointerException in ABAQS.loadOrComputePfamDomains when neither -id nor -icl is given"
+    }
+  }
+}

@@ -20,6 +20,13 @@ mb_downloads/
 tests/parity/mb_downloads/
 abaqs-parity/
 
+# Publisher-hosted files of the ABAQS paper (article PDF, supplementary
+# xlsx and docx). The supplementary folder is read in place by
+# tests/published/export_tables.py; never commit.
+btag832_supplementary_data/
+btag832_supplementary_data.zip
+btag832.pdf
+
 # OS / editor
 .DS_Store
 *.swp

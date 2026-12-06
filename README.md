@@ -1,17 +1,19 @@
 # ABAQS (Python)
 
-**Accuracy-Based Annotation Quality Score** — a Python 3 port/refactor of the original
-**ABAQS** tool developed for the LBL/JGI MycoCosm annotation-quality workflow.
+**Accuracy-Based Annotation Quality Score**: a Python 3 port of the original **ABAQS** tool
+developed for the LBL/JGI MycoCosm annotation-quality workflow.
 
-ABAQS scores the quality of a eukaryotic genome annotation from its GFF3, assembly,
-protein-domain annotations, and BUSCO completeness, producing six summary counts,
-seven quality factors, and one composite score.
+ABAQS scores the quality of a eukaryotic genome annotation from its GFF3 or GTF file, the
+soft-masked assembly, Pfam domain annotations and BUSCO completeness. It reports six counts,
+seven factors and one composite score, once for the annotation as given and once after
+removing transposable-element models and all but the longest isoform.
 
-This repository preserves the original ABAQS scoring logic while providing a Python
-implementation, reproducibility tests, and **compleasm** support with automatic
-**BUSCO** fallback. The Python implementation is validated to **exact numerical parity**
-with the original Java implementation when the same fixed BUSCO summary is supplied
-(see [Validation](#validation)).
+This port follows upstream ABAQS at commit
+[`3059a80`](https://github.com/mycocosm-lbl/abaqs/commit/3059a8040aebb99c9bdaa0d5f2f1353057a4301d)
+(2026-11-17). On the synthetic test genome in this repository its output is byte-identical to
+the output of the upstream Java program built from that commit. On one real genome
+(JGI `Altalt1`) every row of the result table and all intermediate values agree. The other
+genomes of the test matrix have not been run yet. See [Validation](#validation) and [PARITY_REPORT.md](PARITY_REPORT.md).
 
 ## Relationship to the original ABAQS
 
@@ -31,20 +33,21 @@ interpreted as endorsement of this Python port.
 1. [Relationship to the original ABAQS](#relationship-to-the-original-abaqs)
 2. [Installation](#installation)
 3. [Usage](#usage)
-4. [Input requirements and Java compatibility](#input-requirements-and-java-compatibility)
-5. [Interpreting the results](#interpreting-the-results)
-6. [BUSCO completeness: compleasm by default, BUSCO as backup](#busco-completeness-compleasm-by-default-busco-as-backup)
-7. [Validation](#validation)
-8. [Test data](#test-data)
-9. [Attribution and license](#attribution-and-license)
+4. [Inputs](#inputs)
+5. [Options](#options)
+6. [Interpreting the results](#interpreting-the-results)
+7. [BUSCO data](#busco-data)
+8. [Differences from upstream](#differences-from-upstream)
+9. [Validation](#validation)
+10. [Attribution and license](#attribution-and-license)
 
 ---
 
 ## Installation
 
-ABAQS itself is pure-Python (stdlib + biopython). The optional BUSCO-completeness step uses
-**compleasm** (which needs **miniprot**); BUSCO can be used as a fallback. The reproducible
-path is a conda/mamba environment:
+ABAQS itself is pure Python (stdlib + biopython). compleasm and BUSCO are optional: they are
+only run with `--busco-auto-run` (compleasm needs **miniprot**) or through `-bcl`. The
+reproducible path is a conda/mamba environment:
 
 ```bash
 # 1. Environment with the native tools ABAQS shells out to
@@ -54,13 +57,13 @@ conda activate abaqs
 # 2. ABAQS itself
 pip install git+https://github.com/iPsychonaut/abaqs-py.git
 
-# 3. compleasm — installed as its self-contained script.
+# 3. compleasm, installed as its self-contained script.
 #    (It is not on PyPI, and the bioconda recipe's sepp/pasta/dendropy pins do not solve;
 #     compleasm's only real runtime dependency is miniprot, already installed above.)
 curl -fsSL https://raw.githubusercontent.com/huangnengCSU/compleasm/v0.2.6/compleasm.py \
      -o "$CONDA_PREFIX/bin/compleasm" && chmod +x "$CONDA_PREFIX/bin/compleasm"
 
-# 4. (optional) BUSCO as a fallback completeness engine
+# 4. (optional) BUSCO as a fallback completeness engine for --busco-auto-run
 # mamba install -n abaqs -c conda-forge -c bioconda busco
 ```
 
@@ -68,7 +71,9 @@ curl -fsSL https://raw.githubusercontent.com/huangnengCSU/compleasm/v0.2.6/compl
 > (`setuptools.build_meta`). Installing an older revision will fail with
 > `Cannot import 'setuptools.backends.legacy'`.
 
-A one-shot setup script that also builds the Java reference and the differential-test harness
+Steps 3 and 4 can be skipped when BUSCO data is passed with `-ib` or `-ibf`.
+
+A one-shot setup script that also builds the Java reference at the pinned upstream commit
 lives in [`tests/parity/setup_env.sh`](tests/parity/setup_env.sh).
 
 ---
@@ -77,171 +82,285 @@ lives in [`tests/parity/setup_env.sh`](tests/parity/setup_env.sh).
 
 ```bash
 abaqs -ig annotation.gff3.gz \
-      -is assembly.fasta.gz \
-      -id domains_IPR.tab.gz \
+      -is assembly.masked.fasta.gz \
+      -id interproscan.tsv.gz \
+      -ibf short_summary.specific.fungi_odb10.proteins.txt \
       -o results.tsv
 ```
 
-Only `-ig` (GFF3) is strictly required. If proteins are not supplied (`-ip`) they are
-translated from the CDS features; if a domains table is not supplied (`-id`) the TE factor
-degenerates. Run `abaqs --help` for the full flag list (drop-in compatible with the Java CLI).
+JGI MycoCosm files identify proteins by the `proteinId` attribute, not by the mRNA ID:
+
+```bash
+abaqs -ig Altalt1_GeneCatalog_20170627.gff3.gz \
+      -is Altalt1_AssemblyScaffolds_Repeatmasked.fasta.gz \
+      -id Altalt1_GeneCatalog_proteins_20170627_IPR.tab.gz \
+      -mg 'attributes:proteinId:.*->{0}' \
+      -ibf short_summary.txt \
+      -o results.tsv
+```
+
+Run `abaqs --help` for all options. Short and long option names and their defaults are those
+of the upstream Java program.
 
 ### Output
 
-A 13-line tab-separated report: six counts plus the seven factors and the composite score.
+A tab-separated report with two blocks of 14 rows. The first block describes the annotation
+as given. The second describes it after removing transposable-element models and all but the
+longest isoform of each isoform group. `-og` writes that filtered annotation.
+
+This is the output for the synthetic test genome in `tests/fixtures/data` (a deliberately
+poor annotation), run without BUSCO data:
 
 ```
+ABAQS from input:	'synth1.gff3'
+before filtering
 
-Total records / genes / scaffolds / proteins / proteins with domains / unique domains
-Protein lengths distribution factor
-Incomplete genes factor
-Transposable elements factor
-Isoforms factor
-BUSCO duplicated factor
-BUSCO complete factor
-ABAQS score
+Total records:	83
+Total genes:	77
+Total scaffolds:	4
+Total proteins:	78
+Total proteins with domains:	17
+Total unique domains:	6
+Protein lengths distribution factor:	0.2876
+Incomplete genes factor:	0.6154
+Transposable elements factor:	0.1026
+Isoforms count:	20
+Isoforms factor:	0.2564
+BUSCO duplicated factor:	0.0000
+BUSCO complete factor:	1.0000
+ABAQS score:	0.3567
 
+ABAQS after filtering
+
+Total records:	60
+Total genes:	54
+Total scaffolds:	2
+Total proteins:	51
+Total proteins with domains:	10
+Total unique domains:	4
+Protein lengths distribution factor:	0.2917
+Incomplete genes factor:	0.7059
+Transposable elements factor:	0.0000
+Isoforms count:	2
+Isoforms factor:	0.0392
+BUSCO duplicated factor:	0.0000
+BUSCO complete factor:	1.0000
+ABAQS score:	0.4450
 ```
 
-The output label `Protein lengths distribution factor` is intentionally preserved for
-drop-in display compatibility with the original Java output.
+Log lines go to stderr. With `-v` the log lists every model called a transposable element,
+every incomplete model and every isoform group.
+
+### Python API
+
+```python
+from abaqs.scoring import compute_abaqs, print_result
+
+result = compute_abaqs("annotation.gff3",
+                       input_scaffolds_fasta="assembly.masked.fasta",
+                       input_domains="interproscan.tsv",
+                       busco_file="short_summary.txt")
+print(result.before.abaqs_score, result.after.abaqs_score)
+print_result(result)
+```
 
 ---
 
-## Input requirements
+## Inputs
 
-Basic ABAQS scoring is designed around four major inputs:
+1. **Gene models (`-ig`)**, required. GFF3, GenBank-style GFF3 or GTF, plain or `.gz`. A file
+   whose name contains `.gtf` is read as GTF. Only protein-coding models are scored: mRNA
+   records with a gene parent and at least one CDS.
 
-1. **Assembly FASTA (`-is`)**
-   - The assembly FASTA should generally be soft-masked with a repeat-masking program.
-   - Low-complexity repeats are ideally ignored during repeat masking, for example, by
-     running RepeatMasker with `-nolow` when appropriate.
+2. **Assembly FASTA (`-is`)**. Required unless the GFF3 file has an embedded `##FASTA`
+   section. It should be soft-masked by a repeat masker: the fraction of masked CDS bases
+   decides whether a model without domains, or with only suspected TE domains, is called a
+   transposable element. Low-complexity repeats are best left unmasked, for example with
+   RepeatMasker `-nolow`.
 
-2. **Gene models in GFF3 format (`-ig`)**
-   - This is the only strictly required input in `abaqs-py`.
-   - For full Java-compatible scoring, the GFF3 should contain protein-coding gene models
-     with stable protein identifiers.
-   - The original Java implementation expects protein identifiers in the GFF3 attributes
-     field as `proteinId` by default. Use `-mg` to specify an alternate mapper.
+3. **Pfam domains (`-id`, or `-icl` to run InterProScan)**. The default pattern reads
+   InterProScan TSV output (analysis `Pfam`) and JGI `*_IPR.tab` tables (`HMMPfam`). Use `-md`
+   for other layouts. Upstream ABAQS stops with an error when neither `-id` nor `-icl` is
+   given. This port continues without domains and logs a warning; every model is then judged
+   by the no-domain masking rule alone.
 
-3. **BUSCO or compleasm completeness data (`-ib` or `-ibf`)**
-   - BUSCO data can be supplied directly as a summary string with `-ib`.
-   - A BUSCO `short_summary*.txt` or compleasm `summary.txt` file can be supplied with
-     `-ibf`.
-   - `abaqs-py` can also discover or run compleasm/BUSCO automatically when assembly
-     inputs and lineage settings are available.
+4. **BUSCO data (`-ib`, `-ibf`, or `-bcl` to run BUSCO)**. See [BUSCO data](#busco-data).
+   Without it the BUSCO factors are 1 (complete) and 0 (duplicated).
 
-4. **Protein-domain data (`-id`)**
-   - Domain data are used for the transposable-element and domain-loading components.
-   - The original ABAQS default expects a tab-separated domain file where the protein ID
-     can be mapped from the domain records and the domain source contains `HMMPfam`.
-   - If using InterProScan TSV output where the source field contains `Pfam`, use an
-     appropriate `-md` mapper.
+5. **Protein FASTA (`-ip`)**, optional. Without it proteins are translated from the CDS
+   features with the genetic code given by `-g`.
 
-Optional protein FASTA input can be supplied with `-ip`. If proteins are not supplied,
-`abaqs-py` translates proteins from CDS features when possible.
+The protein ID of a model links it to the domains table and to the protein FASTA. By default
+it is the ID of the mRNA record (`-mg id:`). To take it from an attribute, use
+`-mg 'attributes:NAME:.*->{0}'`.
 
-abaqs-py aims to remain drop-in compatible with the original Java CLI where practical,
-while also adding Python-specific testing and compleasm support.
+---
+
+## Options
+
+| Option | Default | Meaning |
+|---|---|---|
+| `-ig`, `--input-gff` | required | GFF3 or GTF annotation |
+| `-is`, `--input-scaffolds-fasta` | | soft-masked assembly FASTA |
+| `-ip`, `--input-proteins-fasta` | | protein FASTA; CDS are translated if omitted |
+| `-id`, `--input-domains` | | domains table |
+| `-icl`, `--interpro-command-line` | | command that runs InterProScan when `-id` is not given |
+| `-ib`, `--busco-data` | | BUSCO summary string |
+| `-ibf`, `--busco-data-file` | | BUSCO `short_summary*.txt`, or compleasm `summary.txt` |
+| `-bcl`, `--busco-command-line` | | command that runs BUSCO on the proteins |
+| `-wd`, `--working-dir` | `.` | folder for `-icl` and `-bcl` files; `$[working-dir]` in a command is replaced by its `interpro` or `busco` subfolder |
+| `-ite`, `-ise` | bundled lists | TE and suspected TE Pfam lists |
+| `-ilr` | bundled file | reference protein length distribution |
+| `-igc` | bundled file | NCBI `gc.prt` genetic codes |
+| `-o`, `--output` | stdout | result table |
+| `-og`, `--output-gff` | | annotation left after filtering; GFF3 or GTF by file name |
+| `-op`, `--output-proteins-fasta` | | proteins used for scoring |
+| `-fw`, `--fasta-width` | `70` | line width of written FASTA |
+| `-mg`, `--gff3-protein-id-mapper` | `id:` | protein ID of an mRNA record |
+| `-mp`, `--protein-fasta-protein-id-mapper` | `.+proteinId\s*=\s*(\d+).*->{1}` | protein ID of a FASTA record |
+| `-md`, `--domains-protein-id-mapper` | Pfam TSV pattern | regex with named groups `id` and `domain` |
+| `-g`, `--gene-code` | `1` | NCBI genetic code |
+| `-io`, `--isoforms-min-overlap` | `0.25` | CDS-span overlap above which two models are isoforms |
+| `-mf`, `--masker-function` | `TO_LOWER_CASE` | how masked bases are marked: `TO_LOWER_CASE`, `TO_N` or `TO_DOT` |
+| `-ndc`, `--no-domain-masked-cutoff` | `0.20` | masked CDS fraction above which a model without domains is a TE |
+| `-sdc`, `--suspected-domain-masked-cutoff` | `0.90` | masked CDS fraction above which a model with only suspected TE domains is a TE |
+| `-plb`, `--protein-length-binning` | `5` | protein length bin size |
+| `-v`, `--verbose` | off | log per-model decisions |
+| `-vo`, `--verbose-output-folder` | | folder for `bins.tsv` and `computations.tsv` |
+
+Options that upstream does not have:
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--busco-auto-run` | off | look for, or run, compleasm or BUSCO when no BUSCO data is given |
+| `--busco-lineage` | `eukaryota_odb10` | lineage for `--busco-auto-run` |
+| `--busco-threads` | `4` | threads for `--busco-auto-run` |
+| `--fix-busco-counts` | off | read `-ib` values without `%` as counts; upstream divides them by 100 |
+| `--shuffle-seed` | | diagnostic: shuffle the feature order of the isoform overlap mapping |
+
+`--no-busco-auto-run` from earlier versions is still accepted and changes nothing.
 
 ---
 
 ## Interpreting the results
 
-After a successful run, ABAQS reports six counts, seven factors, and the final score.
+`ABAQS = sqrt(PLD * G) / (1 + 0.5 * (TE + I + D/(1+D) + 1 - C))`
 
 | Output row | Meaning |
 |---|---|
-| `Total records` | Total number of features in the GFF3 file. |
-| `Total genes` | Count of protein-coding genes detected in the GFF3. |
-| `Total scaffolds` | Number of sequence records in the assembly FASTA. |
-| `Total proteins` | Number of proteins used for scoring. Ideally, this matches the protein-coding gene count. |
-| `Total proteins with domains` | Number of proteins with at least one mapped Pfam/InterPro domain. Very low values may indicate incomplete domain annotation or a domain-file parsing issue. |
-| `Total unique domains` | Number of unique domain identifiers in the supplied domain table. |
-| `Protein lengths distribution factor` | Protein-length distribution factor. Values closer to 1 are better; low values reduce the final ABAQS score. |
-| `Incomplete genes factor` | Proportion of genes with expected start/stop completeness. Low values reduce the final score. |
-| `Transposable elements factor` | Proportion of retained predicted proteins classified as transposable-element-associated according to domain and masking criteria. |
-| `Isoforms factor` | Fraction of isoform-like overlapping coding sequences. The original ABAQS scoring expects this to be low. |
-| `BUSCO duplicated factor` | BUSCO-derived duplication estimate. |
-| `BUSCO complete factor` | BUSCO- or compleasm-derived completeness estimate. |
-| `ABAQS score` | Final composite ABAQS score on a 0–1 scale. |
+| `Total records` | Records read from the annotation, including the `##FASTA` marker. |
+| `Total genes` | Top-level records of the annotation. |
+| `Total scaffolds` | Scaffolds of the assembly; after filtering, scaffolds that still carry a record. |
+| `Total proteins` | Protein-coding models that are scored. |
+| `Total proteins with domains` | Scored models with at least one Pfam domain. A very low value points to a domains table that is incomplete or not parsed; check `-md` and `-mg`. |
+| `Total unique domains` | Distinct Pfam domains on the scored models. |
+| `Protein lengths distribution factor` | PLD. Compares the protein length distribution of the non-TE models with a reference distribution. 1 is best. |
+| `Incomplete genes factor` | G. Fraction of models that are complete: a start (M, or a `start_codon` feature) and a stop (`*`, or a `stop_codon` feature). 1 is best. |
+| `Transposable elements factor` | TE. Fraction of models called transposable elements by domain content and CDS masking. 0 is best. |
+| `Isoforms count` | Number of isoform groups. |
+| `Isoforms factor` | I. Isoform groups divided by scored models. 0 is best. |
+| `BUSCO duplicated factor` | `D/(1+D)`, with D the duplicated BUSCO fraction. 0 is best. |
+| `BUSCO complete factor` | C. Complete BUSCO fraction. 1 is best. |
+| `ABAQS score` | Composite score. 1 is best. |
+
+A model is called a transposable element when it has a domain from the TE list; or it has no
+domain and more than `-ndc` of its CDS is masked; or all its domains are on the suspected
+list and more than `-sdc` of its CDS is masked.
 
 ---
 
-## BUSCO completeness: compleasm by default, BUSCO as backup
+## BUSCO data
 
-ABAQS resolves the BUSCO `complete`/`duplicated` factors in this order; the first that
-succeeds wins:
+The BUSCO factors come from the first of these that is given:
 
-1. **`-ib "C:..%[S:..%,D:..%],...,n:758"`** — an explicit BUSCO summary string.
-2. **`-ibf summary.txt`** — an explicit compleasm `summary.txt` or BUSCO `short_summary*.txt`
-   (format auto-detected).
-3. **Auto-discovery** next to `--input-scaffolds-fasta` (EGAP layout):
-   `<basename>_<lineage>_compleasm/summary.txt`, then
-   `<basename>_<lineage>_busco/short_summary*.txt`.
-4. **Auto-run** (default): run **compleasm** on the assembly; **if that fails, run BUSCO**.
-5. If nothing yields data, ABAQS warns and assumes `complete=1.0, duplicated=0.0`.
+1. `-ib "C:..%[S:..%,D:..%],F:..%,M:..%,n:758"`, a BUSCO summary string.
+2. `-ibf FILE`, a BUSCO `short_summary*.txt`. A file named `summary.txt`, or with
+   `compleasm` in its name, is read as compleasm output (a Python extension).
+3. `-bcl COMMAND`, which runs BUSCO in protein mode on the proteins.
+4. With `--busco-auto-run` only: output found beside the `-is` file in
+   `<basename>_<lineage>_compleasm/summary.txt` or
+   `<basename>_<lineage>_busco/short_summary*.txt`; otherwise a run of **compleasm** on the
+   assembly; if that fails, a run of **BUSCO**.
 
-So out of the box ABAQS **runs compleasm by default and falls back to BUSCO**. Relevant flags:
+If none applies, completeness is 1 and duplication is 0, as in upstream.
 
-| Flag | Default | Meaning |
-|---|---|---|
-| `--busco-lineage` | `eukaryota_odb10` | Lineage to discover/run (e.g. `fungi_odb10`) |
-| `--busco-threads` | `4` | Threads passed to compleasm/BUSCO |
-| `--no-busco-auto-run` | (off) | Disable discovery + auto-run; use only `-ib`/`-ibf` |
-| `-ib` / `-ibf` | — | Provide BUSCO data directly (skips running anything) |
+`--busco-auto-run` is off by default because it can change the score relative to the
+upstream program for the same command line. Before this version it was on by default.
+
+---
+
+## Differences from upstream
+
+Default behaviour follows upstream `3059a80`, including behaviour that looks unintended
+(internal stop codons are never flagged as incomplete; `-ib` values without `%` are divided
+by 100; `TO_DOT` behaves like `TO_N`). The differences are:
+
+- Log lines go to stderr; upstream writes them to stdout.
+- Without `-id` and `-icl` this port continues with no domains; upstream stops with an error.
+- On inputs where upstream stops with an exception (a coding model without protein, a CDS
+  outside its scaffold, a missing scaffold, a first CDS without phase) this port stops with an
+  error message that names the record.
+- `-mg` also accepts a bare attribute name, for example `-mg proteinId`.
+- compleasm support, `--busco-auto-run`, `--fix-busco-counts` and `--shuffle-seed` are
+  additions, all off by default.
+
+[PARITY_REPORT.md](PARITY_REPORT.md) has the details.
 
 ---
 
 ## Validation
 
-The port is checked by a three-way differential harness in
-[`tests/parity/`](tests/parity): **Java (fixed BUSCO)** vs **Python (fixed BUSCO)** vs
-**Python (compleasm)** on identical inputs.
-
-- **PARITY** — Java vs Python on a fixed BUSCO string must match exactly (display + numeric).
-- **REGRESS** — Python fixed-BUSCO vs Python compleasm: the six counts and the four
-  non-BUSCO factors must be identical; only the BUSCO factors and the score may move.
-
-Result on *Alternaria alternata* `Altalt1` (13,086 genes; see [Test data](#test-data)):
-
-```
-metric                                  java     py-busco   py-compleasm    B vs C   PARITY  REGRESS
-Total records                          13111        13111          13111        +0   OK      OK
-Total genes                            13086        13086          13086        +0   OK      OK
-Total scaffolds                           26           26             26        +0   OK      OK
-Total proteins                         13086        13086          13086        +0   OK      OK
-Total proteins with domains             8702         8702           8702        +0   OK      OK
-Total unique domains                    3579         3579           3579        +0   OK      OK
-Protein lengths distrbution factor    0.9543       0.9543         0.9543   +0.0000   OK      OK
-Incomplete genes factor               0.9745       0.9745         0.9745   +0.0000   OK      OK
-Transposable elements factor          0.0511       0.0511         0.0511   +0.0000   OK      OK
-Isoforms factor                       0.0000       0.0000         0.0000   +0.0000   OK      OK
-BUSCO duplicated factor               0.0040       0.0040         0.0018   -0.0022   OK      INFO
-BUSCO complete factor                 0.9930       0.9930         0.9911   -0.0019   OK      INFO
-ABAQS score                           0.9353       0.9353         0.9354   +0.0001   OK      INFO
-
-PARITY  (java vs py-busco):      exact (tier1)
-REGRESS (py-busco vs compleasm): non-BUSCO identical
-VERDICT: PASS — port reproduces Java; compleasm perturbs only BUSCO outputs
+```bash
+python -m pip install pytest
+python -m pytest tests -q
 ```
 
-(The fixed BUSCO string is the `fungi_odb10` placeholder `n:758`; compleasm resolved
-`fungi_odb12`, N=1122 — hence the expected, informational shift in the BUSCO rows only.)
+The tests need no Java and no genome data.
 
-To reproduce:
+- **Differential tests.** `tests/fixtures/generate_fixtures.py` writes a small synthetic
+  genome as GFF3, GFF3 with embedded FASTA, GTF and GenBank-style GFF3. The upstream jar,
+  built from `3059a80`, was run on 20 argument sets; its outputs are stored under
+  `tests/fixtures/expected/java-3059a80`. `tests/test_parity_goldens.py` runs this port with
+  the same arguments. The result table, `bins.tsv`, `computations.tsv` and the `-og` file are
+  byte-identical, and the sets of TE models, incomplete models, isoform groups and retained
+  models are the same in both passes.
+- **Unit tests** for the composite score, the PLD factor, the TE and incomplete rules,
+  isoform selection, translation, the mappers and the parsers.
+- **Published tables.** `tests/test_published_tables.py` recomputes the ABAQS score of the
+  supplementary tables of the ABAQS paper (doi:10.1093/bioinformatics/btag832) from their
+  component columns: 1,832 rows of tables S1A, S1B and S5, and the no-TE variant of 88 rows
+  of table S4, all within 1e-6. The tables are stored as CSV files exported with
+  `tests/published/export_tables.py`; see [tests/published/README.md](tests/published/README.md).
+
+- **One real genome.** `tests/parity/run_parity.sh` on JGI `Altalt1` (13,086 gene models),
+  with the same fixed BUSCO string for both programs: all 28 rows of the result table are
+  identical, `bins.tsv` and `computations.tsv` agree within 1e-9, and the sets of TE models
+  (19), incomplete models (665) and retained models (13,067) are the same. This genome has
+  no isoforms.
+
+Not yet done: the other six genomes of the test matrix, and a comparison with the per-genome
+numbers of the paper. The Altalt1 comparison shown in earlier versions of this file was made
+against upstream code from May 2026 and no longer applies.
+
+### Comparing with the Java program on a real genome
 
 ```bash
-bash tests/parity/setup_env.sh                              # builds the Java jar + env
-RAW_DIR=/path/to/jgi/files bash tests/parity/run_all_tests.sh
+bash tests/parity/setup_env.sh
 ```
 
-### Test data
+```bash
+RAW_DIR=/path/to/jgi/files GENOME=Altalt1 bash tests/parity/run_parity.sh
+```
 
-Validation uses the public JGI MycoCosm genome **_Alternaria alternata_ MPI-PUGE-AT-0064 v1.0**
-(portal **`Altalt1`**, project AP-1103619). The files are **not redistributed here** (JGI data
-requires a (free) account and is subject to the JGI Data Use Policy) — download them from the
-MycoCosm `Altalt1` portal:
+`setup_env.sh` checks out upstream at the pinned commit and builds the jar. `run_parity.sh`
+runs both programs with the same arguments and compares the result table, the `-vo` files,
+the per-model decisions from the logs and the `-og` files. `BUSCO_SUMMARY=FILE` passes a
+BUSCO summary to both; `EXTRA_ARGS` adds further options. `run_all_tests.sh` adds a third
+run with compleasm.
+
+Example inputs: the public JGI MycoCosm genome *Alternaria alternata* MPI-PUGE-AT-0064 v1.0
+(portal `Altalt1`). The files are not redistributed here. JGI data requires a free account and
+is subject to the JGI Data Use Policy.
 
 | File | MycoCosm location | Role |
 |---|---|---|
@@ -250,8 +369,8 @@ MycoCosm `Altalt1` portal:
 | `Altalt1_GeneCatalog_proteins_20170627_IPR.tab.gz` | Annotation ▸ Filtered Models (best) ▸ Functional Annotations ▸ InterPro | Pfam/InterPro domains (`-id`) |
 | `Altalt1_GeneCatalog_proteins_20170627.aa.fasta.gz` *(optional)* | Annotation ▸ Filtered Models (best) ▸ Proteins | pre-translated proteins (`-ip`) |
 
-Keep all inputs from the same **Filtered Models (best)** set so protein IDs line up across the
-GFF3 and the domain table.
+Keep all inputs from the same Filtered Models (best) set so that protein IDs line up between
+the GFF3 file and the domains table.
 
 ---
 

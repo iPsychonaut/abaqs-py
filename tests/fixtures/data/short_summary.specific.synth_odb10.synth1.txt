@@ -1,0 +1,14 @@
+# BUSCO version is: 5.0.0 
+# The lineage dataset is: synth_odb10 (Creation date: 2026-01-01, number of species: 1, number of BUSCOs: 758)
+# Summarized benchmarking in BUSCO notation for file synth1.proteins.fasta
+# BUSCO was run in mode: proteins
+
+	***** Results: *****
+
+	C:95.0%[S:83.1%,D:11.9%],F:2.4%,M:2.6%,n:758	   
+	720	Complete BUSCOs (C)			   
+	630	Complete and single-copy BUSCOs (S)	   
+	90	Complete and duplicated BUSCOs (D)	   
+	18	Fragmented BUSCOs (F)			   
+	20	Missing BUSCOs (M)			   
+	758	Total BUSCO groups searched		   

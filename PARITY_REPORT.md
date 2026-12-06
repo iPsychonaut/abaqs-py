@@ -1,0 +1,365 @@
+# abaqs-py parity report
+
+Parity target: upstream Java ABAQS, https://github.com/mycocosm-lbl/abaqs,
+commit `3059a8040aebb99c9bdaa0d5f2f1353057a4301d` (2026-11-17).
+
+Report date: 2026-12-05. Updated 2026-12-06: BUSCO auto-run is opt-in; `README.md` rewritten.
+
+## 1. Status
+
+| Target | Criterion | Status |
+|---|---|---|
+| A, formula | composite reproduces published tables S1A, S1B, S5 and the S4 no-TE variant within 1e-6 | Passes. Run by Ian on 2026-12-06 at commit `c7f7e14` against CSVs exported from the publisher's xlsx files: 9 tests pass. S1A, S1B and S5 reproduce within 1e-6 (1,832 rows); the S4 no-TE variant reproduces within 1e-6 for the 88 S4 rows that have a row in S5; the raw-D guard passes. Five S4 rows have no published components (section 10, item 1). The derived CSVs are committed (`17d5230`, confirmed by Ian on 2026-12-06), so the test runs in every checkout. |
+| B, upstream Java at `3059a80` | every row of both blocks identical at 4 decimals, intermediates within 1e-9, identical TE, incomplete, isoform and retained-mRNA sets | Passes on the synthetic fixtures (20 argument sets, section 3) and on one real genome, Altalt1, with a fixed BUSCO string (section 3, Real genomes). Six genomes of the matrix are not run yet. |
+| C, published per-genome numbers | report only | Not started. Needs JGI data. |
+
+Phase 6 (improvement metrics) has not been started. Default behaviour was not
+changed for any improvement. Every option that can change a result relative
+to upstream is off by default (`--busco-auto-run`, `--fix-busco-counts`,
+`--shuffle-seed`; section 7).
+
+## 2. Environment record
+
+| Item | Value |
+|---|---|
+| Upstream commit | `3059a8040aebb99c9bdaa0d5f2f1353057a4301d` |
+| Build command | `mvn -q -B clean package` |
+| Jar | `target/abaqs-jar-with-dependencies.jar` |
+| Jar SHA-256 | `9b70ea96c35732696384b2cfa7dad2b3c28a110c7622d63c31f57ba5b55736df` |
+| `java -version` | openjdk version "21.0.13.1" 2026-11-17, OpenJDK Runtime Environment (build 21.0.13.1+2-1-24.04.1-Ubuntu), OpenJDK 64-Bit Server VM (mixed mode, sharing) |
+| `mvn -version` | Apache Maven 3.9.11 |
+| OS | Ubuntu 24.04, Linux x86_64 |
+| Python | 3.13.18, pytest 9.1.1 |
+
+The jar SHA-256 depends on the build environment. `tests/parity/setup_env.sh`
+now checks out the pinned commit and writes the same record to
+`<abaqs-java>/target/abaqs-build-provenance.txt`. The golden files carry their
+own record in `tests/fixtures/expected/java-3059a80/PROVENANCE.txt`.
+
+## 3. Target B on synthetic fixtures and real genomes
+
+`tests/fixtures/generate_fixtures.py` writes a small soft-masked genome
+(4 scaffolds, 77 genes, 78 coding mRNAs, list in `tests/fixtures/data/MODELS.tsv`)
+as GFF3, GFF3 with embedded FASTA, GTF and GenBank-style GFF3, with InterProScan
+and JGI style domain tables and a BUSCO summary. It contains multi-mRNA genes,
+overlapping single-mRNA genes, 11 equal-length isoform ties, partial CDS with
+non-zero phase on both strands, mRNAs without CDS, `start_codon` and
+`stop_codon` features, and TE, suspected-only, mixed and no-domain models at
+several masking levels. The generator is deterministic; the generated files are
+committed.
+
+`tests/parity/make_java_goldens.py` ran the upstream jar on every argument set
+of `tests/fixtures/cases.json` and stored the outputs. `tests/test_parity_goldens.py`
+runs abaqs-py with exactly the same arguments and compares.
+No Java is needed to run the tests.
+
+Result for all 20 argument sets:
+
+| Check | Criterion in the handoff | Result |
+|---|---|---|
+| Result table, both blocks | identical at 4 decimals, integers identical | byte-identical file |
+| `bins.tsv` | within 1e-9 | byte-identical |
+| `computations.tsv` (12 decimals) | within 1e-9 | byte-identical |
+| TE mRNA ids, per pass | identical sets | identical |
+| Incomplete mRNA ids with protein sequence, per pass | identical sets | identical |
+| Isoform groups, per pass | identical sets | identical |
+| Retained mRNA ids in `-og` | identical sets | identical; the `-og` file is byte-identical (GFF3 to GFF3, GFF3 to GTF, GTF to GTF, GTF to GFF3) |
+| `-op` proteins FASTA, `-fw` | not in the handoff | byte-identical |
+| `-icl`, `-bcl`, `-wd` | not in the handoff | FASTA handed to each tool, the arguments each tool received and the result are identical (stand-in tools in `tests/fixtures/tools/`) |
+
+Values produced by upstream Java and reproduced by abaqs-py (b = before
+filtering, a = after filtering; id counts are for the first pass):
+
+| Case | ABAQS b | ABAQS a | PLD b / a | Incomplete b / a | TE b / a | Isoforms b / a | TE ids | Incomplete ids | Isoform groups | Retained mRNA |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `gff3_default` | 0.3345 | 0.4134 | 0.2876 / 0.2917 | 0.6154 / 0.7059 | 0.1026 / 0.0000 | 0.2564 / 0.0392 | 8 | 30 | 20 | 52 |
+| `gff3_embedded_fasta` | 0.3567 | 0.4450 | 0.2876 / 0.2917 | 0.6154 / 0.7059 | 0.1026 / 0.0000 | 0.2564 / 0.0392 | 8 | 30 | 20 | 52 |
+| `gff3_jgi_ids` | 0.3550 | 0.4427 | 0.2876 / 0.2917 | 0.6154 / 0.7059 | 0.1026 / 0.0000 | 0.2564 / 0.0392 | 8 | 30 | 20 | 52 |
+| `gff3_busco_counts_no_percent` | -0.2499 | -0.2461 | 0.2876 / 0.2917 | 0.6154 / 0.7059 | 0.1026 / 0.0000 | 0.2564 / 0.0392 | 8 | 30 | 20 | 52 |
+| `gff3_cutoffs_nan` | 0.3067 | 0.6165 | 0.3801 / 0.3801 | 0.6154 / 1.0000 | 0.8974 / 0.0000 | 0.2564 / 0.0000 | 70 | 30 | 20 | 9 |
+| `gff3_cutoffs_paper` | 0.3336 | 0.4128 | 0.2889 / 0.2935 | 0.6154 / 0.7000 | 0.1154 / 0.0000 | 0.2564 / 0.0400 | 9 | 30 | 20 | 51 |
+| `gff3_overlap_050_bin_20` | 0.1785 | 0.2128 | 0.0728 / 0.0744 | 0.6154 / 0.6667 | 0.1026 / 0.0000 | 0.2692 / 0.0926 | 8 | 30 | 21 | 55 |
+| `gff3_overlap_005` | 0.3548 | 0.4429 | 0.2876 / 0.2916 | 0.6154 / 0.7000 | 0.1026 / 0.0000 | 0.2692 / 0.0400 | 8 | 30 | 21 | 51 |
+| `gtf_default` | 0.3288 | 0.3753 | 0.2865 / 0.2915 | 0.6154 / 0.5833 | 0.1282 / 0.0000 | 0.2692 / 0.0417 | 10 | 30 | 21 | 49 |
+| `genbank_gff3` | 0.4201 | 0.5168 | 0.3237 / 0.3265 | 0.7778 / 0.8182 | 0.2222 / 0.0000 | 0.1667 / 0.0000 | 4 | 4 | 3 | 11 |
+| `gff3_masker_to_n` | 0.3612 | 0.4481 | 0.2854 / 0.2884 | 0.6154 / 0.7222 | 0.0641 / 0.0000 | 0.2564 / 0.0370 | 5 | 30 | 20 | 55 |
+| `gff3_masker_to_dot` | 0.3612 | 0.4481 | 0.2854 / 0.2884 | 0.6154 / 0.7222 | 0.0641 / 0.0000 | 0.2564 / 0.0370 | 5 | 30 | 20 | 55 |
+| `gff3_reference_f1123e3` | 0.3692 | 0.4606 | 0.3081 / 0.3125 | 0.6154 / 0.7059 | 0.1026 / 0.0000 | 0.2564 / 0.0392 | 8 | 30 | 20 | 52 |
+| `gff3_proteins_fasta` | 0.3567 | 0.4450 | 0.2876 / 0.2917 | 0.6154 / 0.7059 | 0.1026 / 0.0000 | 0.2564 / 0.0392 | 8 | 30 | 20 | 52 |
+| `gff3_gene_code_4` | 0.3046 | 0.3782 | 0.2876 / 0.2917 | 0.4487 / 0.5098 | 0.1026 / 0.0000 | 0.2564 / 0.0392 | 8 | 43 | 20 | 52 |
+| `gff3_domains_mapper_custom` | 0.3567 | 0.4450 | 0.2876 / 0.2917 | 0.6154 / 0.7059 | 0.1026 / 0.0000 | 0.2564 / 0.0392 | 8 | 30 | 20 | 52 |
+| `gff3_to_gtf_output` | 0.3567 | 0.4450 | 0.2876 / 0.2917 | 0.6154 / 0.7059 | 0.1026 / 0.0000 | 0.2564 / 0.0392 | 8 | 30 | 20 | 52 |
+| `gtf_to_gff3_output` | 0.3503 | 0.4040 | 0.2865 / 0.2915 | 0.6154 / 0.5833 | 0.1282 / 0.0000 | 0.2692 / 0.0417 | 10 | 30 | 21 | 49 |
+| `gff3_external_commands` | 0.3345 | 0.4134 | 0.2876 / 0.2917 | 0.6154 / 0.7059 | 0.1026 / 0.0000 | 0.2564 / 0.0392 | 8 | 30 | 20 | 52 |
+| `gff3_proteins_fasta_width_60` | 0.3567 | 0.4450 | 0.2876 / 0.2917 | 0.6154 / 0.7059 | 0.1026 / 0.0000 | 0.2564 / 0.0392 | 8 | 30 | 20 | 52 |
+
+"Incomplete genes factor" in the result table is one minus the incomplete
+fraction, so 0.6154 with 30 incomplete models of 78.
+
+The same comparison runs live against a jar with `tests/parity/run_parity.sh`
+(section 9). It was run on the fixture for the default arguments and for the
+JGI id mapper with `-sdc NaN`; both gave Tier 1 identity and no differences in
+the intermediate files or per-model sets.
+
+### Baseline before the port
+
+abaqs-py at `229dcc7` against upstream Java on the fixture (`synth1.gff3`,
+JGI domain table, `-ib 'C:99.3%[S:98.9%,D:0.4%],F:0.3%,M:0.4%,n:758'`):
+
+| Row | abaqs-py `229dcc7` | Java `3059a80`, before filtering |
+|---|---|---|
+| Total records | 82 | 83 |
+| Protein lengths distribution factor | 0.3112 | 0.2876 |
+| Incomplete genes factor | 0.5875 | 0.6154 |
+| Transposable elements factor | 0.1250 | 0.1026 |
+| Isoforms factor | 0.2500 | 0.2564 |
+| ABAQS score | 0.3584 | 0.3550 |
+| Second block | absent | present |
+
+The Altalt1 baseline asked for in Phase 2 (abaqs-py at `229dcc7` against
+Java) was not produced.
+
+### Real genomes
+
+Run by Ian on 2026-12-06 with `tests/parity/run_parity.sh`, abaqs-py at
+`e70b0b3`, on WSL2 (Ubuntu 24.04). The jar was built on that machine by
+`setup_env.sh` from a fresh clone at the pinned commit: OpenJDK 21.0.13.1,
+Apache Maven 3.8.7, jar SHA-256
+`85752a862cf5c56314d84cb00a5b9428c616201f04de0f40d43de244e832f020`.
+
+Altalt1 (*Alternaria alternata* MPI-PUGE-AT-0064 v1.0). Inputs:
+`Altalt1_GeneCatalog_20170627.gff3.gz`,
+`Altalt1_AssemblyScaffolds_Repeatmasked.fasta.gz`,
+`Altalt1_GeneCatalog_proteins_20170627_IPR.tab.gz`,
+`-mg 'attributes:proteinId:.*->{0}'`, and the fixed string
+`-ib 'C:99.3%[S:98.9%,D:0.4%],F:0.3%,M:0.4%,n:758'` in place of a BUSCO
+summary. Java and abaqs-py print the same value in every row:
+
+| Row | Before filtering | After filtering |
+|---|---|---|
+| Total records | 13112 | 13093 |
+| Total genes | 13086 | 13067 |
+| Total scaffolds | 26 | 24 |
+| Total proteins | 13086 | 13067 |
+| Total proteins with domains | 8702 | 8698 |
+| Total unique domains | 3579 | 3574 |
+| Protein lengths distribution factor | 0.9116 | 0.9116 |
+| Incomplete genes factor | 0.9745 | 0.9747 |
+| Transposable elements factor | 0.0015 | 0.0000 |
+| Isoforms count | 0 | 0 |
+| Isoforms factor | 0.0000 | 0.0000 |
+| BUSCO duplicated factor | 0.0040 | 0.0040 |
+| BUSCO complete factor | 0.9930 | 0.9930 |
+| ABAQS score | 0.9367 | 0.9374 |
+
+| Comparison | Result |
+|---|---|
+| Result table, both blocks (28 rows) | identical as printed |
+| `bins.tsv` | no difference beyond 1e-9 |
+| `computations.tsv` | no difference beyond 1e-9 |
+| TE mRNA ids | 19 and 19, identical sets |
+| Incomplete mRNA ids | 665 and 665, identical sets |
+| Isoform groups | 0 and 0 |
+| Retained mRNA ids in `-og` | 13067 and 13067, identical sets |
+
+Limits of this run: the BUSCO values are a fixed string, not the BUSCO
+5.0.0 result of this genome, so the scores are not the published Altalt1
+score (Target C). The gene catalog has no isoforms, so isoform selection
+was not exercised on real data. Runtime of this single run: Java 7.51 s,
+abaqs-py 9.29 s.
+
+## 4. Drift rows and their evidence
+
+"Golden" means the differential test against Java output in
+`tests/test_parity_goldens.py`; unit tests are in `tests/test_scoring_units.py`.
+
+| # | Area | Evidence |
+|---|---|---|
+| 1 | BUSCO duplication term `D/(1+D)` | `test_composite_score_uses_d_over_one_plus_d`; golden `gff3_default`, `gff3_cutoffs_paper` (D = 11.9%) |
+| 2 | Composite as a pure function | `abaqs.scoring.composite_score`; `test_composite_score_*`; ABAQS row of every golden; `tests/test_published_tables.py` (section 1) |
+| 3 | Reference distribution | `test_bundled_reference_distribution_is_the_upstream_one` (7,093 records); golden `gff3_default` vs `gff3_reference_f1123e3` (old file through `-ilr`) |
+| 4 | TE list | `test_bundled_te_lists` (147 known, 160 suspected) |
+| 5 | TE rule | `test_te_rule`; TE id sets of every golden; `gff3_cutoffs_nan`, `gff3_cutoffs_paper`, `gff3_masker_*` |
+| 6 | Suspected cutoff default 0.90 | `test_default_suspected_cutoff_is_090`; golden defaults |
+| 7 | Isoform factor, iterative grouping | `test_longest_isoform_is_kept`, `test_equal_length_tie_follows_java_hashset_order`; isoform groups of every golden; `gff3_overlap_*` |
+| 8 | Incomplete genes | `test_is_incomplete`, `test_incomplete_factor_uses_all_gene_records_as_denominator`; incomplete id sets of every golden; `gff3_gene_code_4` |
+| 9 | Translation | `test_translation_*`; `-op` FASTA byte-identical to Java (`gff3_external_commands`, `gff3_proteins_fasta_width_60`); incomplete events carry the full protein sequence |
+| 10 | Second pass | "after filtering" block and `-og` file of every golden; `test_filtered_clone_drops_empty_genes_and_unused_scaffolds` |
+| 11 | Gene record creation | `test_coding_predicate_needs_gene_parent_and_cds`, `test_unknown_record_type_is_skipped_and_children_become_top_level`; count rows of every golden |
+| 12 | GFF3, GTF, GenBank-style GFF | golden `gtf_default`, `genbank_gff3`, `gff3_to_gtf_output`, `gtf_to_gff3_output`; `test_gtf_parsing_*`, `test_parser_is_chosen_by_file_name` |
+| 13 | Default `-mg` is `id:` | `test_gff_protein_id_mapper*`; golden defaults and `gff3_jgi_ids` |
+| 14 | Default domains regex | `test_default_domains_mapper_reads_interproscan_and_jgi_lines`, `test_pattern_transformer_flags_named_groups_and_comment`; golden `gff3_jgi_ids`, `gff3_domains_mapper_custom` |
+| 15 | Domain counts | rows "Total proteins with domains" and "Total unique domains" of every golden |
+| 16 | Output format | result file byte-identical in every golden; `test_java_format_fixed_*` |
+| 17 | `-icl`, `-bcl`, `-wd`, `-og`, `-vo` | golden `gff3_external_commands` (stand-in tools); `-og` and `-vo` in every golden |
+| 18 | `bins.tsv`, `computations.tsv` | byte-identical in every golden |
+| 19 | Overlap mapping | isoform groups of every golden, including the chain, nested, end-of-strand and tie models |
+
+## 5. Upstream behaviour reproduced on purpose
+
+Each item was confirmed against Java output on the fixture unless marked.
+
+1. The incomplete-gene test never flags internal stop codons (the inner loop
+   tests `protein[0]`).
+2. Incomplete, TE and isoform factors divide by the number of gene records.
+3. BUSCO strings without `%` are divided by 100. `-ib 'C:720[S:630,D:90],...'`
+   gives completeness 7.2 and a negative ABAQS score (-0.2499 on the fixture).
+4. A BUSCO summary file without a total gives NaN factors. Read from code and
+   unit-tested; not run against Java.
+5. Every mRNA of a multi-mRNA gene starts as its own isoform set. Sets merge
+   only when the overlap mapping reports the pair. A set that never merges
+   still counts as one isoform group (`mRNA_25a`, `mRNA_25b`).
+6. The overlap mapping ranks candidates with a reversed comparator, so a
+   feature pairs with its lowest-overlap neighbour first. A model nested
+   completely inside another is not called an isoform when a third model
+   overlaps the outer one slightly (`mRNA_38`, `mRNA_39`, `mRNA_40`), and only
+   two of three chained models are grouped (`mRNA_35`, `mRNA_36`, `mRNA_37`).
+7. An mRNA without CDS gets the CDS span `Integer.MAX_VALUE..Integer.MIN_VALUE`.
+   It sorts last on its scaffold and strand and hides an overlapping pair at
+   the end of that strand (`mRNA_46`, `mRNA_47` not grouped; `mRNA_49`,
+   `mRNA_50` grouped).
+8. A non-TE model that overlaps a longer TE model is removed as a non-longest
+   isoform, and the TE model is removed as TE; neither is in the filtered
+   annotation (`mRNA_41`, `mRNA_42`).
+9. `Total records` includes the `##FASTA` marker record.
+10. `-mf TO_DOT` gives the same result as `-mf TO_N`.
+11. `bins.tsv` and `computations.tsv` are written once per pass into the same
+    folder; the files left on disk describe the second pass.
+12. Numbers are printed like Java `%.4f`: half-up rounding of the shortest
+    decimal representation. Python `%.4f` differs in some cases, for example
+    0.30815 prints as 0.3082 in Java.
+
+## 6. Tie cases and iteration order
+
+The handoff expected equal-length isoform ties to be implementation dependent.
+They are reproducible: Java picks the first element of a stable sort over the
+iteration order of a `HashSet<GeneRecord>`, and the hash of a `GeneRecord`
+derives from the hash of the mRNA id string. abaqs-py computes the same hash
+and bucket order (`java_string_hash`, `java_hash_order`, `_JavaHashSet`). All
+11 tie groups of the fixture (two-way, three-way, GFF3 and GTF) keep the same
+mRNA as Java. No tie case is excluded from the pass set.
+
+The same emulation orders the gene records map, the PLD maps and the scaffold
+maps. This is why the intermediate files are byte-identical and not only
+within 1e-9.
+
+Limits of the emulation:
+
+- Buckets that Java converts to trees (more than 8 colliding keys in a table
+  of at least 64 buckets) are not modelled. With string ids this needs many
+  ids that collide in the same bucket; a difference would show in the
+  intermediate files of a real genome run.
+- `FeatureTrack` in Java iterates a `HashSet` of objects with identity hash
+  codes. That order is not defined and can change between JVM runs. abaqs-py
+  uses GFF order. The order matters only when two candidate pairs have exactly
+  the same overlap or two features have the same effective start.
+  `--shuffle-seed N` replaces the order with a seeded shuffle; seeds 1 to 3
+  changed no result on any fixture case. On real genomes this is the place
+  where Java itself may not be reproducible.
+
+## 7. Deviations from upstream
+
+| Deviation | Default | Reason |
+|---|---|---|
+| No `-id` and no `-icl`: Java stops with a NullPointerException in `loadOrComputePfamDomains`. abaqs-py continues with no domains and logs a warning. | on | Java gives no result to match. Kept from the earlier port. |
+| Gene record without protein, isoform candidate that is not a gene record, CDS outside the scaffold, missing scaffold, phase `.` on the first CDS: Java stops with an exception. abaqs-py raises `ValueError` and names the record. | on | Same outcome (no result), clearer message. |
+| Log lines go to stderr; Java writes them to stdout. The message text after the prefix is the same. | on | Keeps stdout for the result table. |
+| `-mg` also accepts a bare attribute name (`-mg proteinId`). | accepted | Old abaqs-py syntax. Java rejects it. |
+| `--busco-auto-run`: BUSCO auto-discovery and auto-run (compleasm, then BUSCO) when no `-ib`, `-ibf` or `-bcl` is given. Without the flag missing BUSCO data means completeness 1 and duplication 0, as in Java. | off | Python extension. It was on by default before 2026-12-06; `--no-busco-auto-run` is still accepted and changes nothing. `tests/test_busco_auto_run.py`. |
+| `--fix-busco-counts`: BUSCO strings without `%` are read as counts. | off | Correction of item 3 in section 5. |
+| `--shuffle-seed`: diagnostic for order dependence. | off | Section 6. |
+
+Public API changes: `compute_abaqs` returns `ABAQSResult` with `.before` and
+`.after` (`ABAQSPassResult`); `print_result` writes the two-block table;
+`gff3_protein_id_attr` is kept as a deprecated alias of
+`gff3_protein_id_mapper`.
+
+## 8. Findings about upstream
+
+Not changed in abaqs-py. Items 3, 6, 7, 8 and 10 of section 5 are candidates
+for an upstream report. Others:
+
+- Default arguments fail: without `-id` or `-icl` upstream stops with a
+  NullPointerException (`ret.size()` on a null map).
+- `-bcl` runs the tool in the working directory, passes `--in busco-proteins.fasta`
+  as a bare file name and reads results from `<wd>/busco/busco-output`, while
+  the FASTA is in `<wd>/busco/`. A plain `busco` executable does not find the
+  input. It works when the command changes into `$[working-dir]`, as the
+  docker example in the source does.
+- The upstream README gives NaN as the default of `-sdc`; the code uses 0.90.
+- The paper describes a 50% masking threshold for suspected-only proteins and
+  does not describe the 20% no-domain rule. `gff3_cutoffs_paper` records the
+  Java result for `-sdc 0.5 -ndc 0.2`.
+- With `-ndc NaN` every model without domains is called TE. `gff3_cutoffs_nan`
+  (`-ndc NaN -sdc NaN`) calls 70 of 78 models TE; 61 of them have no domains.
+- `pom.xml` sets `<release>11</release>`; the paper says Java 21 or later.
+
+## 9. Reproducing
+
+```bash
+python3 -m pytest tests -q
+```
+
+275 tests pass, none is skipped. No Java needed.
+
+Regenerate the fixtures and the Java golden files:
+
+```bash
+python3 tests/fixtures/generate_fixtures.py
+```
+
+```bash
+JAVA_ONLY=1 SKIP_APT=1 ABAQS_JAVA_DIR=/path/to/abaqs-java bash tests/parity/setup_env.sh
+```
+
+```bash
+python3 tests/parity/make_java_goldens.py --jar /path/to/abaqs-java/target/abaqs-jar-with-dependencies.jar --commit 3059a8040aebb99c9bdaa0d5f2f1353057a4301d
+```
+
+`tests/fixtures/data/synth1.proteins.fasta` is the `-op` output of the upstream
+jar for `gff3_default`; it is not written by the generator.
+
+Real genome, Java against Python, with intermediate files and per-model sets:
+
+```bash
+RAW_DIR=/path/to/jgi/files GENOME=Altalt1 BUSCO_SUMMARY=/path/to/short_summary.txt bash tests/parity/run_parity.sh
+```
+
+`run_parity.sh` passes `-mg 'attributes:proteinId:.*->{0}'` by default, because
+JGI domain tables use the `proteinId` attribute and the upstream default is now
+the mRNA id. `EXTRA_ARGS` adds options to both tools, for example
+`EXTRA_ARGS="-sdc NaN"` or `EXTRA_ARGS="-ilr /path/to/old-reference.tsv.gz"` for
+Phase 5.
+
+Published tables:
+
+```bash
+python3 tests/published/export_tables.py
+```
+
+```bash
+python3 -m pytest tests/test_published_tables.py -q
+```
+
+## 10. Open items
+
+1. Target A is closed except for 5 S4 rows. The S4 sheet has 93 rows: 88
+   have a row in S5 (and in S1B under the same identifier) and are tested; 5
+   (Chabra1, Cyapar1, Dunsal1_1, Pico_ML_1, Tetstr1) have no row in S1A, S1B
+   or S5 and cannot be recomputed from published components.
+2. Phase 4 on the remaining real genomes: Aalte1, Neucr2, Sclci1, Mycoli1,
+   Hanuv1, Alaesc1. Each needs the GeneCatalog GFF3, the repeat-masked
+   assembly, `*_IPR.tab.gz` and a BUSCO 5.0.0 proteins-mode
+   `short_summary*.txt`. Altalt1 passes with a fixed BUSCO string (section
+   3); repeat it with its BUSCO summary. None of the runs so far has
+   isoforms in real data. Add one table per genome to this report.
+3. Phase 5 and Phase 6.
+4. `README.md` was rewritten on 2026-12-06 at Ian's request, before the
+   real-genome part of Phase 4. It states parity for the synthetic fixtures
+   and, since the Altalt1 run of 2026-12-06, for that one genome. Add the
+   other genomes when they exist.
+5. The port was developed as one change and committed in a few logical
+   commits, not one commit per drift row group. Section 4 maps each row to its
+   tests.
+6. Performance was not measured systematically. The single Altalt1 run
+   took 7.51 s in Java and 9.29 s in abaqs-py.
