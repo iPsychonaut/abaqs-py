@@ -54,8 +54,8 @@ not exported here; apply the swap when using it.
 
 ## Status
 
-The CSV files are not committed. `tests/test_published_tables.py` is skipped
-while they are absent.
+The CSV files are committed, with the values as published (6 decimals).
+`tests/test_published_tables.py` is skipped if any of them is absent.
 
 S4 rows are joined to S5 by portal ID. The same IDs also occur in S1B, which
 holds the filtered annotation and is not the source of S4. Five S4 rows

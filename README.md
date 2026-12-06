@@ -327,7 +327,8 @@ The tests need no Java and no genome data.
   isoform selection, translation, the mappers and the parsers.
 - **Published tables.** `tests/test_published_tables.py` recomputes the ABAQS score of the
   supplementary tables of the ABAQS paper (doi:10.1093/bioinformatics/btag832) from their
-  component columns. It is skipped until the tables are exported with
+  component columns: 1,832 rows of tables S1A, S1B and S5, and the no-TE variant of 88 rows
+  of table S4, all within 1e-6. The tables are stored as CSV files exported with
   `tests/published/export_tables.py`; see [tests/published/README.md](tests/published/README.md).
 
 Not yet done: a comparison with the upstream program on real genomes, and a comparison with
