@@ -10,7 +10,7 @@ Report date: 2026-12-05. Updated 2026-12-06: BUSCO auto-run is opt-in; `README.m
 | Target | Criterion | Status |
 |---|---|---|
 | A, formula | composite reproduces published tables S1A, S1B, S5 and the S4 no-TE variant within 1e-6 | Passes. Run by Ian on 2026-12-06 at commit `c7f7e14` against CSVs exported from the publisher's xlsx files: 9 tests pass. S1A, S1B and S5 reproduce within 1e-6 (1,832 rows); the S4 no-TE variant reproduces within 1e-6 for the 88 S4 rows that have a row in S5; the raw-D guard passes. Five S4 rows have no published components (section 10, item 1). The derived CSVs are committed (`17d5230`, confirmed by Ian on 2026-12-06), so the test runs in every checkout. |
-| B, upstream Java at `3059a80` | every row of both blocks identical at 4 decimals, intermediates within 1e-9, identical TE, incomplete, isoform and retained-mRNA sets | Passes on the synthetic fixtures (20 argument sets, section 3) and on two real genomes, Altalt1 and Neucr2, with a fixed BUSCO string (section 3, Real genomes). Neucr2 has 898 isoform groups. Five genomes of the matrix are not run yet. |
+| B, upstream Java at `3059a80` | every row of both blocks identical at 4 decimals, intermediates within 1e-9, identical TE, incomplete, isoform and retained-mRNA sets | Passes on the synthetic fixtures (20 argument sets, section 3) and on three real genomes, Aalte1, Altalt1 and Neucr2, with a fixed BUSCO string (section 3, Real genomes). Neucr2 has 898 isoform groups. Four genomes of the matrix are not run yet. |
 | C, published per-genome numbers | report only | Not started. Needs JGI data. |
 
 Phase 6 (improvement metrics) has not been started. Default behaviour was not
@@ -216,6 +216,48 @@ run is repeated with the genome's BUSCO result, and the cause of the
 isoform difference is not established (Target C). Runtime of this single
 run: Java 5.16 s, abaqs-py 12.56 s.
 
+Aalte1 (*Alternaria alternata* BMP0270), run on 2026-12-07 with abaqs-py at
+`300cd88` and the same jar. Inputs: `Aalte1_GeneCatalog_20190828.gff3.gz`,
+`Aalte1_AssemblyScaffolds_Repeatmasked.fasta.gz`,
+`Aalte1_GeneCatalog_proteins_20190828_IPR.tab.gz` (unpacked by the browser
+to `Aalte1_GeneModels_ExternalModels.gff3`, `Alternaria_alternata.allmasked`
+and `domaininfo_ExternalModels.tab`), `-mg 'attributes:proteinId:.*->{0}'`
+and the fixed `-ib` string above. Java and abaqs-py print the same value in
+every row:
+
+| Row | Before filtering | After filtering |
+|---|---|---|
+| Total records | 12423 | 12399 |
+| Total genes | 12290 | 12266 |
+| Total scaffolds | 178 | 129 |
+| Total proteins | 12290 | 12266 |
+| Total proteins with domains | 8492 | 8477 |
+| Total unique domains | 3594 | 3578 |
+| Protein lengths distribution factor | 0.9537 | 0.9537 |
+| Incomplete genes factor | 0.9967 | 0.9967 |
+| Transposable elements factor | 0.0020 | 0.0000 |
+| Isoforms count | 0 | 0 |
+| Isoforms factor | 0.0000 | 0.0000 |
+| BUSCO duplicated factor | 0.0040 | 0.0040 |
+| BUSCO complete factor | 0.9930 | 0.9930 |
+| ABAQS score | 0.9687 | 0.9697 |
+
+| Comparison | Result |
+|---|---|
+| Result table, both blocks (28 rows) | identical as printed |
+| `bins.tsv` | no difference beyond 1e-9 |
+| `computations.tsv` | no difference beyond 1e-9 |
+| TE mRNA ids | 24 and 24, identical sets |
+| Incomplete mRNA ids | 81 and 81, identical sets |
+| Isoform groups | 0 and 0 |
+| Retained mRNA ids in `-og` | 12266 and 12266, identical sets |
+
+Limits: fixed BUSCO string; no isoforms in this gene catalog. The PLD
+factor equals the Table S1 value for Aalte1 (0.953671) at 4 decimals. The
+TE and incomplete fractions of Table S1 (0.000976 and 0.004638) differ
+from this run (0.0020 and 0.0033); that comparison belongs to Target C.
+Runtime of this single run: Java 4.84 s, abaqs-py 8.64 s.
+
 ## 4. Drift rows and their evidence
 
 "Golden" means the differential test against Java output in
@@ -395,21 +437,22 @@ python3 -m pytest tests/test_published_tables.py -q
    have a row in S5 (and in S1B under the same identifier) and are tested; 5
    (Chabra1, Cyapar1, Dunsal1_1, Pico_ML_1, Tetstr1) have no row in S1A, S1B
    or S5 and cannot be recomputed from published components.
-2. Phase 4 on the remaining real genomes: Aalte1, Sclci1, Mycoli1, Hanuv1,
+2. Phase 4 on the remaining real genomes: Sclci1, Mycoli1, Hanuv1,
    Alaesc1. Each needs the GeneCatalog GFF3 (or the GFF2 file and
    `tests/parity/jgi_gff2_to_gff3.py`), the repeat-masked assembly,
    `*_IPR.tab.gz` and a BUSCO 5.0.0 proteins-mode `short_summary*.txt`.
-   Altalt1 and Neucr2 pass with a fixed BUSCO string (section 3); repeat
-   them with their BUSCO summaries. Neucr2 was run on a converted GFF2
+   Aalte1, Altalt1 and Neucr2 pass with a fixed BUSCO string (section 3);
+   repeat them with their BUSCO summaries. Neucr2 was run on a converted GFF2
    file; `Neucr2.filtered_proteins.BroadModels.gff3.gz` is archived at JGI
    and needs a restore request. Add one table per genome to this report.
 3. Phase 5 and Phase 6.
 4. `README.md` was rewritten on 2026-12-06 at Ian's request, before the
    real-genome part of Phase 4. It states parity for the synthetic fixtures
-   and for the two real genomes run so far (Altalt1, Neucr2). Add the
+   and for the three real genomes run so far (Aalte1, Altalt1, Neucr2). Add the
    other genomes when they exist.
 5. The port was developed as one change and committed in a few logical
    commits, not one commit per drift row group. Section 4 maps each row to its
    tests.
 6. Performance was not measured systematically. Single runs: Altalt1
-   7.51 s in Java and 9.29 s in abaqs-py; Neucr2 5.16 s and 12.56 s.
+   7.51 s in Java and 9.29 s in abaqs-py; Neucr2 5.16 s and 12.56 s;
+   Aalte1 4.84 s and 8.64 s.
