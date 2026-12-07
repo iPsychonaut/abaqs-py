@@ -27,6 +27,16 @@ btag832_supplementary_data/
 btag832_supplementary_data.zip
 btag832.pdf
 
+# JGI genome files for the real-genome parity runs (one folder per portal
+# ID in the repository root). JGI data must not be committed.
+/Aalte1/
+/Altalt1/
+/Neucr2/
+/Sclci1/
+/Mycoli1/
+/Hanuv1/
+/Alaesc1/
+
 # OS / editor
 .DS_Store
 *.swp
