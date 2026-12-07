@@ -7,7 +7,8 @@ Report date: 2026-12-05. Updated 2026-12-06: BUSCO auto-run is opt-in; `README.m
 Updated 2026-12-07: Phase 5 results (section 11); Phase 6 started (section 12);
 order dependence of upstream found on a public genome (section 6); abaqs-py
 optimised without a change in any output (section 12); Phase 6 baseline
-recorded for all six genomes (section 12).
+recorded for all six genomes (section 12); Target B repeated on the six
+genomes with the optimised code: passes (section 12).
 
 ## 1. Status
 
@@ -21,9 +22,10 @@ Phase 6 (improvement metrics) was started on 2026-12-07 (section 12): three
 more correction flags, the measurement tools, test coverage, install
 footprint, the baseline figures for the six JGI genomes and an optimisation
 of abaqs-py that changes no output. At the baseline abaqs-py takes 1.16 to
-2.71 times the Java time and 0.09 to 0.77 times the Java peak memory. Still
-to come: the parity and timing runs of the optimised code on the JGI
-genomes.
+2.71 times the Java time and 0.09 to 0.77 times the Java peak memory. The
+optimised code passes Target B again on all six JGI genomes (run by Ian on
+2026-12-07 at `aecbe1a`). Still to come: the timing of the optimised code
+on the JGI genomes.
 Default behaviour was not changed for any improvement. Every option that can
 change a result relative to upstream is off by default (`--busco-auto-run`,
 `--fix-busco-counts`, `--fix-internal-stops`, `--fix-zero-cds`,
@@ -741,12 +743,12 @@ python3 -m pytest tests/test_published_tables.py -q
    tests.
 6. Phase 6 (section 12). The baseline (wall time, peak memory,
    determinism, correction-flag counts, agreement with Table S1) is
-   recorded for the six JGI genomes at `cffac69`. Open part: abaqs-py was
-   profiled and optimised on 2026-12-07 and checked on the synthetic
-   fixtures and on two public genomes. The parity runs (`run_parity.sh`)
-   and the timing runs (`run_phase6.sh`) of the optimised code on the six
-   JGI genomes are not done; they need the JGI files, which are on Ian's
-   machine.
+   recorded for the six JGI genomes at `cffac69`. abaqs-py was profiled
+   and optimised on 2026-12-07 and checked on the synthetic fixtures, on
+   two public genomes and, with `run_parity.sh` at `aecbe1a`, on the six
+   JGI genomes: all pass. Open part: the timing runs (`run_phase6.sh`) of
+   the optimised code on the six JGI genomes; they need the JGI files,
+   which are on Ian's machine.
 7. Closed 2026-12-07: `pyproject.toml` declared `biopython>=1.79`, which
    no module of `abaqs/` imports. The dependency was removed at Ian's
    request (section 12, Install footprint).
@@ -957,7 +959,7 @@ The per-genome tables are on Ian's machine in
 Started 2026-12-07. Done: the correction flags, the measurement tools, test
 coverage, install footprint, the baseline for the six JGI genomes, and an
 optimisation that changes no output, measured on two public genomes. Not
-done: the parity and timing runs of the optimised code on the JGI genomes.
+done: the timing of the optimised code on the JGI genomes.
 
 ### Rule
 
@@ -1252,8 +1254,13 @@ Checks after the changes (Phase 4 repeated):
 - On both genomes the result table, the filtered annotation, `bins.tsv`,
   `computations.tsv` and the log are byte-identical to the output of the
   code before the changes.
-- Not done: the six JGI genomes. Until `run_parity.sh` has been repeated on
-  them, parity of the optimised code on real JGI data is not shown.
+- The six JGI genomes, run by Ian on 2026-12-07 at `aecbe1a` (the code of
+  `abaqs/` is that of the optimisation commit `05b80f7`) with
+  `run_parity.sh` and each genome's own BUSCO 5.0.0 summary: Hanuv1,
+  Aalte1, Altalt1, Neucr2, Sclci1 and Mycoli1 all give "PASS: every row of
+  both blocks is identical as printed". The comparison gives that verdict
+  only when `bins.tsv` and `computations.tsv` agree within 1e-9 and the TE,
+  incomplete, isoform-group and retained mRNA sets are identical as well.
 
 Result, development container (Intel Xeon 2.30 GHz, 4 logical CPUs,
 15.7 GiB, OpenJDK 21.0.13.1, Python 3.13.18), 10 runs per program, median
