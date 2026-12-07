@@ -170,6 +170,15 @@ def _build_parser() -> argparse.ArgumentParser:
     ext.add_argument('--fix-busco-counts', action='store_true',
                      help=_pct("Read --busco-data values without '%' as counts and divide "
                                "them by n. Upstream divides them by 100."))
+    ext.add_argument('--fix-internal-stops', action='store_true',
+                     help='Call a model incomplete when its protein has a stop codon '
+                          'between the first and the last residue. Upstream never does.')
+    ext.add_argument('--fix-zero-cds', action='store_true',
+                     help='Leave mRNAs without CDS out of isoform detection. Upstream '
+                          'gives them an empty CDS span, which can hide an overlapping pair.')
+    ext.add_argument('--fix-isoform-ties', action='store_true',
+                     help='Among isoforms of equal protein length keep the lowest mRNA id. '
+                          'Upstream keeps the first one in hash order.')
     ext.add_argument('--shuffle-seed', type=int, metavar='INT',
                      help='Shuffle the feature order of the isoform overlap mapping with '
                           'this seed. Diagnostic: results that change with the seed depend '
@@ -216,6 +225,9 @@ def main(argv=None) -> None:
         busco_command                  = args.busco_command_line,
         interpro_command               = args.interpro_command_line,
         fix_busco_counts               = args.fix_busco_counts,
+        fix_internal_stops             = args.fix_internal_stops,
+        fix_zero_cds                   = args.fix_zero_cds,
+        fix_isoform_ties               = args.fix_isoform_ties,
         shuffle_seed                   = args.shuffle_seed,
     )
 

@@ -250,14 +250,19 @@ class FeatureTrack:
     @staticmethod
     def create_from_gff3(gff3: GFF3Data, name: str = 'track',
                          model: bool = True,
-                         shuffle_seed: Optional[int] = None) -> 'FeatureTrack':
+                         shuffle_seed: Optional[int] = None,
+                         skip_without_cds: bool = False) -> 'FeatureTrack':
         """Build a track from all mRNA records in *gff3*.
 
-        Mirrors FeatureTrack.createTrackFromGff3Data().
+        Mirrors FeatureTrack.createTrackFromGff3Data(). ``skip_without_cds``
+        is not upstream behaviour: it leaves out mRNAs that have no CDS,
+        which upstream adds with an empty CDS span.
         """
         track    = FeatureTrack(name, model)
         counter  = 0
         for mrna in gff3.get_records_by_predicate(lambda r: r.type == Gff3Type.mRNA):
+            if skip_without_cds and not mrna.get_segments_by_type(Gff3Type.CDS):
+                continue
             counter += 1
             if model:
                 feat = Feature.from_gff3_mrna_model(mrna, counter)

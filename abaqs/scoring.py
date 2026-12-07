@@ -17,7 +17,8 @@ Public entry points:
     print_result(...)    two-block result table in the upstream format
 
 Upstream behaviour that is reproduced on purpose (see PARITY_REPORT.md):
-  - The incomplete-gene test never flags internal stop codons.
+  - The incomplete-gene test never flags internal stop codons. The
+    correction is ``fix_internal_stops=True`` (``--fix-internal-stops``).
   - All factors divide by the number of gene records.
   - BUSCO strings without ``%`` are still divided by 100. The correction is
     available with ``fix_busco_counts=True`` (``--fix-busco-counts``).
@@ -25,7 +26,11 @@ Upstream behaviour that is reproduced on purpose (see PARITY_REPORT.md):
     non-overlapping mRNAs of one gene) counts as one group per mRNA.
   - The longest member of an isoform group is chosen with a stable sort over
     the iteration order of a Java ``HashSet``. That order is emulated from
-    the mRNA ids (see ``_JavaHashSet``).
+    the mRNA ids (see ``_JavaHashSet``). ``fix_isoform_ties=True``
+    (``--fix-isoform-ties``) breaks ties by mRNA id instead.
+  - An mRNA without CDS takes part in the isoform overlap mapping with an
+    empty span and can hide an overlapping pair. ``fix_zero_cds=True``
+    (``--fix-zero-cds``) leaves such mRNAs out of isoform detection.
   - Sums over Java ``HashMap`` contents run in the emulated iteration order,
     so intermediate values agree to the last bit in the normal case.
   - Numbers are printed like Java ``%.4f`` (round half up on the shortest
@@ -575,6 +580,18 @@ class _JavaHashSet:
 
     def sorted_by_protein_length_desc(self) -> List[GeneRecord]:
         return sorted(self.in_java_order(), key=lambda r: -r.protein_length())
+
+
+@dataclass(frozen=True)
+class Fixes:
+    """Corrections of upstream behaviour. All off by default: with every
+    field False the result is the upstream one."""
+    internal_stops: bool = False   # an internal stop codon makes a model incomplete
+    zero_cds:       bool = False   # mRNAs without CDS are left out of isoform detection
+    isoform_ties:   bool = False   # equal-length isoforms: keep the lowest mRNA id
+
+
+NO_FIXES = Fixes()
 
 
 @dataclass
@@ -1187,7 +1204,7 @@ def _create_gene_records(
     return {mrna_id: records[mrna_id] for mrna_id in ordered}
 
 
-def _is_incomplete(record: GeneRecord) -> bool:
+def _is_incomplete(record: GeneRecord, fix_internal_stops: bool = False) -> bool:
     """Mirrors ABAQS.isIncomplete().
 
     Complete means: starts with M or the mRNA has a ``start_codon`` child,
@@ -1195,6 +1212,9 @@ def _is_incomplete(record: GeneRecord) -> bool:
     has a loop meant to flag internal stop codons, but it tests the first
     residue, which is already known not to matter there, so it never
     fires. Internal stops are therefore not flagged.
+
+    ``fix_internal_stops`` applies the test the loop was written for: a
+    ``*`` between the first and the last residue makes the model incomplete.
     """
     if record.protein is None or record.protein.sequence is None:
         return True
@@ -1202,13 +1222,14 @@ def _is_incomplete(record: GeneRecord) -> bool:
     children = record.mrna.children
     if protein[0] == 'M' or any(c.type == Gff3Type.start_codon for c in children):
         if protein[-1] == '*' or any(c.type == Gff3Type.stop_codon for c in children):
-            return False
+            return fix_internal_stops and '*' in protein[1:-1]
         return True
     return True
 
 
 def _compute_incomplete_genes_factor(gene_records: Dict[str, GeneRecord],
-                                     verbose: bool = False
+                                     verbose: bool = False,
+                                     fix_internal_stops: bool = False
                                      ) -> Tuple[float, List[str]]:
     """Mirrors ABAQS.computeIncompleteGenesFactor().
 
@@ -1218,7 +1239,7 @@ def _compute_incomplete_genes_factor(gene_records: Dict[str, GeneRecord],
     incomplete_ids: List[str] = []
     for record in gene_records.values():
         if record.protein is not None and len(record.protein.sequence) > 0:
-            if _is_incomplete(record):
+            if _is_incomplete(record, fix_internal_stops):
                 incomplete_ids.append(record.mrna.id)
                 if verbose:
                     log.info("Incomplete gene: [%s]:'%s'",
@@ -1267,13 +1288,21 @@ def _filter_by_mrna_ids_to_exclude(mrna_ids: Set[str]
     return _filter
 
 
-def _select_isoforms_to_remove(isoforms: _JavaHashSet) -> IsoformGroup:
+def _select_isoforms_to_remove(isoforms: _JavaHashSet,
+                               fix_isoform_ties: bool = False) -> IsoformGroup:
     """Split a group into its longest protein and the rest.
 
     Mirrors ABAQS.selectIsoformsToRemove(): stable sort by protein length,
-    descending, over the Java iteration order of the set.
+    descending, over the Java iteration order of the set. With
+    ``fix_isoform_ties`` proteins of equal length are ordered by mRNA id
+    (numbers compared as numbers), so the choice does not depend on hash
+    order.
     """
-    ranked = isoforms.sorted_by_protein_length_desc()
+    if fix_isoform_ties:
+        ranked = sorted(isoforms.in_java_order(),
+                        key=lambda r: (-r.protein_length(), _natural_key(r.mrna.id), r.mrna.id))
+    else:
+        ranked = isoforms.sorted_by_protein_length_desc()
     return IsoformGroup(ranked[0], _JavaHashSet(ranked[1:]))
 
 
@@ -1301,7 +1330,8 @@ def _gene_record_for_isoform(gene_records: Dict[str, GeneRecord], mrna_id: str,
 
 def _detect_isoforms(gff: GFF3Data, gene_records: Dict[str, GeneRecord],
                      isoforms_min_overlap: float, verbose: bool = False,
-                     shuffle_seed: Optional[int] = None) -> Dict[str, IsoformGroup]:
+                     shuffle_seed: Optional[int] = None,
+                     fixes: Fixes = NO_FIXES) -> Dict[str, IsoformGroup]:
     """Group mRNAs into isoform sets. Returns longest mRNA id to group.
 
     Mirrors ABAQS.detectIsoforms(), including these upstream properties:
@@ -1310,11 +1340,16 @@ def _detect_isoforms(gff: GFF3Data, gene_records: Dict[str, GeneRecord],
       - a set that never merges still counts as an isoform group;
       - the mapping is repeated on data without the non-longest members
         found so far, until no pair above the cutoff is reported.
+
+    ``fixes.zero_cds`` leaves mRNAs without CDS out of both steps;
+    ``fixes.isoform_ties`` changes which member of a group is kept.
     """
     collected: Dict[str, _JavaHashSet] = {}
     gff_isoforms_count = 0
     for gene in gff.get_records_by_predicate(lambda r: r.type == Gff3Type.gene):
         all_rnas = gene.get_all_by_predicate(lambda r: r.type == Gff3Type.mRNA)
+        if fixes.zero_cds:
+            all_rnas = [r for r in all_rnas if r.get_segments_by_type(Gff3Type.CDS)]
         if len(all_rnas) > 1:
             gff_isoforms_count += 1
             for mrna in all_rnas:
@@ -1330,11 +1365,12 @@ def _detect_isoforms(gff: GFF3Data, gene_records: Dict[str, GeneRecord],
     for _round in range(max_rounds + 1):
         exclude: Set[str] = set()
         for group in _distinct_sets(collected):
-            exclude |= _select_isoforms_to_remove(group).others.ids()
+            exclude |= _select_isoforms_to_remove(group, fixes.isoform_ties).others.ids()
         current = current.clone_with_record_predicate(_filter_by_mrna_ids_to_exclude(exclude))
         detected = False
         track = FeatureTrack.create_from_gff3(current, 'gff3Data', model=True,
-                                              shuffle_seed=shuffle_seed)
+                                              shuffle_seed=shuffle_seed,
+                                              skip_without_cds=fixes.zero_cds)
         mapping = FeatureTrack.map_two_tracks_by_position_overlap(
             track, track, FeaturePair.compare_by_overlap_desc)
         for pair in mapping.mapped_pairs:
@@ -1372,7 +1408,7 @@ def _detect_isoforms(gff: GFF3Data, gene_records: Dict[str, GeneRecord],
                  f"{overlapped_count:,}", _f(isoforms_min_overlap * 100.0, 2))
     ret: Dict[str, IsoformGroup] = {}
     for group in _distinct_sets(collected):
-        selected = _select_isoforms_to_remove(group)
+        selected = _select_isoforms_to_remove(group, fixes.isoform_ties)
         ret[selected.longest.mrna.id] = selected
     return ret
 
@@ -1637,6 +1673,7 @@ def _do_pass(
     verbose: bool,
     verbose_output_folder: Optional[str],
     shuffle_seed: Optional[int] = None,
+    fixes: Fixes = NO_FIXES,
 ) -> Tuple[ABAQSPassResult, Dict[str, IsoformGroup]]:
     """Compute all factors for one pass. Mirrors ABAQS.doComputation()."""
     proteins_with_domains = 0
@@ -1646,7 +1683,8 @@ def _do_pass(
             proteins_with_domains += 1
             unique_domains.update(record.domains)
 
-    isoforms = _detect_isoforms(gff, gene_records, isoforms_min_overlap, verbose, shuffle_seed)
+    isoforms = _detect_isoforms(gff, gene_records, isoforms_min_overlap, verbose, shuffle_seed,
+                                fixes)
     if verbose:
         _log_isoforms(isoforms)
     genes_in_isoforms = sum(len(g.others) for g in isoforms.values())
@@ -1661,7 +1699,8 @@ def _do_pass(
     else:
         busco_complete_factor = 1.0
         busco_duplicated_factor = 0.0
-    incomplete_factor, incomplete_ids = _compute_incomplete_genes_factor(gene_records, verbose)
+    incomplete_factor, incomplete_ids = _compute_incomplete_genes_factor(
+        gene_records, verbose, fixes.internal_stops)
     te_factor, te_ids = _compute_te_factor(gene_records, verbose)
 
     non_te_proteins: List[ProteinRecord] = []
@@ -1739,6 +1778,9 @@ def compute_abaqs(
     busco_command:             Optional[str]  = None,
     interpro_command:          Optional[str]  = None,
     fix_busco_counts:          bool           = False,
+    fix_internal_stops:        bool           = False,
+    fix_zero_cds:              bool           = False,
+    fix_isoform_ties:          bool           = False,
     shuffle_seed:              Optional[int]  = None,
     gff3_protein_id_attr:      Optional[str]  = None,
 ) -> ABAQSResult:
@@ -1747,15 +1789,22 @@ def compute_abaqs(
 
     Mirrors ABAQS.processInput() at upstream commit 3059a80.
 
-    ``busco_auto_run``, ``fix_busco_counts`` and ``shuffle_seed`` are not
+    ``busco_auto_run``, the ``fix_*`` arguments and ``shuffle_seed`` are not
     upstream options and are off by default. ``busco_auto_run`` looks for,
     or runs, compleasm or BUSCO when no BUSCO data is given.
+    ``fix_busco_counts`` reads BUSCO strings without ``%`` as counts,
+    ``fix_internal_stops`` calls a model with an internal stop codon
+    incomplete, ``fix_zero_cds`` leaves mRNAs without CDS out of isoform
+    detection, and ``fix_isoform_ties`` keeps the lowest mRNA id among
+    isoforms of equal protein length.
     ``shuffle_seed`` shuffles the feature order used by the overlap mapping,
     to test whether a result depends on an order that upstream leaves
     undefined. ``gff3_protein_id_attr`` is the old name of
     ``gff3_protein_id_mapper``.
     """
     log.info("Starting ABAQS version '%s'", VERSION)
+    fixes = Fixes(internal_stops=fix_internal_stops, zero_cds=fix_zero_cds,
+                  isoform_ties=fix_isoform_ties)
     if gff3_protein_id_attr is not None:
         gff3_protein_id_mapper = gff3_protein_id_attr
     masker = _resolve_masker(masker_function)
@@ -1862,7 +1911,7 @@ def compute_abaqs(
     log.info("***** First pass (before filtering) *****")
     before, isoforms = _do_pass(
         gff, gene_records, reference_dist, busco, isoforms_min_overlap,
-        protein_length_binning, verbose, verbose_output_folder, shuffle_seed)
+        protein_length_binning, verbose, verbose_output_folder, shuffle_seed, fixes)
 
     # ---- Filtering ----
     mrna_ids_to_remove: Set[str] = set()
@@ -1892,7 +1941,7 @@ def compute_abaqs(
     log.info("***** Second pass (after filtering) *****")
     after, _isoforms_after = _do_pass(
         filtered_gff, filtered_gene_records, reference_dist, busco, isoforms_min_overlap,
-        protein_length_binning, verbose, verbose_output_folder, shuffle_seed)
+        protein_length_binning, verbose, verbose_output_folder, shuffle_seed, fixes)
 
     result = ABAQSResult(
         input_gff        = str(input_gff3),

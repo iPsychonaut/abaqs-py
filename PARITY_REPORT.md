@@ -4,6 +4,7 @@ Parity target: upstream Java ABAQS, https://github.com/mycocosm-lbl/abaqs,
 commit `3059a8040aebb99c9bdaa0d5f2f1353057a4301d` (2026-11-17).
 
 Report date: 2026-12-05. Updated 2026-12-06: BUSCO auto-run is opt-in; `README.md` rewritten.
+Updated 2026-12-07: Phase 5 results (section 11); Phase 6 started (section 12).
 
 ## 1. Status
 
@@ -13,10 +14,13 @@ Report date: 2026-12-05. Updated 2026-12-06: BUSCO auto-run is opt-in; `README.m
 | B, upstream Java at `3059a80` | every row of both blocks identical at 4 decimals, intermediates within 1e-9, identical TE, incomplete, isoform and retained-mRNA sets | Passes on the synthetic fixtures (20 argument sets, section 3) and on six real genomes, Aalte1, Altalt1, Neucr2, Sclci1, Mycoli1 and Hanuv1, with a fixed BUSCO string (section 3, Real genomes). Neucr2 has 898 isoform groups; Sclci1 has 7,482 TE models; Mycoli1 has 97,030 gene models and 22,674 incomplete models. The same six genomes also pass in the 36 runs of Phase 5, which use each genome's own BUSCO summary, both reference distributions and three `-sdc` values (section 11). The seventh genome of the matrix, Alaesc1, is not run: its inputs are archived at JGI (section 3). |
 | C, published per-genome numbers | report only | Done for six genomes (section 11). The September reference distribution reproduces the published PLD; no `-sdc` value reproduces the published TE fraction. Published ABAQS is reproduced within 0.0006 for Aalte1, Altalt1 and Hanuv1, within 0.003 for Mycoli1, and not for Neucr2 and Sclci1. |
 
-Phase 6 (improvement metrics) has not been started. Default behaviour was not
-changed for any improvement. Every option that can change a result relative
-to upstream is off by default (`--busco-auto-run`, `--fix-busco-counts`,
-`--shuffle-seed`; section 7).
+Phase 6 (improvement metrics) was started on 2026-12-07 (section 12): three
+more correction flags, the measurement tools, test coverage and install
+footprint. The real-genome figures and any optimisation are still to come.
+Default behaviour was not changed for any improvement. Every option that can
+change a result relative to upstream is off by default (`--busco-auto-run`,
+`--fix-busco-counts`, `--fix-internal-stops`, `--fix-zero-cds`,
+`--fix-isoform-ties`, `--shuffle-seed`; section 7).
 
 ## 2. Environment record
 
@@ -477,6 +481,10 @@ Each item was confirmed against Java output on the fixture unless marked.
     decimal representation. Python `%.4f` differs in some cases, for example
     0.30815 prints as 0.3082 in Java.
 
+Items 1, 3 and 7 have an opt-in correction: `--fix-internal-stops`,
+`--fix-busco-counts` and `--fix-zero-cds` (section 7). The default is the
+upstream behaviour.
+
 ## 6. Tie cases and iteration order
 
 The handoff expected equal-length isoform ties to be implementation dependent.
@@ -486,6 +494,9 @@ derives from the hash of the mRNA id string. abaqs-py computes the same hash
 and bucket order (`java_string_hash`, `java_hash_order`, `_JavaHashSet`). All
 11 tie groups of the fixture (two-way, three-way, GFF3 and GTF) keep the same
 mRNA as Java. No tie case is excluded from the pass set.
+`--fix-isoform-ties` replaces the hash order with a rule that does not depend
+on it: among isoforms of equal protein length the lowest mRNA id is kept
+(section 7).
 
 The same emulation orders the gene records map, the PLD maps and the scaffold
 maps. This is why the intermediate files are byte-identical and not only
@@ -515,6 +526,9 @@ Limits of the emulation:
 | `-mg` also accepts a bare attribute name (`-mg proteinId`). | accepted | Old abaqs-py syntax. Java rejects it. |
 | `--busco-auto-run`: BUSCO auto-discovery and auto-run (compleasm, then BUSCO) when no `-ib`, `-ibf` or `-bcl` is given. Without the flag missing BUSCO data means completeness 1 and duplication 0, as in Java. | off | Python extension. It was on by default before 2026-12-06; `--no-busco-auto-run` is still accepted and changes nothing. `tests/test_busco_auto_run.py`. |
 | `--fix-busco-counts`: BUSCO strings without `%` are read as counts. | off | Correction of item 3 in section 5. |
+| `--fix-internal-stops`: a model whose protein has a stop codon before its last position is incomplete. | off | Correction of item 1 in section 5. `tests/test_fix_flags.py`. |
+| `--fix-zero-cds`: mRNAs without CDS are left out of isoform detection, so they cannot hide an overlapping pair. | off | Correction of item 7 in section 5. `tests/test_fix_flags.py`. |
+| `--fix-isoform-ties`: among isoforms of equal protein length the lowest mRNA id is kept (numeric parts compared as numbers). | off | Tie-break that does not depend on Java hash order (section 6). The groups are the same; the kept member can differ. `tests/test_fix_flags.py`. |
 | `--shuffle-seed`: diagnostic for order dependence. | off | Section 6. |
 
 Public API changes: `compute_abaqs` returns `ABAQSResult` with `.before` and
@@ -548,7 +562,21 @@ for an upstream report. Others:
 python3 -m pytest tests -q
 ```
 
-290 tests pass, none is skipped. No Java needed.
+301 tests pass, none is skipped. No Java needed.
+
+Line coverage of `abaqs/` (section 12):
+
+```bash
+python3 -m pip install coverage
+```
+
+```bash
+python3 -m coverage run --source=abaqs -m pytest tests -q
+```
+
+```bash
+python3 -m coverage report
+```
 
 Regenerate the fixtures and the Java golden files:
 
@@ -591,6 +619,16 @@ The March file is `tests/fixtures/data/reference-proteins-length-distribution.f1
 (identical to upstream `7698d35` of 2026-03-10); the September file is the bundled
 default (upstream `a1aefd7` of 2026-09-03).
 
+Phase 6, one genome: 10 runs of each program (wall time, peak memory, output
+digests), then abaqs-py without and with each correction flag:
+
+```bash
+GENOME=Neucr2 GFF3=... SCAFFOLDS=... DOMAINS=... BUSCO_SUMMARY=/path/to/short_summary.txt bash tests/parity/run_phase6.sh
+```
+
+Results go to `~/abaqs-parity/phase6/<genome>/`. `STEPS=metrics` or `STEPS=fixes`
+runs one half; `RUNS` sets the number of runs per program.
+
 Published tables:
 
 ```bash
@@ -617,7 +655,7 @@ python3 -m pytest tests/test_published_tables.py -q
      `Neucr2.filtered_proteins.BroadModels.gff3.gz` is archived at JGI.
 3. Phase 5 is done for six genomes (section 11). Not established: which
    rule set produced the published TE, isoform and incomplete fractions
-   (section 11, Open questions). Phase 6 is not started.
+   (section 11, Open questions).
 4. `README.md` was rewritten on 2026-12-06 at Ian's request, before the
    real-genome part of Phase 4. It states parity for the synthetic fixtures
    and for the six real genomes run (Aalte1, Altalt1, Neucr2, Sclci1,
@@ -625,10 +663,18 @@ python3 -m pytest tests/test_published_tables.py -q
 5. The port was developed as one change and committed in a few logical
    commits, not one commit per drift row group. Section 4 maps each row to its
    tests.
-6. Performance was not measured systematically. Single runs: Altalt1
-   7.51 s in Java and 9.29 s in abaqs-py; Neucr2 5.16 s and 12.56 s;
-   Aalte1 4.84 s and 8.64 s; Sclci1 6.68 s and 16.95 s;
-   Mycoli1 32.65 s and 89.78 s; Hanuv1 2.42 s and 2.58 s.
+6. Phase 6 (section 12) is started. Open parts:
+   - Wall time, peak memory, determinism, correction-flag counts and
+     agreement with Table S1 on the six real genomes. They need the JGI
+     files, which are on Ian's machine (`tests/parity/run_phase6.sh`).
+   - Profiling and optimisation of abaqs-py, after the baseline figures,
+     with the parity runs repeated after every change.
+   Single runs so far, not medians: Altalt1 7.51 s in Java and 9.29 s in
+   abaqs-py; Neucr2 5.16 s and 12.56 s; Aalte1 4.84 s and 8.64 s; Sclci1
+   6.68 s and 16.95 s; Mycoli1 32.65 s and 89.78 s; Hanuv1 2.42 s and 2.58 s.
+7. `pyproject.toml` declares `biopython>=1.79`, which no module of `abaqs/`
+   imports. It accounts for all of the installed size beyond the wheel
+   (section 12, Install footprint). Not changed.
 
 ## 11. Target C: comparison with Table S1
 
@@ -819,3 +865,120 @@ run.
 
 The per-genome tables are on Ian's machine in
 `~/abaqs-parity/target_c/<genome>/<genome>_target_c.tsv`.
+
+## 12. Phase 6: improvement metrics
+
+Started 2026-12-07. Done: the correction flags, the measurement tools, test
+coverage and install footprint. Not done: the per-genome figures (they need
+the JGI files) and optimisation.
+
+### Rule
+
+Default output stays the upstream output. The golden tests
+(`tests/test_parity_goldens.py`) run without any flag and still pass
+byte for byte; `tests/test_fix_flags.py::test_flags_are_off_by_default`
+checks the defaults. Each correction is a separate flag, so its effect can
+be counted on its own.
+
+### Correction flags
+
+| Flag | Upstream behaviour (section 5) | With the flag | Effect on the fixture (78 models) |
+|---|---|---|---|
+| `--fix-internal-stops` | item 1: an internal stop codon never makes a model incomplete | a stop codon before the last position makes the model incomplete | 1 more incomplete model (`mRNA_16`): 30 to 31 |
+| `--fix-zero-cds` | item 7: an mRNA without CDS gets an empty span, sorts last on its strand and can hide an overlapping pair | mRNAs without CDS are left out of isoform detection | 1 more isoform group (`mRNA_46`, `mRNA_47`): 20 to 21; 1 more model removed |
+| `--fix-isoform-ties` | section 6: among isoforms of equal protein length Java keeps the first in hash order | the lowest mRNA id is kept | same 20 groups; the kept member changes in 4 groups, so 8 models swap between kept and removed |
+| `--fix-busco-counts` | item 3: `-ib` values without `%` are divided by 100 | values without `%` are read as counts | ABAQS before filtering -0.2499 without the flag, 0.3345 with it, which is the score from the summary file |
+
+`--fix-busco-counts` cannot change the classification of a model. It matters
+only when BUSCO data is given as a count string with `-ib`; with `-ibf` both
+programs compute the ratios from the counts.
+
+On the fixture, score before filtering: strict 0.3345, `--fix-internal-stops`
+0.3310, `--fix-zero-cds` 0.3328, `--fix-isoform-ties` 0.3345 (the first pass
+counts groups, not members), all three 0.3294. After filtering: 0.4134,
+0.4076, 0.4175, 0.4357 and 0.4346. The fixture was built to contain these
+cases; the numbers say nothing about how often they occur in real
+annotations.
+
+### How each metric is measured
+
+| Metric | Method | Tool |
+|---|---|---|
+| Wall time | 10 runs per program with `-o`, `-og` and `-vo`; run 1 is reported on its own, the median of runs 2 to 6 is the warm figure. The file cache is not dropped before run 1 (that needs root), so run 1 is "cache state not controlled", not a cold figure. | `tests/parity/phase6_metrics.py` |
+| Peak memory | maximum resident set size from the kernel's resource usage record (`wait4`), the figure `/usr/bin/time -v` prints; median of runs 2 to 6 | same |
+| Determinism | SHA-256 of the result table, the filtered annotation, `bins.tsv` and `computations.tsv` of all 10 runs; the number of distinct digests per file is reported. Every abaqs-py run is a new process with a new string hash seed. | same |
+| Correctness fixes | abaqs-py in process, without flags and with each flag; models whose incomplete, TE or removed status differs from the strict run | `tests/parity/fix_flag_effects.py` |
+| Agreement with the paper | mean absolute difference to the genome's published row over completeness, TE, isoforms, PLD, incomplete and allelic, for the strict run and each flag | same |
+| Test coverage | `coverage run --source=abaqs -m pytest tests` | section 9 |
+| Install footprint | file and folder sizes after `pip wheel`, `pip install` into an empty virtual environment, and the upstream Maven build | below |
+
+`tests/parity/run_phase6.sh` runs the first two tools for one genome. The
+metrics output names the CPU, the memory, the Java and Python versions and the
+abaqs-py commit.
+
+### Wall time, peak memory and determinism
+
+Real genomes: not measured yet with this method. The single runs of the
+parity work (section 10, item 6) already show the direction: abaqs-py took
+1.07 times the Java time on Hanuv1, 1.24 on Altalt1, 1.79 on Aalte1, 2.43 on
+Neucr2, 2.54 on Sclci1 and 2.75 on Mycoli1. abaqs-py is slower than Java on
+every real genome run so far, and the gap grows with the number of gene
+models. No speed improvement is claimed.
+
+Synthetic fixture (78 gene models, 64 kb), in the development container
+(Intel Xeon 2.30 GHz, 4 logical CPUs, 15.7 GiB, OpenJDK 21.0.13.1, Python
+3.13.18), 10 runs each:
+
+| Program | First run (s) | Median of runs 2 to 6 (s) | Range (s) | Median peak memory (MiB) | Distinct outputs (table, annotation, bins, computations) |
+|---|---|---|---|---|---|
+| Java | 0.38 | 0.33 | 0.32 to 0.42 | 91 | 1, 1, 1, 1 |
+| abaqs-py | 0.14 | 0.14 | 0.14 to 0.17 | 23 | 1, 1, 1, 1 |
+
+On an input this small the figures measure start-up (JVM against the Python
+interpreter), not throughput. They do not predict the real-genome result.
+Both programs wrote identical bytes in all 10 runs.
+
+### Install footprint
+
+Measured in the development container on 2026-12-07.
+
+| | abaqs-py | Java ABAQS |
+|---|---|---|
+| Package | wheel `abaqs-1.0.0-py3-none-any.whl`: 72,628 bytes; 0.24 MiB installed | `abaqs-jar-with-dependencies.jar`: 1,208,502 bytes (`abaqs.jar` alone: 400,588 bytes) |
+| Declared dependencies | 1: `biopython>=1.79`. pip installs 2 packages for it (biopython 1.88, numpy 2.5.5): 67 MiB | 2: `commons-cli` 1.11.0 and `commons-lang3` 3.20.0, both inside the jar |
+| Needed to run | Python 3.9 or later | a Java runtime |
+| Needed to build | pip | a JDK and Maven. Here: OpenJDK 21 286 MiB, Maven 3.9.11 10.5 MiB, local Maven repository after the build 34.9 MiB (69 jars) |
+
+No module of `abaqs/` imports biopython; the code uses the standard library
+only. With the declared dependency the installed size of abaqs-py is about
+68 MiB, of which 0.24 MiB is abaqs-py. Without it the install would be the
+wheel alone. The dependency was left as it is (section 10, item 7).
+
+### Test coverage
+
+301 tests. Line coverage of `abaqs/`: 77 % (1,968 statements, 449 not run).
+
+| Module | Statements | Not run | Coverage |
+|---|---|---|---|
+| `abaqs/cli.py` | 61 | 9 | 85 % |
+| `abaqs/features.py` | 175 | 14 | 92 % |
+| `abaqs/scoring.py` | 1,057 | 262 | 75 % |
+| `abaqs/sequence.py` | 672 | 161 | 76 % |
+| `abaqs/__main__.py` | 3 | 3 | 0 % |
+
+`abaqs/__main__.py` is run by the tests only in child processes, which this
+measurement does not follow. Upstream has no test suite (no `src/test` at
+`3059a80`).
+
+### Correctness fixes and agreement with the paper on real genomes
+
+Not measured yet. `run_phase6.sh` prints, per genome, the table of models
+that change classification under each flag and the mean absolute difference
+to Table S1 for the strict run and each flag.
+
+### Optimisation
+
+None yet. Planned after the baseline: profile with `cProfile`, then
+optimise without changing results (prefix sums of masked bases per scaffold,
+an interval index for the overlap mapping), and repeat the parity runs after
+every change.

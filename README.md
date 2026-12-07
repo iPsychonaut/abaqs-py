@@ -239,9 +239,15 @@ Options that upstream does not have:
 | `--busco-lineage` | `eukaryota_odb10` | lineage for `--busco-auto-run` |
 | `--busco-threads` | `4` | threads for `--busco-auto-run` |
 | `--fix-busco-counts` | off | read `-ib` values without `%` as counts; upstream divides them by 100 |
+| `--fix-internal-stops` | off | call a model with an internal stop codon incomplete; upstream never does |
+| `--fix-zero-cds` | off | leave mRNAs without CDS out of isoform detection; upstream gives them an empty span that can hide an overlapping pair |
+| `--fix-isoform-ties` | off | among isoforms of equal protein length keep the lowest mRNA id; upstream keeps the first in Java hash order |
 | `--shuffle-seed` | | diagnostic: shuffle the feature order of the isoform overlap mapping |
 
 `--no-busco-auto-run` from earlier versions is still accepted and changes nothing.
+
+The four `--fix-*` options change results relative to upstream. Without them the output is
+the upstream output.
 
 ---
 
@@ -304,8 +310,9 @@ by 100; `TO_DOT` behaves like `TO_N`). The differences are:
   outside its scaffold, a missing scaffold, a first CDS without phase) this port stops with an
   error message that names the record.
 - `-mg` also accepts a bare attribute name, for example `-mg proteinId`.
-- compleasm support, `--busco-auto-run`, `--fix-busco-counts` and `--shuffle-seed` are
-  additions, all off by default.
+- compleasm support, `--busco-auto-run`, `--shuffle-seed` and the corrections
+  `--fix-busco-counts`, `--fix-internal-stops`, `--fix-zero-cds` and `--fix-isoform-ties`
+  are additions, all off by default.
 
 [PARITY_REPORT.md](PARITY_REPORT.md) has the details.
 
@@ -381,7 +388,9 @@ name the input files directly when they do not follow the JGI naming. `run_all_t
 adds a third run with compleasm. `run_target_c.sh` repeats the comparison in six
 configurations (old and new reference distribution, `-sdc` NaN, 0.50 and 0.90) and prints
 the components next to the genome's row in the published tables; it needs `GENOME` and
-`BUSCO_SUMMARY`.
+`BUSCO_SUMMARY`. `run_phase6.sh` takes the same inputs, runs each program 10 times and
+reports wall time, peak memory and whether the outputs are identical between runs, then
+counts the models whose classification changes under each `--fix-*` option.
 
 Older portals publish the gene catalog only as GFF2 (`<portal>_GeneCatalog_genes_<date>.gff.gz`),
 which neither program reads. Convert it first and pass the result as `GFF3`:
