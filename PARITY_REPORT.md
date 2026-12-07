@@ -672,9 +672,9 @@ python3 -m pytest tests/test_published_tables.py -q
    Single runs so far, not medians: Altalt1 7.51 s in Java and 9.29 s in
    abaqs-py; Neucr2 5.16 s and 12.56 s; Aalte1 4.84 s and 8.64 s; Sclci1
    6.68 s and 16.95 s; Mycoli1 32.65 s and 89.78 s; Hanuv1 2.42 s and 2.58 s.
-7. `pyproject.toml` declares `biopython>=1.79`, which no module of `abaqs/`
-   imports. It accounts for all of the installed size beyond the wheel
-   (section 12, Install footprint). Not changed.
+7. Closed 2026-12-07: `pyproject.toml` declared `biopython>=1.79`, which
+   no module of `abaqs/` imports. The dependency was removed at Ian's
+   request (section 12, Install footprint).
 
 ## 11. Target C: comparison with Table S1
 
@@ -944,15 +944,19 @@ Measured in the development container on 2026-12-07.
 
 | | abaqs-py | Java ABAQS |
 |---|---|---|
-| Package | wheel `abaqs-1.0.0-py3-none-any.whl`: 72,628 bytes; 0.24 MiB installed | `abaqs-jar-with-dependencies.jar`: 1,208,502 bytes (`abaqs.jar` alone: 400,588 bytes) |
-| Declared dependencies | 1: `biopython>=1.79`. pip installs 2 packages for it (biopython 1.88, numpy 2.5.5): 67 MiB | 2: `commons-cli` 1.11.0 and `commons-lang3` 3.20.0, both inside the jar |
+| Package | wheel `abaqs-1.0.0-py3-none-any.whl`: 72,911 bytes; 0.24 MiB installed | `abaqs-jar-with-dependencies.jar`: 1,208,502 bytes (`abaqs.jar` alone: 400,588 bytes) |
+| Declared dependencies | none | 2: `commons-cli` 1.11.0 and `commons-lang3` 3.20.0, both inside the jar |
 | Needed to run | Python 3.9 or later | a Java runtime |
 | Needed to build | pip | a JDK and Maven. Here: OpenJDK 21 286 MiB, Maven 3.9.11 10.5 MiB, local Maven repository after the build 34.9 MiB (69 jars) |
 
-No module of `abaqs/` imports biopython; the code uses the standard library
-only. With the declared dependency the installed size of abaqs-py is about
-68 MiB, of which 0.24 MiB is abaqs-py. Without it the install would be the
-wheel alone. The dependency was left as it is (section 10, item 7).
+Until 2026-12-07 `pyproject.toml` declared `biopython>=1.79`. No module of
+`abaqs/` imports it; the code uses the standard library only. pip installed
+2 packages for it (biopython 1.88 and numpy 2.5.5, 67 MiB), so the
+installed size was about 68 MiB, of which 0.24 MiB was abaqs-py. The
+dependency was removed at Ian's request. Check after the removal: the wheel
+installed into an empty virtual environment with pytest only (no biopython,
+no numpy), 301 tests pass. The optional compleasm and BUSCO runs keep their
+own requirements (README, Installation).
 
 ### Test coverage
 

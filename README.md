@@ -48,13 +48,13 @@ interpreted as endorsement of this Python port.
 
 ## Installation
 
-ABAQS itself is pure Python (stdlib + biopython). compleasm and BUSCO are optional: they are
-only run with `--busco-auto-run` (compleasm needs **miniprot**) or through `-bcl`. The
-reproducible path is a conda/mamba environment:
+ABAQS itself is pure Python and uses the standard library only. compleasm and BUSCO are
+optional: they are only run with `--busco-auto-run` (compleasm needs **miniprot**) or through
+`-bcl`. The reproducible path is a conda/mamba environment:
 
 ```bash
 # 1. Environment with the native tools ABAQS shells out to
-mamba create -n abaqs -c conda-forge -c bioconda python=3.12 miniprot biopython pandas pip
+mamba create -n abaqs -c conda-forge -c bioconda python=3.12 miniprot pandas pip
 conda activate abaqs
 
 # 2. ABAQS itself

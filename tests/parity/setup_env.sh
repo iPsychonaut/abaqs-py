@@ -2,8 +2,8 @@
 #
 # One-time setup for ABAQS parity testing. ONE conda env holds everything.
 #   * apt:   JDK + Maven, builds the upstream Java jar at the pinned commit.
-#   * mamba: a single env ('abaqs' by default) with Python 3.12, compleasm,
-#            biopython, and the editable-installed Python port.
+#   * mamba: a single env ('abaqs' by default) with Python 3.12, compleasm
+#            and the editable-installed Python port.
 #
 # The Java side is pinned: abaqs-py claims parity with upstream commit
 # $ABAQS_JAVA_COMMIT only. The script clones upstream when $ABAQS_JAVA_DIR
@@ -80,11 +80,11 @@ command -v mamba >/dev/null 2>&1 || { echo "ERROR: mamba not on PATH." >&2; exit
 # env's bin below. --override-channels avoids the Anaconda 'defaults' TOS channel.
 CHANNELS=(--override-channels -c conda-forge -c bioconda)
 if conda env list | awk '{print $1}' | grep -qx "$ABAQS_ENV"; then
-  echo "==> Env '$ABAQS_ENV' exists. Adding miniprot + pandas + biopython..."
-  mamba install -y -n "$ABAQS_ENV" "${CHANNELS[@]}" miniprot pandas biopython
+  echo "==> Env '$ABAQS_ENV' exists. Adding miniprot + pandas..."
+  mamba install -y -n "$ABAQS_ENV" "${CHANNELS[@]}" miniprot pandas
 else
-  echo "==> Creating env '$ABAQS_ENV' (python 3.12 + miniprot + pandas + biopython)..."
-  mamba create -y -n "$ABAQS_ENV" "${CHANNELS[@]}" python=3.12 miniprot pandas biopython pip
+  echo "==> Creating env '$ABAQS_ENV' (python 3.12 + miniprot + pandas)..."
+  mamba create -y -n "$ABAQS_ENV" "${CHANNELS[@]}" python=3.12 miniprot pandas pip
 fi
 
 echo

@@ -9,9 +9,7 @@ description = "Accuracy-Based Annotation Quality Score: Python 3 port of the Myc
 readme = "README.md"
 requires-python = ">=3.9"
 license = {text = "BSD-3-Clause"}
-dependencies = [
-    "biopython>=1.79",   # used for future BioPython integration; core algorithms use stdlib only
-]
+dependencies = []   # standard library only
 
 [project.optional-dependencies]
 test = [
