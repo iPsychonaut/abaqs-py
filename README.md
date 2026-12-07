@@ -351,9 +351,16 @@ The tests need no Java and no genome data.
   - JGI `Hanuv1` (4,061 gene models): 14 TE models, 112 incomplete models, no isoforms,
     4,047 retained models.
 
+- **Published per-genome numbers (report only).** The six genomes were also run with their
+  own BUSCO 5.0.0 results in six configurations each; Java and abaqs-py agree in all 36
+  runs. Against Table S1 of the paper the default configuration reproduces the score within
+  0.0006 for `Aalte1`, `Altalt1` and `Hanuv1` and within 0.003 for `Mycoli1`; `Neucr2` and
+  `Sclci1` are not reproduced, because the published TE, isoform and incomplete fractions
+  differ from what upstream at the pinned commit computes. Details are in section 11 of
+  [PARITY_REPORT.md](PARITY_REPORT.md).
+
 Not done: `Alaesc1`, the seventh genome of the test matrix, whose input files are archived at
-JGI; runs with each genome's own BUSCO result; and a comparison with the per-genome numbers
-of the paper. The Altalt1 comparison shown in earlier versions of this file was made
+JGI. The Altalt1 comparison shown in earlier versions of this file was made
 against upstream code from May 2026 and no longer applies.
 
 ### Comparing with the Java program on a real genome

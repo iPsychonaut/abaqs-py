@@ -10,8 +10,8 @@ Report date: 2026-12-05. Updated 2026-12-06: BUSCO auto-run is opt-in; `README.m
 | Target | Criterion | Status |
 |---|---|---|
 | A, formula | composite reproduces published tables S1A, S1B, S5 and the S4 no-TE variant within 1e-6 | Passes. Run by Ian on 2026-12-06 at commit `c7f7e14` against CSVs exported from the publisher's xlsx files: 9 tests pass. S1A, S1B and S5 reproduce within 1e-6 (1,832 rows); the S4 no-TE variant reproduces within 1e-6 for the 88 S4 rows that have a row in S5; the raw-D guard passes. Five S4 rows have no published components (section 10, item 1). The derived CSVs are committed (`17d5230`, confirmed by Ian on 2026-12-06), so the test runs in every checkout. |
-| B, upstream Java at `3059a80` | every row of both blocks identical at 4 decimals, intermediates within 1e-9, identical TE, incomplete, isoform and retained-mRNA sets | Passes on the synthetic fixtures (20 argument sets, section 3) and on six real genomes, Aalte1, Altalt1, Neucr2, Sclci1, Mycoli1 and Hanuv1, with a fixed BUSCO string (section 3, Real genomes). Neucr2 has 898 isoform groups; Sclci1 has 7,482 TE models; Mycoli1 has 97,030 gene models and 22,674 incomplete models. The seventh genome of the matrix, Alaesc1, is not run: its inputs are archived at JGI (section 3). |
-| C, published per-genome numbers | report only | In progress. BUSCO 5.0.0 was run on six genomes and compared with the two BUSCO columns of Table S1 (section 11). The component comparison in the six configurations of Phase 5 (`tests/parity/run_target_c.sh`) is not run yet. |
+| B, upstream Java at `3059a80` | every row of both blocks identical at 4 decimals, intermediates within 1e-9, identical TE, incomplete, isoform and retained-mRNA sets | Passes on the synthetic fixtures (20 argument sets, section 3) and on six real genomes, Aalte1, Altalt1, Neucr2, Sclci1, Mycoli1 and Hanuv1, with a fixed BUSCO string (section 3, Real genomes). Neucr2 has 898 isoform groups; Sclci1 has 7,482 TE models; Mycoli1 has 97,030 gene models and 22,674 incomplete models. The same six genomes also pass in the 36 runs of Phase 5, which use each genome's own BUSCO summary, both reference distributions and three `-sdc` values (section 11). The seventh genome of the matrix, Alaesc1, is not run: its inputs are archived at JGI (section 3). |
+| C, published per-genome numbers | report only | Done for six genomes (section 11). The September reference distribution reproduces the published PLD; no `-sdc` value reproduces the published TE fraction. Published ABAQS is reproduced within 0.0006 for Aalte1, Altalt1 and Hanuv1, within 0.003 for Mycoli1, and not for Neucr2 and Sclci1. |
 
 Phase 6 (improvement metrics) has not been started. Default behaviour was not
 changed for any improvement. Every option that can change a result relative
@@ -610,15 +610,14 @@ python3 -m pytest tests/test_published_tables.py -q
 2. Phase 4 on real genomes: six of seven pass (section 3). Open parts:
    - Alaesc1 is not run. Its repeat-masked assembly, InterPro table and
      published gene models are archived at JGI and need a restore request.
-   - Every run used a fixed BUSCO string. BUSCO 5.0.0 summaries now exist
-     for the six genomes (section 11); the parity runs with them are part
-     of Phase 5 and are not done yet.
+   - The runs of section 3 used a fixed BUSCO string. The 36 runs of
+     section 11 use each genome's BUSCO 5.0.0 summary and pass.
    - Neucr2, Sclci1 and Mycoli1 were run on GFF2 gene catalogs converted
      with `tests/parity/jgi_gff2_to_gff3.py`.
      `Neucr2.filtered_proteins.BroadModels.gff3.gz` is archived at JGI.
-3. Phase 5: BUSCO inputs are done (section 11). Open: the six-configuration
-   runs per genome with `tests/parity/run_target_c.sh` and the table of
-   Java, Python and Table S1 per component. Phase 6 is not started.
+3. Phase 5 is done for six genomes (section 11). Not established: which
+   rule set produced the published TE, isoform and incomplete fractions
+   (section 11, Open questions). Phase 6 is not started.
 4. `README.md` was rewritten on 2026-12-06 at Ian's request, before the
    real-genome part of Phase 4. It states parity for the synthetic fixtures
    and for the six real genomes run (Aalte1, Altalt1, Neucr2, Sclci1,
@@ -685,5 +684,138 @@ the ignored per-genome folders; the Hanuv1 file that matches Table S1 is in
 
 ### Components
 
-Not run yet. `tests/parity/run_target_c.sh` runs one genome in the six
-configurations and prints Java, Python and the published row per component.
+Run by Ian on 2026-12-06 with `tests/parity/run_target_c.sh` at commit
+`c6529fe`: per genome six configurations (March or September reference
+distribution, `-sdc` NaN, 0.50 or 0.90), each run with Java `3059a80` and
+abaqs-py on the same inputs and the genome's BUSCO summary from the table
+above (Hanuv1: `saccharomycetes_odb10`).
+
+Java against Python: all 36 runs pass the full comparison of
+`run_parity.sh`, and both programs print the same value in all 84 cells of
+every genome's table.
+
+Values are fractions as in Table S1: incomplete is 1 minus the incomplete
+genes factor, allelic is D/(1 - D) of the BUSCO duplicated factor. Both
+carry the rounding of the four printed decimals.
+
+Default configuration (September reference, `-sdc 0.90`) against Table S1:
+
+| Genome | Source | Completeness | TE | Isoforms | PLD | Incomplete | Allelic | ABAQS |
+|---|---|---|---|---|---|---|---|---|
+| Aalte1 | Table S1 | 0.9920 | 0.0010 | 0.0000 | 0.9537 | 0.0046 | 0.0010 | 0.9695 |
+| Aalte1 | before filtering | 0.9921 | 0.0020 | 0.0000 | 0.9537 | 0.0033 | 0.0026 | 0.9689 |
+| Aalte1 | after filtering | 0.9921 | 0.0000 | 0.0000 | 0.9537 | 0.0033 | 0.0026 | 0.9699 |
+| Altalt1 | Table S1 | 0.9930 | 0.0010 | 0.0014 | 0.9115 | 0.0255 | 0.0010 | 0.9376 |
+| Altalt1 | before filtering | 0.9934 | 0.0015 | 0.0000 | 0.9116 | 0.0255 | 0.0026 | 0.9375 |
+| Altalt1 | after filtering | 0.9934 | 0.0000 | 0.0000 | 0.9116 | 0.0253 | 0.0026 | 0.9383 |
+| Hanuv1 | Table S1 | 0.8030 | 0.0022 | 0.0000 | 1.0000 | 0.0138 | 0.0030 | 0.9019 |
+| Hanuv1 | before filtering | 0.8025 | 0.0034 | 0.0000 | 1.0000 | 0.0138 | 0.0019 | 0.9017 |
+| Hanuv1 | after filtering | 0.8025 | 0.0000 | 0.0000 | 1.0000 | 0.0138 | 0.0019 | 0.9030 |
+| Mycoli1 | Table S1 | 0.9610 | 0.0303 | 0.0000 | 0.6475 | 0.1297 | 0.2120 | 0.6690 |
+| Mycoli1 | before filtering | 0.9617 | 0.0359 | 0.0000 | 0.6487 | 0.1189 | 0.2137 | 0.6719 |
+| Mycoli1 | after filtering | 0.9617 | 0.0000 | 0.0000 | 0.6487 | 0.1191 | 0.2137 | 0.6828 |
+| Neucr2 | Table S1 | 1.0000 | 0.0002 | 0.1760 | 1.0000 | 0.0003 | 0.0830 | 0.8877 |
+| Neucr2 | before filtering | 1.0000 | 0.0109 | 0.0833 | 1.0000 | 0.0002 | 0.0831 | 0.9212 |
+| Neucr2 | after filtering | 1.0000 | 0.0000 | 0.0000 | 0.9999 | 0.0002 | 0.0831 | 0.9629 |
+| Sclci1 | Table S1 | 0.9870 | 0.0934 | 0.0138 | 0.5968 | 0.3807 | 0.0200 | 0.5682 |
+| Sclci1 | before filtering | 0.9868 | 0.3561 | 0.0000 | 0.6634 | 0.1648 | 0.0198 | 0.6233 |
+| Sclci1 | after filtering | 0.9868 | 0.0000 | 0.0000 | 0.6634 | 0.0797 | 0.0198 | 0.7688 |
+
+Reference distribution. PLD before filtering at `-sdc 0.90`:
+
+| Genome | March file | September file | Table S1 |
+|---|---|---|---|
+| Aalte1 | 1.0000 | 0.9537 | 0.9537 |
+| Altalt1 | 0.9765 | 0.9116 | 0.9115 |
+| Mycoli1 | 0.6949 | 0.6487 | 0.6475 |
+| Sclci1 | 0.7107 | 0.6634 | 0.5968 |
+| Hanuv1 | 1.0000 | 1.0000 | 1.0000 |
+| Neucr2 | 1.0000 | 1.0000 | 1.0000 |
+
+Suspected-TE cutoff. TE fraction before filtering (the same with both
+reference files), and the model counts behind it. The published fractions
+are whole numbers of models over the model totals of the files used here:
+
+| Genome | Models | `-sdc NaN` | `-sdc 0.50` | `-sdc 0.90` | Table S1 | TE models at 0.90 | TE models in Table S1 |
+|---|---|---|---|---|---|---|---|
+| Aalte1 | 12,290 | 0.0319 | 0.0020 | 0.0020 | 0.0010 | 24 | 12 |
+| Altalt1 | 13,086 | 0.0291 | 0.0015 | 0.0015 | 0.0010 | 19 | 13 |
+| Hanuv1 | 4,061 | 0.0436 | 0.0037 | 0.0034 | 0.0022 | 14 | 9 |
+| Neucr2 | 10,785 | 0.0694 | 0.0109 | 0.0109 | 0.0002 | 118 | 2 |
+| Mycoli1 | 97,030 | 0.0617 | 0.0366 | 0.0359 | 0.0303 | 3,484 | 2,940 |
+| Sclci1 | 21,012 | 0.3889 | 0.3592 | 0.3561 | 0.0934 | 7,482 | 1,963 |
+
+Incomplete models before filtering:
+
+| Genome | Gene models read from | This run | Table S1 |
+|---|---|---|---|
+| Altalt1 | GFF3 gene catalog | 334 | 334 |
+| Hanuv1 | GFF3 external models | 56 | 56 |
+| Aalte1 | GFF3 external models | 41 | 57 |
+| Neucr2 | converted GFF2 | 2 | 3 |
+| Mycoli1 | converted GFF2 | 11,535 | 12,585 |
+| Sclci1 | converted GFF2 | 3,462 | 7,999 |
+
+Findings:
+
+- Reference distribution: the September file is the one behind the
+  published PLD. It reproduces Aalte1 exactly and Altalt1 within 0.0001,
+  and is within 0.0012 for Mycoli1; the March file is off by 0.05 to 0.07
+  in all three. Hanuv1 and Neucr2 are 1.0000 with both files and do not
+  discriminate. Sclci1 matches with neither.
+- Suspected-TE cutoff: none of the three values reproduces the published
+  TE fraction. `-sdc NaN` gives TE fractions from 2 times (Mycoli1) to several
+  hundred times (Neucr2) the published ones and is ruled out as the published configuration under the TE rule
+  of `3059a80`. `-sdc 0.50` and `-sdc 0.90` differ by at most 0.0031 and
+  both give more TE models than Table S1 in every genome.
+- The model totals are the published ones: every published TE and
+  incomplete fraction is a whole number of models over the model total of
+  the file used here, including the three converted GFF2 catalogs. The
+  gene sets therefore appear to be the ones behind Table S1, and the
+  differences to come from the rules, not from the inputs.
+- Incomplete models: exact for Altalt1 and Hanuv1. Table S1 has more
+  incomplete models in the other four. In the three converted catalogs the
+  `start_codon` and `stop_codon` lines of the GFF2 file make a model
+  complete in both programs, which lowers the count; whether that explains
+  the whole difference is not tested, and Aalte1 has no converted input.
+- Isoforms: Table S1 has isoforms for Neucr2 (0.1760), Sclci1 (0.0138) and
+  Altalt1 (0.0014). The runs find isoform groups only in Neucr2 (898 groups
+  with 1,953 models; 898/10,785 = 0.0833). The published isoform fractions
+  are not whole numbers of models over the model total, so they were
+  computed over a different set or with a different rule.
+- ABAQS: the default configuration, before filtering, is within 0.0006 of
+  the published score for Aalte1, within 0.0001 for Altalt1, within 0.0002
+  for Hanuv1 and within 0.0029 for Mycoli1. Neucr2 (0.9212 against 0.8877)
+  and Sclci1 (0.6233 against 0.5682) are not reproduced; the first differs
+  in isoforms and TE, the second in TE, incomplete models and PLD.
+- Which block: the published TE fractions are not zero, so Table S1
+  corresponds to the block before filtering.
+
+### Open questions
+
+Upstream changed the rules after the September reference file
+(`a1aefd7`, 2026-09-03), which is one candidate for the differences above:
+
+- `95d05e0` and `23bc083` (2026-10-01, "Fixed TE computations"): the
+  default of `-sdc` changed from NaN to 0.90, the rule for models without
+  domains (masked CDS above `-ndc`) was switched on, a suspected domain
+  counts only when the model has no other domain, Pfam identifiers are
+  compared in lower case, and PF13391 was added to the TE list.
+- `9b5ede0` and `881e312` (2026-09-29 and 2026-09-30): isoform filtering
+  and the duplication term D/(1 + D).
+- `01c5a60` and `f9cde31` (2026-11-03 and 2026-11-04): translation of
+  incomplete first CDS segments and the incomplete-gene rule.
+
+The published scores use D/(1 + D) (Target A), which upstream has had
+since 2026-09-29. Before 2026-10-01 the upstream TE rule counted every
+model with a suspected domain, which gives more TE models than the
+current rule, not fewer as in Table S1.
+
+Not established: whether Table S1 was produced by an earlier upstream
+commit or by the MycoCosm implementation the tool was ported from. A run
+of an earlier upstream commit on Aalte1 or Neucr2 would test the first.
+None of this is a port defect: Java `3059a80` and abaqs-py agree in every
+run.
+
+The per-genome tables are on Ian's machine in
+`~/abaqs-parity/target_c/<genome>/<genome>_target_c.tsv`.
