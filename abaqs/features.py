@@ -128,8 +128,8 @@ class Feature:
         )
 
     @staticmethod
-    def from_gff3_mrna_model(mrna: Gff3Record, feature_id: int) -> 'Feature':
-        """Build a feature using CDS span as the effective coordinates."""
+    def model_segments(mrna: Gff3Record) -> tuple:
+        """``(exon starts, exon ends, CDS start, CDS end, has CDS)`` of an mRNA."""
         exon_segs = mrna.get_segments_by_type(Gff3Type.exon)
         starts = [s for s, _ in exon_segs]
         ends   = [e for _, e in exon_segs]
@@ -137,6 +137,15 @@ class Feature:
         # Upstream sentinels when the mRNA has no CDS.
         cds_start = min((s for s, _ in cds_segs), default=JAVA_INT_MAX)
         cds_end   = max((e for _, e in cds_segs), default=JAVA_INT_MIN)
+        return starts, ends, cds_start, cds_end, bool(cds_segs)
+
+    @staticmethod
+    def from_gff3_mrna_model(mrna: Gff3Record, feature_id: int,
+                             segments: Optional[tuple] = None) -> 'Feature':
+        """Build a feature using CDS span as the effective coordinates."""
+        if segments is None:
+            segments = Feature.model_segments(mrna)
+        starts, ends, cds_start, cds_end, _has_cds = segments
         lkey = LocusKey(mrna.seqid, mrna.strand)
         return Feature(
             feature_id      = feature_id,
@@ -258,14 +267,40 @@ class FeatureTrack:
         is not upstream behaviour: it leaves out mRNAs that have no CDS,
         which upstream adds with an empty CDS span.
         """
+        return FeatureTrack.create_from_mrnas(
+            gff3.get_records_by_predicate(lambda r: r.type == Gff3Type.mRNA),
+            name, model, shuffle_seed, skip_without_cds)
+
+    @staticmethod
+    def create_from_mrnas(mrnas: List[Gff3Record], name: str = 'track',
+                          model: bool = True,
+                          shuffle_seed: Optional[int] = None,
+                          skip_without_cds: bool = False,
+                          segment_cache: Optional[Dict[int, tuple]] = None) -> 'FeatureTrack':
+        """Build a track from mRNA records, in the given order.
+
+        ``segment_cache`` maps ``id(mrna)`` to ``Feature.model_segments(mrna)``
+        and is filled on demand. It lets a caller that builds several tracks
+        from the same records read the exon and CDS segments once.
+        """
         track    = FeatureTrack(name, model)
         counter  = 0
-        for mrna in gff3.get_records_by_predicate(lambda r: r.type == Gff3Type.mRNA):
-            if skip_without_cds and not mrna.get_segments_by_type(Gff3Type.CDS):
+        for mrna in mrnas:
+            segments = None
+            if model:
+                if segment_cache is not None:
+                    segments = segment_cache.get(id(mrna))
+                    if segments is None:
+                        segments = segment_cache[id(mrna)] = Feature.model_segments(mrna)
+                else:
+                    segments = Feature.model_segments(mrna)
+                if skip_without_cds and not segments[4]:
+                    continue
+            elif skip_without_cds and not mrna.get_segments_by_type(Gff3Type.CDS):
                 continue
             counter += 1
             if model:
-                feat = Feature.from_gff3_mrna_model(mrna, counter)
+                feat = Feature.from_gff3_mrna_model(mrna, counter, segments)
             else:
                 feat = Feature.from_gff3_mrna_generic(mrna, counter)
             track.features.append(feat)

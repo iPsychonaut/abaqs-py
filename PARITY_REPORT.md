@@ -4,7 +4,9 @@ Parity target: upstream Java ABAQS, https://github.com/mycocosm-lbl/abaqs,
 commit `3059a8040aebb99c9bdaa0d5f2f1353057a4301d` (2026-11-17).
 
 Report date: 2026-12-05. Updated 2026-12-06: BUSCO auto-run is opt-in; `README.md` rewritten.
-Updated 2026-12-07: Phase 5 results (section 11); Phase 6 started (section 12).
+Updated 2026-12-07: Phase 5 results (section 11); Phase 6 started (section 12);
+order dependence of upstream found on a public genome (section 6); abaqs-py
+optimised without a change in any output (section 12).
 
 ## 1. Status
 
@@ -15,8 +17,10 @@ Updated 2026-12-07: Phase 5 results (section 11); Phase 6 started (section 12).
 | C, published per-genome numbers | report only | Done for six genomes (section 11). The September reference distribution reproduces the published PLD; no `-sdc` value reproduces the published TE fraction. Published ABAQS is reproduced within 0.0006 for Aalte1, Altalt1 and Hanuv1, within 0.003 for Mycoli1, and not for Neucr2 and Sclci1. |
 
 Phase 6 (improvement metrics) was started on 2026-12-07 (section 12): three
-more correction flags, the measurement tools, test coverage and install
-footprint. The real-genome figures and any optimisation are still to come.
+more correction flags, the measurement tools, test coverage, install
+footprint and an optimisation of abaqs-py that changes no output. Still to
+come: the figures for five of the six JGI genomes, and the parity and timing
+runs of the optimised code on the JGI genomes.
 Default behaviour was not changed for any improvement. Every option that can
 change a result relative to upstream is off by default (`--busco-auto-run`,
 `--fix-busco-counts`, `--fix-internal-stops`, `--fix-zero-cds`,
@@ -516,6 +520,59 @@ Limits of the emulation:
   changed no result on any fixture case. On real genomes this is the place
   where Java itself may not be reproducible.
 
+### Order dependence of upstream, shown on a public genome
+
+Found on 2026-12-07 while preparing public test genomes for Phase 6. The
+upstream result is not a function of its inputs when several transcripts
+have the same CDS span.
+
+Input: *Drosophila melanogaster* BDGP6.54 from Ensembl release 63 (GFF3 and
+soft-masked top-level FASTA), 30,802 coding mRNAs in 13,986 genes; 19,092
+mRNAs share their CDS span with another mRNA. Ensembl leaves `ID` off exon
+and UTR records, and both programs stop on a record without `ID`, so an
+`ID` was added to those records. The domains table is synthetic
+(`tests/parity/synthetic_domains.py`, seed 1). Same input files and BUSCO
+string in every run, development container, OpenJDK 21.0.13.1:
+
+| Run | Isoforms count before | Isoforms count after | ABAQS before | ABAQS after |
+|---|---|---|---|---|
+| Java `3059a80`, no `-v` (two runs, identical bytes) | 8,422 | 1,804 | 0.8581 | 0.9338 |
+| Java `3059a80`, `-v -vo` | 8,430 | 1,817 | 0.8580 | 0.9333 |
+| Java `3059a80`, JVM option `-XX:hashCode=0` | 8,417 | 1,802 | 0.8581 | 0.9338 |
+| Java `3059a80`, JVM option `-XX:hashCode=2` | 8,465 | 1,850 | 0.8575 | 0.9325 |
+| Java `3059a80` with the two collections below made insertion-ordered, `-v -vo` | 8,466 | 1,851 | 0.8575 | 0.9325 |
+| abaqs-py, `-v -vo` | 8,466 | 1,851 | 0.8575 | 0.9325 |
+
+Cause: `FeatureTrack.features` is a `HashSet<FeatureGeneric>` and
+`mappedPairs` in `mapTwoTracksByPositionOverlap` is a
+`HashMap<FeatureGeneric, FeaturePair>`. `FeatureGeneric` does not define
+`hashCode`, so both iterate in the order of JVM identity hash codes. That
+order decides which candidate is tried first when overlaps or starts are
+equal. It changes with JVM options and with program options that have
+nothing to do with the computation (`-v`). With a fixed command line on one
+JVM the result repeated.
+
+Check that the port itself is exact: a diagnostic build of upstream with
+`new LinkedHashSet<>()` and `new LinkedHashMap<>()` in those two places, and
+nothing else changed, agrees with abaqs-py in every row of both blocks, in
+`bins.tsv` and `computations.tsv`, and in the sets of TE (1,183), incomplete
+(328), isoform-group (10,317) and retained (14,770) models. abaqs-py uses
+GFF order, which is what the insertion-ordered build uses. The diagnostic
+build exists only in the development container and was not published.
+
+Consequences:
+
+- Target B as "identical to the upstream jar" cannot be met on an
+  annotation of this kind, because the upstream jar does not agree with
+  itself between `-v` and no `-v`. The pinned jar and abaqs-py differ here
+  by 36 to 49 in the isoforms count (of about 8,450) and by up to 0.0013 in
+  the score.
+- The six JGI genomes and *Neurospora crassa* NC12 from Ensembl Fungi 63
+  (10,813 mRNAs, 904 isoform groups, 1,334 mRNAs sharing a CDS span) pass
+  against the pinned jar, so they do not reach this case.
+- For annotations with many alternative transcripts, the reference for
+  parity is the insertion-ordered build.
+
 ## 7. Deviations from upstream
 
 | Deviation | Default | Reason |
@@ -555,6 +612,14 @@ for an upstream report. Others:
 - With `-ndc NaN` every model without domains is called TE. `gff3_cutoffs_nan`
   (`-ndc NaN -sdc NaN`) calls 70 of 78 models TE; 61 of them have no domains.
 - `pom.xml` sets `<release>11</release>`; the paper says Java 21 or later.
+- The isoform result depends on JVM identity hash codes when several
+  transcripts share a CDS span. On *Drosophila melanogaster* the isoform
+  count changes between a run with `-v` and a run without (section 6,
+  Order dependence). Two insertion-ordered collections in `FeatureTrack`
+  remove the dependence.
+- A GFF3 record without an `ID` attribute stops upstream ("Missing ID
+  attribute"). Ensembl GFF3 files have exon and UTR records without `ID`.
+  abaqs-py stops in the same way.
 
 ## 9. Reproducing
 
@@ -562,7 +627,7 @@ for an upstream report. Others:
 python3 -m pytest tests -q
 ```
 
-301 tests pass, none is skipped. No Java needed.
+330 tests pass, none is skipped. No Java needed.
 
 Line coverage of `abaqs/` (section 12):
 
@@ -629,6 +694,14 @@ GENOME=Neucr2 GFF3=... SCAFFOLDS=... DOMAINS=... BUSCO_SUMMARY=/path/to/short_su
 Results go to `~/abaqs-parity/phase6/<genome>/`. `STEPS=metrics` or `STEPS=fixes`
 runs one half; `RUNS` sets the number of runs per program.
 
+A public genome without a domains table (section 12, Optimisation): write a
+synthetic table, then run `run_parity.sh` with `GFF3_ID_MAPPER=` (empty, the
+mRNA id):
+
+```bash
+python3 tests/parity/synthetic_domains.py annotation.gff3 domains.tsv
+```
+
 Published tables:
 
 ```bash
@@ -664,11 +737,14 @@ python3 -m pytest tests/test_published_tables.py -q
    commits, not one commit per drift row group. Section 4 maps each row to its
    tests.
 6. Phase 6 (section 12) is started. Open parts:
-   - Wall time, peak memory, determinism, correction-flag counts and
-     agreement with Table S1 on the six real genomes. They need the JGI
-     files, which are on Ian's machine (`tests/parity/run_phase6.sh`).
-   - Profiling and optimisation of abaqs-py, after the baseline figures,
-     with the parity runs repeated after every change.
+   - Baseline wall time, peak memory, determinism, correction-flag counts
+     and agreement with Table S1 for Aalte1, Altalt1, Neucr2, Sclci1 and
+     Mycoli1 (Hanuv1 is recorded). They need the JGI files, which are on
+     Ian's machine (`tests/parity/run_phase6.sh`).
+   - abaqs-py was profiled and optimised on 2026-12-07 and checked on the
+     synthetic fixtures and on two public genomes. The parity runs
+     (`run_parity.sh`) and the timing runs (`run_phase6.sh`) of the
+     optimised code on the six JGI genomes are not done.
    Single runs so far, not medians: Altalt1 7.51 s in Java and 9.29 s in
    abaqs-py; Neucr2 5.16 s and 12.56 s; Aalte1 4.84 s and 8.64 s; Sclci1
    6.68 s and 16.95 s; Mycoli1 32.65 s and 89.78 s; Hanuv1 2.42 s and 2.58 s.
@@ -869,8 +945,10 @@ The per-genome tables are on Ian's machine in
 ## 12. Phase 6: improvement metrics
 
 Started 2026-12-07. Done: the correction flags, the measurement tools, test
-coverage and install footprint. Not done: the per-genome figures (they need
-the JGI files) and optimisation.
+coverage, install footprint, the baseline for Hanuv1, and an optimisation
+that changes no output, measured on two public genomes. Not done: the
+baseline for the other five JGI genomes, and the parity and timing runs of
+the optimised code on the JGI genomes.
 
 ### Rule
 
@@ -980,14 +1058,16 @@ own requirements (README, Installation).
 
 ### Test coverage
 
-301 tests. Line coverage of `abaqs/`: 77 % (1,968 statements, 449 not run).
+330 tests. Line coverage of `abaqs/`: 88 % (2,077 statements, 255 not run).
+Before the optimisation tests were added it was 77 % with 301 tests; the
+new tests run the command line in process on every golden argument set.
 
 | Module | Statements | Not run | Coverage |
 |---|---|---|---|
-| `abaqs/cli.py` | 61 | 9 | 85 % |
-| `abaqs/features.py` | 175 | 14 | 92 % |
-| `abaqs/scoring.py` | 1,057 | 262 | 75 % |
-| `abaqs/sequence.py` | 672 | 161 | 76 % |
+| `abaqs/cli.py` | 61 | 1 | 98 % |
+| `abaqs/features.py` | 193 | 17 | 91 % |
+| `abaqs/scoring.py` | 1,107 | 158 | 86 % |
+| `abaqs/sequence.py` | 713 | 76 | 89 % |
 | `abaqs/__main__.py` | 3 | 3 | 0 % |
 
 `abaqs/__main__.py` is run by the tests only in child processes, which this
@@ -1027,7 +1107,93 @@ configuration. Aalte1, Altalt1, Neucr2, Sclci1 and Mycoli1 are open.
 
 ### Optimisation
 
-None yet. Planned after the baseline: profile with `cProfile`, then
-optimise without changing results (prefix sums of masked bases per scaffold,
-an interval index for the overlap mapping), and repeat the parity runs after
-every change.
+Done on 2026-12-07 in the development container, after the baseline. The
+JGI files are not in the container, so two public genomes were used:
+
+- *Neurospora crassa* NC12, Ensembl Fungi release 63: 10,813 coding mRNAs,
+  41 Mb, 904 isoform groups;
+- *Drosophila melanogaster* BDGP6.54, Ensembl release 63: 30,802 coding
+  mRNAs, 144 Mb, 8,466 isoforms counted.
+
+Both with `ID` added to records that lack it and a synthetic domains table
+(`tests/parity/synthetic_domains.py`, seed 1; section 6).
+
+Baseline: abaqs-py took 2.83 times the Java time on Neurospora and 4.22
+times on Drosophila. This confirms the expectation of the handoff that pure
+Python is slower, and by more than the single runs on the JGI genomes
+showed.
+
+Profile (`cProfile`) of the baseline on Drosophila, share of the run:
+
+| Part | What it did |
+|---|---|
+| Cyclic garbage collector, about half of the wall time | re-scanned several million live record objects; not visible in `cProfile`, measured by running once with the collector off (68 s to 33 s) |
+| Isoform detection | cloned the whole annotation in every round (10 clones in the two passes) and scanned the whole isoform map on every merge |
+| Translation | one slice, `upper()`, regular-expression match and dictionary lookup per codon |
+| Masked CDS fraction | a Python-level loop over every CDS base |
+| GFF3 reading and writing | unescaping and escaping character by character |
+
+The handoff suggested prefix sums of masked bases and an interval index for
+the overlap mapping. The profile did not point there: counting masked bases
+per segment is now a C-level operation, and the overlap mapping itself was
+under 2 % of the run.
+
+Changes, none of which alters a result:
+
+1. Isoform detection builds each round's overlap track from the list of
+   mRNA records and the ids excluded so far instead of cloning the
+   annotation. This is used when no mRNA has a gene or mRNA below it;
+   otherwise the cloning path runs as before. Each isoform set keeps the
+   keys that point at it, so a merge no longer scans the map.
+2. The cyclic garbage collector is paused inside `compute_abaqs` and
+   switched back on afterwards if it was on. Reference counting still
+   frees everything that is not in a cycle. In the cloning path a
+   collection is run after each round.
+3. Translation upper-cases an ASCII sequence once and maps triplets through
+   a cache; a codon missing from the table falls back to the old loop, which
+   reports its position. Non-ASCII input uses the old loop.
+4. Masked bases of an ASCII segment are counted with one byte operation;
+   non-ASCII segments use the old loop.
+5. Escaping, unescaping and position parsing take a fast path when there is
+   nothing to escape, no `%`, or only decimal digits.
+6. Records are collected by type without a callback, and the Java string
+   hash is cached.
+
+Checks after the changes (Phase 4 repeated):
+
+- 330 tests pass. The golden tests compare with the upstream jar on 20
+  argument sets, byte for byte. `tests/test_optimisations.py` compares
+  every rewritten helper with a copy of the code it replaced on random
+  input, and runs every golden argument set through both the new and the
+  cloning path of isoform detection.
+- Neurospora against the pinned jar and Drosophila against the
+  insertion-ordered build (section 6): every row of both blocks identical,
+  `bins.tsv` and `computations.tsv` identical, same TE, incomplete,
+  isoform-group and retained sets.
+- On both genomes the result table, the filtered annotation, `bins.tsv`,
+  `computations.tsv` and the log are byte-identical to the output of the
+  code before the changes.
+- Not done: the six JGI genomes. Until `run_parity.sh` has been repeated on
+  them, parity of the optimised code on real JGI data is not shown.
+
+Result, development container (Intel Xeon 2.30 GHz, 4 logical CPUs,
+15.7 GiB, OpenJDK 21.0.13.1, Python 3.13.18), 10 runs per program, median
+of runs 2 to 6, Java measured in the same session:
+
+| Genome | Code | Java (s) | abaqs-py (s) | abaqs-py to Java | Java peak (MiB) | abaqs-py peak (MiB) | Distinct outputs in 10 runs, each program |
+|---|---|---|---|---|---|---|---|
+| Neurospora | before (`cffac69`) | 3.34 | 9.47 | 2.83 | 1,202 | 319 | 1 |
+| Neurospora | after | 3.20 | 3.09 | 0.97 | 1,186 | 244 | 1 |
+| Drosophila | before (`cffac69`) | 16.10 | 68.00 | 4.22 | 2,531 | 1,304 | 1 |
+| Drosophila | after | 14.32 | 12.24 | 0.85 | 2,488 | 934 | 1 |
+
+abaqs-py is 3.1 times faster than before on Neurospora and 5.6 times
+faster on Drosophila, and uses less memory than before. After the changes
+it takes about the same time as Java on Neurospora and less on Drosophila
+in this container. That is two genomes on one machine with one Python
+version; the figures for the JGI genomes on Ian's machine (Python 3.14) are
+open, and nothing is claimed for them.
+
+What is left in the profile after the changes: reading the GFF3 file is
+the largest part (about 40 % on Drosophila), then isoform detection and
+writing the filtered annotation.

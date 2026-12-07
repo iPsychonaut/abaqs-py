@@ -31,6 +31,7 @@ Other differences in structure, not behaviour:
 
 from __future__ import annotations
 
+import functools
 import gzip
 import importlib.resources as _ir
 import logging
@@ -55,6 +56,7 @@ JAVA_INT_MIN = -2147483648
 _MASK32 = 0xFFFFFFFF
 
 
+@functools.lru_cache(maxsize=1 << 20)
 def java_string_hash(s: str) -> int:
     """``String.hashCode()`` as an unsigned 32-bit value."""
     h = 0
@@ -182,21 +184,25 @@ _MUST_ESCAPE = set('\t\n\r%;=&,\x7f') | set(chr(c) for c in range(0x20))
 
 
 def _unescape(s: str) -> str:
-    if not s:
+    if not s or '%' not in s:
         return s
     return _ESCAPED_RE.sub(lambda m: chr(int(m.group(1), 16)), s)
+
+
+# The characters of _MUST_ESCAPE as one character class.
+_MUST_ESCAPE_RE = re.compile('[' + ''.join(re.escape(c) for c in sorted(_MUST_ESCAPE)) + ']')
+
+
+def _escape_char(match: 're.Match') -> str:
+    return f'%{ord(match.group()):02X}'
 
 
 def _escape(s: str) -> str:
     if s is None:
         return ''
-    result = []
-    for ch in s:
-        if ch in _MUST_ESCAPE or ord(ch) < 0x20:
-            result.append(f'%{ord(ch):02X}')
-        else:
-            result.append(ch)
-    return ''.join(result)
+    if _MUST_ESCAPE_RE.search(s) is None:
+        return s
+    return _MUST_ESCAPE_RE.sub(_escape_char, s)
 
 
 # =============================================================================
@@ -217,6 +223,8 @@ _TRUE_STRINGS = ('true', '1', 'yes', 'y', 't')
 
 
 def _parse_position(s: str) -> int:
+    if s.isascii() and s.isdigit():      # plain decimal digits, the usual case
+        return int(s)
     m = _POSITION_RE.fullmatch(s.strip())
     if m:
         return int(m.group(1))
@@ -340,6 +348,45 @@ class GeneCode:
         return translate_sequence(nucleotide_seq, self)
 
 
+_TRIPLETS_RE = re.compile(r'...', re.DOTALL)
+
+
+class _CodonCache(dict):
+    """Upper-case triplet to output character, filled on first use.
+
+    A triplet of A, T, C and G maps to its amino acid; any other triplet maps
+    to 'x'. A valid triplet that the table lacks raises KeyError, and the
+    caller repeats the translation codon by codon to report its position.
+    """
+
+    def __init__(self, table: Dict[str, str]):
+        super().__init__()
+        self._table = table
+
+    def __missing__(self, triplet: str) -> str:
+        if _VALID_NUCLEOTIDES.fullmatch(triplet):
+            aa = self._table.get(triplet)
+            if aa is None:
+                raise KeyError(triplet)
+        else:
+            aa = 'x'
+        self[triplet] = aa
+        return aa
+
+
+def _translate_ascii(sequence: str, code: GeneCode) -> Optional[Tuple[str, Optional[str]]]:
+    """``translate_sequence`` for ASCII input; ``None`` when a codon is missing."""
+    cache = code.__dict__.get('_codon_cache')
+    if cache is None or cache._table is not code.ncbieaa:
+        cache = code.__dict__['_codon_cache'] = _CodonCache(code.ncbieaa)
+    try:
+        protein = ''.join(map(cache.__getitem__, _TRIPLETS_RE.findall(sequence.upper())))
+    except KeyError:
+        return None
+    idx = len(sequence) - len(sequence) % 3
+    return protein, (sequence[idx:] if idx < len(sequence) else None)
+
+
 def translate_sequence(sequence: str, code: GeneCode) -> Tuple[str, Optional[str]]:
     """Translate *sequence* using *code*.
 
@@ -347,6 +394,12 @@ def translate_sequence(sequence: str, code: GeneCode) -> Tuple[str, Optional[str
     1-2 trailing bases that don't form a complete codon. Non-ATCG triplets
     become ``'x'``. Mirrors ``GeneCode.translate()``.
     """
+    if sequence.isascii():
+        # Fast path. For ASCII text upper() of the whole sequence equals
+        # upper() of every triplet, so the per-codon result is the same.
+        fast = _translate_ascii(sequence, code)
+        if fast is not None:
+            return fast
     result = []
     idx = 0
     table = code.ncbieaa
@@ -653,6 +706,18 @@ class Gff3Record:
         self._collect(predicate, result)
         return result
 
+    def get_all_by_type(self, type_: Gff3Type) -> List['Gff3Record']:
+        """``get_all_by_predicate(lambda r: r.type == type_)``, same order."""
+        result: List['Gff3Record'] = []
+        stack = [self]
+        while stack:
+            rec = stack.pop()
+            if rec.type == type_:
+                result.append(rec)
+            if rec.children:
+                stack.extend(reversed(rec.children))
+        return result
+
     def _collect(self, predicate, result):
         if predicate(self):
             result.append(self)
@@ -687,7 +752,7 @@ class Gff3Record:
 
     def get_segments_by_type(self, type_: Gff3Type) -> List[Tuple[int, int]]:
         """Return ``(start, end)`` segments of the given type, sorted by start."""
-        recs = self.get_all_by_predicate(lambda r: r.type == type_)
+        recs = self.get_all_by_type(type_)
         recs.sort(key=lambda r: (r.start, r.end))
         return [(r.start, r.end) for r in recs]
 
@@ -702,7 +767,7 @@ class Gff3Record:
         is skipped. A phase of ``.`` on that segment makes upstream throw, and
         this method raises ``ValueError``.
         """
-        cds_recs = self.get_all_by_predicate(lambda r: r.type == Gff3Type.CDS)
+        cds_recs = self.get_all_by_type(Gff3Type.CDS)
         cds_recs.sort(key=lambda r: (r.start, r.end))
         if not cds_recs:
             raise ValueError(f"Record '{self.id}' has no CDS to translate")

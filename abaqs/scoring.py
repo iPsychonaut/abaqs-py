@@ -60,6 +60,8 @@ Python-only extensions (outside the parity set):
 
 from __future__ import annotations
 
+import functools
+import gc
 import logging
 import math
 import os
@@ -556,6 +558,8 @@ class _JavaHashSet:
 
     def __init__(self, records: Iterable[GeneRecord] = ()) -> None:
         self._items: Dict[str, GeneRecord] = {}
+        # Keys of the isoform map that point at this set (see _detect_isoforms).
+        self.map_keys: Set[str] = set()
         for rec in records:
             self.add(rec)
 
@@ -1087,13 +1091,16 @@ def _resolve_masker(name: str) -> str:
                          f"are 'to_lower_case','to_n'") from None
 
 
+_ASCII_LOWER = b'abcdefghijklmnopqrstuvwxyz'
+
+
 def _compute_cds_masked_factor(scaffold_seq: str, mrna: Gff3Record, masker: str) -> float:
     """Fraction of CDS bases of ``mrna`` that are masked.
 
     Mirrors ABAQS.computeScaffoldMaskedFactor().
     """
     total = masked = 0
-    for cds in mrna.get_all_by_predicate(lambda r: r.type == Gff3Type.CDS):
+    for cds in mrna.get_all_by_type(Gff3Type.CDS):
         if cds.end < cds.start:
             continue
         if cds.start < 1 or cds.end > len(scaffold_seq):
@@ -1104,7 +1111,11 @@ def _compute_cds_masked_factor(scaffold_seq: str, mrna: Gff3Record, masker: str)
         segment = scaffold_seq[cds.start - 1:cds.end]
         total += len(segment)
         if masker == 'TO_LOWER_CASE':
-            masked += sum(1 for ch in segment if ch.islower())
+            if segment.isascii():
+                # In ASCII exactly a to z are lower case.
+                masked += len(segment) - len(segment.encode('ascii').translate(None, _ASCII_LOWER))
+            else:
+                masked += sum(1 for ch in segment if ch.islower())
         else:
             masked += segment.count('N') + segment.count('n')
     return _java_div(float(masked), float(total))
@@ -1182,7 +1193,7 @@ def _create_gene_records(
         if not mrnas:
             continue
         cds_start, cds_end = JAVA_INT_MAX, JAVA_INT_MIN
-        for cds in gene.get_all_by_predicate(lambda r: r.type == Gff3Type.CDS):
+        for cds in gene.get_all_by_type(Gff3Type.CDS):
             cds_start = min(cds_start, cds.start)
             cds_end = max(cds_end, cds.end)
         for mrna in mrnas:
@@ -1328,6 +1339,29 @@ def _gene_record_for_isoform(gene_records: Dict[str, GeneRecord], mrna_id: str,
     return record
 
 
+def _mrnas_for_tracks(gff: GFF3Data) -> Optional[List[Gff3Record]]:
+    """mRNA records that survive ``_filter_by_mrna_ids_to_exclude(set())``.
+
+    Returns ``None`` when an mRNA has a gene or mRNA below it. Without such
+    nesting, cloning the annotation with ``_filter_by_mrna_ids_to_exclude``
+    keeps an mRNA exactly when its id is not excluded and it has a child,
+    keeps all records below it, and keeps the record order. Repeated cloning
+    with sets E1, E2, ... keeps the same mRNAs as one filter with their
+    union. The overlap tracks of ``_detect_isoforms`` can then be built from
+    this list without cloning the annotation in every round.
+    """
+    nested = (Gff3Type.gene, Gff3Type.mRNA)
+    mrnas = gff.get_records_by_predicate(lambda r: r.type == Gff3Type.mRNA)
+    for mrna in mrnas:
+        stack = list(mrna.children)
+        while stack:
+            rec = stack.pop()
+            if rec.type in nested:
+                return None
+            stack.extend(rec.children)
+    return [mrna for mrna in mrnas if mrna.children]
+
+
 def _detect_isoforms(gff: GFF3Data, gene_records: Dict[str, GeneRecord],
                      isoforms_min_overlap: float, verbose: bool = False,
                      shuffle_seed: Optional[int] = None,
@@ -1345,9 +1379,26 @@ def _detect_isoforms(gff: GFF3Data, gene_records: Dict[str, GeneRecord],
     ``fixes.isoform_ties`` changes which member of a group is kept.
     """
     collected: Dict[str, _JavaHashSet] = {}
+
+    def point(key: str, group: _JavaHashSet) -> None:
+        """``collected[key] = group``, keeping ``map_keys`` of the sets current."""
+        previous = collected.get(key)
+        if previous is not None and previous is not group:
+            previous.map_keys.discard(key)
+        collected[key] = group
+        group.map_keys.add(key)
+
+    def own_set(key: str) -> _JavaHashSet:
+        """``collected.setdefault(key, _JavaHashSet())``."""
+        group = collected.get(key)
+        if group is None:
+            group = _JavaHashSet()
+            point(key, group)
+        return group
+
     gff_isoforms_count = 0
     for gene in gff.get_records_by_predicate(lambda r: r.type == Gff3Type.gene):
-        all_rnas = gene.get_all_by_predicate(lambda r: r.type == Gff3Type.mRNA)
+        all_rnas = gene.get_all_by_type(Gff3Type.mRNA)
         if fixes.zero_cds:
             all_rnas = [r for r in all_rnas if r.get_segments_by_type(Gff3Type.CDS)]
         if len(all_rnas) > 1:
@@ -1355,22 +1406,38 @@ def _detect_isoforms(gff: GFF3Data, gene_records: Dict[str, GeneRecord],
             for mrna in all_rnas:
                 record = _gene_record_for_isoform(
                     gene_records, mrna.id, f"gene '{gene.id}' has several mRNAs")
-                collected.setdefault(mrna.id, _JavaHashSet()).add(record)
+                own_set(mrna.id).add(record)
     if verbose:
         log.info("Found %s GFF3 isoforms", f"{gff_isoforms_count:,}")
 
     current = gff
+    # Without nested genes or mRNAs the tracks are built from the mRNA list
+    # and the ids excluded so far; otherwise the annotation is cloned in
+    # every round, as upstream does. Both give the same tracks.
+    track_mrnas = _mrnas_for_tracks(gff)
+    excluded_so_far: Set[str] = set()
+    segment_cache: Dict[int, tuple] = {}
     overlapped_count = 0
     max_rounds = len(gene_records) + 2
     for _round in range(max_rounds + 1):
         exclude: Set[str] = set()
         for group in _distinct_sets(collected):
             exclude |= _select_isoforms_to_remove(group, fixes.isoform_ties).others.ids()
-        current = current.clone_with_record_predicate(_filter_by_mrna_ids_to_exclude(exclude))
         detected = False
-        track = FeatureTrack.create_from_gff3(current, 'gff3Data', model=True,
-                                              shuffle_seed=shuffle_seed,
-                                              skip_without_cds=fixes.zero_cds)
+        if track_mrnas is not None:
+            excluded_so_far |= exclude
+            track = FeatureTrack.create_from_mrnas(
+                [m for m in track_mrnas if m.id not in excluded_so_far], 'gff3Data',
+                model=True, shuffle_seed=shuffle_seed, skip_without_cds=fixes.zero_cds,
+                segment_cache=segment_cache)
+        else:
+            current = current.clone_with_record_predicate(
+                _filter_by_mrna_ids_to_exclude(exclude))
+            if not gc.isenabled():
+                gc.collect()        # the previous clone is cyclic garbage
+            track = FeatureTrack.create_from_gff3(current, 'gff3Data', model=True,
+                                                  shuffle_seed=shuffle_seed,
+                                                  skip_without_cds=fixes.zero_cds)
         mapping = FeatureTrack.map_two_tracks_by_position_overlap(
             track, track, FeaturePair.compare_by_overlap_desc)
         for pair in mapping.mapped_pairs:
@@ -1384,20 +1451,24 @@ def _detect_isoforms(gff: GFF3Data, gene_records: Dict[str, GeneRecord],
             if set_a is None and set_b is None:
                 rec_a = _gene_record_for_isoform(gene_records, id_a, f"overlaps '{id_b}'")
                 rec_b = _gene_record_for_isoform(gene_records, id_b, f"overlaps '{id_a}'")
-                collected.setdefault(id_a, _JavaHashSet()).add(rec_a)
-                collected.setdefault(id_b, _JavaHashSet()).add(rec_b)
+                own_set(id_a).add(rec_a)
+                own_set(id_b).add(rec_b)
             elif set_a is not None and set_b is None:
                 set_a.add(_gene_record_for_isoform(gene_records, id_b, f"overlaps '{id_a}'"))
-                collected[id_b] = set_a
+                point(id_b, set_a)
             elif set_b is not None and set_a is None:
                 set_b.add(_gene_record_for_isoform(gene_records, id_a, f"overlaps '{id_b}'"))
-                collected[id_a] = set_b
+                point(id_a, set_b)
             elif not set_a.content_equals(set_b):
-                for key in [k for k, v in collected.items() if v is set_b]:
+                # Remove every key that points at set_b. Upstream scans the
+                # whole map for them; the sets keep track of their keys.
+                for key in set_b.map_keys:
                     del collected[key]
+                set_b.map_keys = set()
+                members_b = set_b.in_java_order()
                 set_a.add_all(set_b)
-                for rec in set_b.in_java_order():
-                    collected[rec.mrna.id] = set_a
+                for rec in members_b:
+                    point(rec.mrna.id, set_a)
         if not detected:
             break
     else:
@@ -1746,6 +1817,28 @@ def _do_pass(
 # Main public API
 # ---------------------------------------------------------------------------
 
+def _without_cyclic_gc(func):
+    """Run ``func`` with the cyclic garbage collector paused.
+
+    The computation builds several million small objects that stay alive
+    until it returns. The collector re-scans them again and again, which
+    took about half of the run time on real annotations. Reference counting
+    still frees everything that is not part of a cycle. The collector is
+    switched back on afterwards if it was on before.
+    """
+    @functools.wraps(func)
+    def wrapper(*args, **kwargs):
+        was_enabled = gc.isenabled()
+        gc.disable()
+        try:
+            return func(*args, **kwargs)
+        finally:
+            if was_enabled:
+                gc.enable()
+    return wrapper
+
+
+@_without_cyclic_gc
 def compute_abaqs(
     input_gff3:                str,
     input_scaffolds_fasta:     Optional[str]  = None,

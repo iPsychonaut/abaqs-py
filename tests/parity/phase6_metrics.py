@@ -113,6 +113,13 @@ def machine(java_env=None) -> dict:
             "abaqs_py_commit": _first_line(["git", "-C", str(Path(__file__).resolve().parent),
                                             "rev-parse", "--short", "HEAD"])}
     try:
+        dirty = subprocess.run(["git", "-C", str(Path(__file__).resolve().parent), "diff", "--quiet", "HEAD",
+                                "--", "abaqs"], capture_output=True, timeout=60).returncode == 1
+    except (OSError, subprocess.SubprocessError):
+        dirty = False
+    if dirty:
+        info["abaqs_py_commit"] += " with uncommitted changes in abaqs/"
+    try:
         for line in Path("/proc/cpuinfo").read_text().splitlines():
             if line.startswith("model name"):
                 info["cpu"] = line.split(":", 1)[1].strip()

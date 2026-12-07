@@ -358,6 +358,13 @@ The tests need no Java and no genome data.
   - JGI `Hanuv1` (4,061 gene models): 14 TE models, 112 incomplete models, no isoforms,
     4,047 retained models.
 
+- **Two public genomes.** *Neurospora crassa* NC12 and *Drosophila melanogaster* BDGP6.54
+  from Ensembl, with a synthetic domains table. Neurospora agrees with the upstream jar.
+  On Drosophila, where many transcripts share a CDS span, the upstream result depends on
+  JVM hash order and changes with `-v`; abaqs-py agrees with a build of upstream in which
+  two hash collections are insertion-ordered. See section 6 of
+  [PARITY_REPORT.md](PARITY_REPORT.md).
+
 - **Published per-genome numbers (report only).** The six genomes were also run with their
   own BUSCO 5.0.0 results in six configurations each; Java and abaqs-py agree in all 36
   runs. Against Table S1 of the paper the default configuration reproduces the score within
