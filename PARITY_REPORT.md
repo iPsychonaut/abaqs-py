@@ -10,7 +10,7 @@ Report date: 2026-12-05. Updated 2026-12-06: BUSCO auto-run is opt-in; `README.m
 | Target | Criterion | Status |
 |---|---|---|
 | A, formula | composite reproduces published tables S1A, S1B, S5 and the S4 no-TE variant within 1e-6 | Passes. Run by Ian on 2026-12-06 at commit `c7f7e14` against CSVs exported from the publisher's xlsx files: 9 tests pass. S1A, S1B and S5 reproduce within 1e-6 (1,832 rows); the S4 no-TE variant reproduces within 1e-6 for the 88 S4 rows that have a row in S5; the raw-D guard passes. Five S4 rows have no published components (section 10, item 1). The derived CSVs are committed (`17d5230`, confirmed by Ian on 2026-12-06), so the test runs in every checkout. |
-| B, upstream Java at `3059a80` | every row of both blocks identical at 4 decimals, intermediates within 1e-9, identical TE, incomplete, isoform and retained-mRNA sets | Passes on the synthetic fixtures (20 argument sets, section 3) and on three real genomes, Aalte1, Altalt1 and Neucr2, with a fixed BUSCO string (section 3, Real genomes). Neucr2 has 898 isoform groups. Four genomes of the matrix are not run yet. |
+| B, upstream Java at `3059a80` | every row of both blocks identical at 4 decimals, intermediates within 1e-9, identical TE, incomplete, isoform and retained-mRNA sets | Passes on the synthetic fixtures (20 argument sets, section 3) and on four real genomes, Aalte1, Altalt1, Neucr2 and Sclci1, with a fixed BUSCO string (section 3, Real genomes). Neucr2 has 898 isoform groups; Sclci1 has 7,482 TE models and 4,541 incomplete models. Three genomes of the matrix are not run yet. |
 | C, published per-genome numbers | report only | Not started. Needs JGI data. |
 
 Phase 6 (improvement metrics) has not been started. Default behaviour was not
@@ -258,6 +258,51 @@ TE and incomplete fractions of Table S1 (0.000976 and 0.004638) differ
 from this run (0.0020 and 0.0033); that comparison belongs to Target C.
 Runtime of this single run: Java 4.84 s, abaqs-py 8.64 s.
 
+Sclci1 (*Scleroderma citrinum* Foug A v1.0), run on 2026-12-07 with abaqs-py
+at `ad34257` and the same jar. The portal publishes the gene catalog only
+as GFF2; `Sclci1_GeneCatalog_genes_20120626.gff.gz` was converted with
+`tests/parity/jgi_gff2_to_gff3.py` (21,012 models, each with CDS and a
+proteinId). Other inputs: `Sclci1_AssemblyScaffolds_Repeatmasked.fasta.gz`,
+`Sclci1_GeneCatalog_proteins_20120626_IPR.tab.gz`,
+`-mg 'attributes:proteinId:.*->{0}'` and the fixed `-ib` string above.
+Java and abaqs-py print the same value in every row:
+
+| Row | Before filtering | After filtering |
+|---|---|---|
+| Total records | 21014 | 13532 |
+| Total genes | 21012 | 13530 |
+| Total scaffolds | 938 | 485 |
+| Total proteins | 21012 | 13530 |
+| Total proteins with domains | 6512 | 5958 |
+| Total unique domains | 2291 | 2282 |
+| Protein lengths distribution factor | 0.6634 | 0.6634 |
+| Incomplete genes factor | 0.8352 | 0.9203 |
+| Transposable elements factor | 0.3561 | 0.0000 |
+| Isoforms count | 0 | 0 |
+| Isoforms factor | 0.0000 | 0.0000 |
+| BUSCO duplicated factor | 0.0040 | 0.0040 |
+| BUSCO complete factor | 0.9930 | 0.9930 |
+| ABAQS score | 0.6290 | 0.7771 |
+
+| Comparison | Result |
+|---|---|
+| Result table, both blocks (28 rows) | identical as printed |
+| `bins.tsv` | no difference beyond 1e-9 |
+| `computations.tsv` | no difference beyond 1e-9 |
+| TE mRNA ids | 7482 and 7482, identical sets |
+| Incomplete mRNA ids | 4541 and 4541, identical sets |
+| Isoform groups | 0 and 0 |
+| Retained mRNA ids in `-og` | 13530 and 13530, identical sets |
+
+This is the largest TE and incomplete sets compared so far. Limits: fixed
+BUSCO string; input converted from GFF2. The converted file carries the
+`start_codon` and `stop_codon` lines of the GFF2 file, and both programs
+use such features in the incomplete-gene rule. Table S1 lists for Sclci1
+PLD 0.5968, TE 0.0934, incomplete 0.3807, isoforms 0.0138 and ABAQS
+0.5682; this run gives PLD 0.6634, TE 0.3561, an incomplete factor of
+0.8352 and no isoforms. The causes are not established (Target C).
+Runtime of this single run: Java 6.68 s, abaqs-py 16.95 s.
+
 ## 4. Drift rows and their evidence
 
 "Golden" means the differential test against Java output in
@@ -437,22 +482,23 @@ python3 -m pytest tests/test_published_tables.py -q
    have a row in S5 (and in S1B under the same identifier) and are tested; 5
    (Chabra1, Cyapar1, Dunsal1_1, Pico_ML_1, Tetstr1) have no row in S1A, S1B
    or S5 and cannot be recomputed from published components.
-2. Phase 4 on the remaining real genomes: Sclci1, Mycoli1, Hanuv1,
-   Alaesc1. Each needs the GeneCatalog GFF3 (or the GFF2 file and
+2. Phase 4 on the remaining real genomes: Mycoli1, Hanuv1, Alaesc1.
+   Each needs the GeneCatalog GFF3 (or the GFF2 file and
    `tests/parity/jgi_gff2_to_gff3.py`), the repeat-masked assembly,
    `*_IPR.tab.gz` and a BUSCO 5.0.0 proteins-mode `short_summary*.txt`.
-   Aalte1, Altalt1 and Neucr2 pass with a fixed BUSCO string (section 3);
-   repeat them with their BUSCO summaries. Neucr2 was run on a converted GFF2
-   file; `Neucr2.filtered_proteins.BroadModels.gff3.gz` is archived at JGI
+   Aalte1, Altalt1, Neucr2 and Sclci1 pass with a fixed BUSCO string
+   (section 3); repeat them with their BUSCO summaries. Neucr2 and Sclci1
+   were run on converted GFF2 files; `Neucr2.filtered_proteins.BroadModels.gff3.gz` is archived at JGI
    and needs a restore request. Add one table per genome to this report.
 3. Phase 5 and Phase 6.
 4. `README.md` was rewritten on 2026-12-06 at Ian's request, before the
    real-genome part of Phase 4. It states parity for the synthetic fixtures
-   and for the three real genomes run so far (Aalte1, Altalt1, Neucr2). Add the
+   and for the four real genomes run so far (Aalte1, Altalt1, Neucr2,
+   Sclci1). Add the
    other genomes when they exist.
 5. The port was developed as one change and committed in a few logical
    commits, not one commit per drift row group. Section 4 maps each row to its
    tests.
 6. Performance was not measured systematically. Single runs: Altalt1
    7.51 s in Java and 9.29 s in abaqs-py; Neucr2 5.16 s and 12.56 s;
-   Aalte1 4.84 s and 8.64 s.
+   Aalte1 4.84 s and 8.64 s; Sclci1 6.68 s and 16.95 s.
