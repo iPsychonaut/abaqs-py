@@ -11,9 +11,9 @@ removing transposable-element models and all but the longest isoform.
 This port follows upstream ABAQS at commit
 [`3059a80`](https://github.com/mycocosm-lbl/abaqs/commit/3059a8040aebb99c9bdaa0d5f2f1353057a4301d)
 (2026-11-17). On the synthetic test genome in this repository its output is byte-identical to
-the output of the upstream Java program built from that commit. On one real genome
-(JGI `Altalt1`) every row of the result table and all intermediate values agree. The other
-genomes of the test matrix have not been run yet. See [Validation](#validation) and [PARITY_REPORT.md](PARITY_REPORT.md).
+the output of the upstream Java program built from that commit. On two real genomes
+(JGI `Altalt1` and `Neucr2`) every row of the result table and all intermediate values agree.
+The other genomes of the test matrix have not been run yet. See [Validation](#validation) and [PARITY_REPORT.md](PARITY_REPORT.md).
 
 ## Relationship to the original ABAQS
 
@@ -332,13 +332,15 @@ The tests need no Java and no genome data.
   of table S4, all within 1e-6. The tables are stored as CSV files exported with
   `tests/published/export_tables.py`; see [tests/published/README.md](tests/published/README.md).
 
-- **One real genome.** `tests/parity/run_parity.sh` on JGI `Altalt1` (13,086 gene models),
-  with the same fixed BUSCO string for both programs: all 28 rows of the result table are
-  identical, `bins.tsv` and `computations.tsv` agree within 1e-9, and the sets of TE models
-  (19), incomplete models (665) and retained models (13,067) are the same. This genome has
-  no isoforms.
+- **Two real genomes.** `tests/parity/run_parity.sh` with the same fixed BUSCO string for
+  both programs. In both runs all 28 rows of the result table are identical, `bins.tsv` and
+  `computations.tsv` agree within 1e-9, and the per-model sets are the same.
+  - JGI `Altalt1` (13,086 gene models): 19 TE models, 665 incomplete models, no isoforms,
+    13,067 retained models.
+  - JGI `Neucr2` (10,785 gene models, converted from the portal's GFF2 gene catalog):
+    118 TE models, 4 incomplete models, 898 isoform groups, 9,616 retained models.
 
-Not yet done: the other six genomes of the test matrix, and a comparison with the per-genome
+Not yet done: the other five genomes of the test matrix, and a comparison with the per-genome
 numbers of the paper. The Altalt1 comparison shown in earlier versions of this file was made
 against upstream code from May 2026 and no longer applies.
 
@@ -355,8 +357,16 @@ RAW_DIR=/path/to/jgi/files GENOME=Altalt1 bash tests/parity/run_parity.sh
 `setup_env.sh` checks out upstream at the pinned commit and builds the jar. `run_parity.sh`
 runs both programs with the same arguments and compares the result table, the `-vo` files,
 the per-model decisions from the logs and the `-og` files. `BUSCO_SUMMARY=FILE` passes a
-BUSCO summary to both; `EXTRA_ARGS` adds further options. `run_all_tests.sh` adds a third
-run with compleasm.
+BUSCO summary to both; `EXTRA_ARGS` adds further options; `GFF3`, `SCAFFOLDS` and `DOMAINS`
+name the input files directly when they do not follow the JGI naming. `run_all_tests.sh`
+adds a third run with compleasm.
+
+Older portals publish the gene catalog only as GFF2 (`<portal>_GeneCatalog_genes_<date>.gff.gz`),
+which neither program reads. Convert it first and pass the result as `GFF3`:
+
+```bash
+python3 tests/parity/jgi_gff2_to_gff3.py IN.gff.gz OUT.gff3.gz
+```
 
 Example inputs: the public JGI MycoCosm genome *Alternaria alternata* MPI-PUGE-AT-0064 v1.0
 (portal `Altalt1`). The files are not redistributed here. JGI data requires a free account and

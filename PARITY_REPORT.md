@@ -10,7 +10,7 @@ Report date: 2026-12-05. Updated 2026-12-06: BUSCO auto-run is opt-in; `README.m
 | Target | Criterion | Status |
 |---|---|---|
 | A, formula | composite reproduces published tables S1A, S1B, S5 and the S4 no-TE variant within 1e-6 | Passes. Run by Ian on 2026-12-06 at commit `c7f7e14` against CSVs exported from the publisher's xlsx files: 9 tests pass. S1A, S1B and S5 reproduce within 1e-6 (1,832 rows); the S4 no-TE variant reproduces within 1e-6 for the 88 S4 rows that have a row in S5; the raw-D guard passes. Five S4 rows have no published components (section 10, item 1). The derived CSVs are committed (`17d5230`, confirmed by Ian on 2026-12-06), so the test runs in every checkout. |
-| B, upstream Java at `3059a80` | every row of both blocks identical at 4 decimals, intermediates within 1e-9, identical TE, incomplete, isoform and retained-mRNA sets | Passes on the synthetic fixtures (20 argument sets, section 3) and on one real genome, Altalt1, with a fixed BUSCO string (section 3, Real genomes). Six genomes of the matrix are not run yet. |
+| B, upstream Java at `3059a80` | every row of both blocks identical at 4 decimals, intermediates within 1e-9, identical TE, incomplete, isoform and retained-mRNA sets | Passes on the synthetic fixtures (20 argument sets, section 3) and on two real genomes, Altalt1 and Neucr2, with a fixed BUSCO string (section 3, Real genomes). Neucr2 has 898 isoform groups. Five genomes of the matrix are not run yet. |
 | C, published per-genome numbers | report only | Not started. Needs JGI data. |
 
 Phase 6 (improvement metrics) has not been started. Default behaviour was not
@@ -165,8 +165,56 @@ summary. Java and abaqs-py print the same value in every row:
 Limits of this run: the BUSCO values are a fixed string, not the BUSCO
 5.0.0 result of this genome, so the scores are not the published Altalt1
 score (Target C). The gene catalog has no isoforms, so isoform selection
-was not exercised on real data. Runtime of this single run: Java 7.51 s,
+was not exercised by this genome. Runtime of this single run: Java 7.51 s,
 abaqs-py 9.29 s.
+
+Neucr2 (*Neurospora crassa* OR74A v2.0), run on 2026-12-07 with abaqs-py at
+`ddbccb2` and the same jar. This portal publishes its filtered gene models
+only as GFF2 (`Neucr2_GeneCatalog_genes_20130412.gff.gz`); the Broad GFF3
+files of the portal are archived on tape and could not be obtained. The
+GFF2 file was converted with `tests/parity/jgi_gff2_to_gff3.py` (10,785
+models, each with CDS and a proteinId; one gene with one mRNA per model;
+coordinates, strand, CDS phase and the `start_codon` and `stop_codon` lines
+copied unchanged). Both programs read the same converted file. Other
+inputs: `Neucr2_AssemblyScaffolds_Repeatmasked.fasta.gz`,
+`Neucr2_GeneCatalog_proteins_20130412_IPR.tab.gz`,
+`-mg 'attributes:proteinId:.*->{0}'` and the fixed `-ib` string above.
+Java and abaqs-py print the same value in every row:
+
+| Row | Before filtering | After filtering |
+|---|---|---|
+| Total records | 10787 | 9618 |
+| Total genes | 10785 | 9616 |
+| Total scaffolds | 20 | 7 |
+| Total proteins | 10785 | 9616 |
+| Total proteins with domains | 6110 | 5385 |
+| Total unique domains | 2441 | 2438 |
+| Protein lengths distribution factor | 1.0000 | 0.9999 |
+| Incomplete genes factor | 0.9998 | 0.9998 |
+| Transposable elements factor | 0.0109 | 0.0000 |
+| Isoforms count | 898 | 0 |
+| Isoforms factor | 0.0833 | 0.0000 |
+| BUSCO duplicated factor | 0.0040 | 0.0040 |
+| BUSCO complete factor | 0.9930 | 0.9930 |
+| ABAQS score | 0.9499 | 0.9944 |
+
+| Comparison | Result |
+|---|---|
+| Result table, both blocks (28 rows) | identical as printed |
+| `bins.tsv` | no difference beyond 1e-9 |
+| `computations.tsv` | no difference beyond 1e-9 |
+| TE mRNA ids | 118 and 118, identical sets |
+| Incomplete mRNA ids | 4 and 4, identical sets |
+| Isoform groups | 898 and 898, identical |
+| Retained mRNA ids in `-og` | 9616 and 9616, identical sets |
+
+This run exercises isoform selection on real data. Limits: fixed BUSCO
+string; input converted from GFF2, so it is not the file the paper used.
+Table S1 lists an isoform fraction of 0.176 and ABAQS 0.8877 for Neucr2;
+this run gives 0.0833 and 0.9499. The two are not comparable until the
+run is repeated with the genome's BUSCO result, and the cause of the
+isoform difference is not established (Target C). Runtime of this single
+run: Java 5.16 s, abaqs-py 12.56 s.
 
 ## 4. Drift rows and their evidence
 
@@ -347,19 +395,21 @@ python3 -m pytest tests/test_published_tables.py -q
    have a row in S5 (and in S1B under the same identifier) and are tested; 5
    (Chabra1, Cyapar1, Dunsal1_1, Pico_ML_1, Tetstr1) have no row in S1A, S1B
    or S5 and cannot be recomputed from published components.
-2. Phase 4 on the remaining real genomes: Aalte1, Neucr2, Sclci1, Mycoli1,
-   Hanuv1, Alaesc1. Each needs the GeneCatalog GFF3, the repeat-masked
-   assembly, `*_IPR.tab.gz` and a BUSCO 5.0.0 proteins-mode
-   `short_summary*.txt`. Altalt1 passes with a fixed BUSCO string (section
-   3); repeat it with its BUSCO summary. None of the runs so far has
-   isoforms in real data. Add one table per genome to this report.
+2. Phase 4 on the remaining real genomes: Aalte1, Sclci1, Mycoli1, Hanuv1,
+   Alaesc1. Each needs the GeneCatalog GFF3 (or the GFF2 file and
+   `tests/parity/jgi_gff2_to_gff3.py`), the repeat-masked assembly,
+   `*_IPR.tab.gz` and a BUSCO 5.0.0 proteins-mode `short_summary*.txt`.
+   Altalt1 and Neucr2 pass with a fixed BUSCO string (section 3); repeat
+   them with their BUSCO summaries. Neucr2 was run on a converted GFF2
+   file; `Neucr2.filtered_proteins.BroadModels.gff3.gz` is archived at JGI
+   and needs a restore request. Add one table per genome to this report.
 3. Phase 5 and Phase 6.
 4. `README.md` was rewritten on 2026-12-06 at Ian's request, before the
    real-genome part of Phase 4. It states parity for the synthetic fixtures
-   and, since the Altalt1 run of 2026-12-06, for that one genome. Add the
+   and for the two real genomes run so far (Altalt1, Neucr2). Add the
    other genomes when they exist.
 5. The port was developed as one change and committed in a few logical
    commits, not one commit per drift row group. Section 4 maps each row to its
    tests.
-6. Performance was not measured systematically. The single Altalt1 run
-   took 7.51 s in Java and 9.29 s in abaqs-py.
+6. Performance was not measured systematically. Single runs: Altalt1
+   7.51 s in Java and 9.29 s in abaqs-py; Neucr2 5.16 s and 12.56 s.
