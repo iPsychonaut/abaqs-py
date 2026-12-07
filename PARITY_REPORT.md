@@ -10,7 +10,7 @@ Report date: 2026-12-05. Updated 2026-12-06: BUSCO auto-run is opt-in; `README.m
 | Target | Criterion | Status |
 |---|---|---|
 | A, formula | composite reproduces published tables S1A, S1B, S5 and the S4 no-TE variant within 1e-6 | Passes. Run by Ian on 2026-12-06 at commit `c7f7e14` against CSVs exported from the publisher's xlsx files: 9 tests pass. S1A, S1B and S5 reproduce within 1e-6 (1,832 rows); the S4 no-TE variant reproduces within 1e-6 for the 88 S4 rows that have a row in S5; the raw-D guard passes. Five S4 rows have no published components (section 10, item 1). The derived CSVs are committed (`17d5230`, confirmed by Ian on 2026-12-06), so the test runs in every checkout. |
-| B, upstream Java at `3059a80` | every row of both blocks identical at 4 decimals, intermediates within 1e-9, identical TE, incomplete, isoform and retained-mRNA sets | Passes on the synthetic fixtures (20 argument sets, section 3) and on six real genomes, Aalte1, Altalt1, Neucr2, Sclci1, Mycoli1 and Hanuv1, with a fixed BUSCO string (section 3, Real genomes). Neucr2 has 898 isoform groups; Sclci1 has 7,482 TE models; Mycoli1 has 97,030 gene models and 22,674 incomplete models. One genome of the matrix, Alaesc1, is not run yet. |
+| B, upstream Java at `3059a80` | every row of both blocks identical at 4 decimals, intermediates within 1e-9, identical TE, incomplete, isoform and retained-mRNA sets | Passes on the synthetic fixtures (20 argument sets, section 3) and on six real genomes, Aalte1, Altalt1, Neucr2, Sclci1, Mycoli1 and Hanuv1, with a fixed BUSCO string (section 3, Real genomes). Neucr2 has 898 isoform groups; Sclci1 has 7,482 TE models; Mycoli1 has 97,030 gene models and 22,674 incomplete models. The seventh genome of the matrix, Alaesc1, is not run: its inputs are archived at JGI (section 3). |
 | C, published per-genome numbers | report only | Not started. Needs JGI data. |
 
 Phase 6 (improvement metrics) has not been started. Default behaviour was not
@@ -120,6 +120,34 @@ The Altalt1 baseline asked for in Phase 2 (abaqs-py at `229dcc7` against
 Java) was not produced.
 
 ### Real genomes
+
+Summary of the genome matrix of the handoff. "Pass" means: all 28 rows of
+the result table identical as printed, `bins.tsv` and `computations.tsv`
+within 1e-9, identical TE, incomplete, isoform and retained-mRNA sets.
+Every run used the fixed `-ib` string, not the genome's BUSCO result.
+
+| Portal | Organism | Gene models | Input | TE ids | Incomplete ids | Isoform groups | Result |
+|---|---|---|---|---|---|---|---|
+| Aalte1 | *Alternaria alternata* BMP0270 | 12,290 | GFF3 | 24 | 81 | 0 | pass |
+| Altalt1 | *Alternaria alternata* MPI-PUGE-AT-0064 v1.0 | 13,086 | GFF3 | 19 | 665 | 0 | pass |
+| Neucr2 | *Neurospora crassa* OR74A v2.0 | 10,785 | GFF2, converted | 118 | 4 | 898 | pass |
+| Sclci1 | *Scleroderma citrinum* Foug A v1.0 | 21,012 | GFF2, converted | 7,482 | 4,541 | 0 | pass |
+| Mycoli1 | *Mycena olivaceomarginata* | 97,030 | GFF2, converted | 3,484 | 22,674 | 0 | pass |
+| Hanuv1 | *Hanseniaspora uvarum* AWRI3580 | 4,061 | GFF3 | 14 | 112 | 0 | pass |
+| Alaesc1 | *Alaria esculenta* | | | | | | not run, blocked |
+
+Alaesc1 is blocked by archived inputs at JGI. On 2026-12-07 the portal
+listed `Alaesc1_AssemblyScaffolds_Repeatmasked.fasta.gz`,
+`Alaesc1_GeneCatalog_proteins_20221109_IPR.tab.gz` and
+`Alaesc1_ExternalModels_genes_20221109.gff3.gz` (the published annotation
+the handoff asks for) as archived on tape; only
+`Alaesc1_GeneCatalog_20221109.gff3.gz` was available. Restore requests had
+failed twice for another portal on the same day (API 404, Globus 500), so
+Ian decided to leave Alaesc1 unrun. The portal has an InterPro table for
+the GeneCatalog proteins only, so the TE fraction of Table S5 (0.333) may
+not be reproducible from portal files even after a restore. The TE-heavy
+path that Alaesc1 was chosen for is covered by Sclci1 (7,482 TE models, TE
+factor 0.3561).
 
 Run by Ian on 2026-12-06 with `tests/parity/run_parity.sh`, abaqs-py at
 `e70b0b3`, on WSL2 (Ubuntu 24.04). The jar was built on that machine by
@@ -567,20 +595,20 @@ python3 -m pytest tests/test_published_tables.py -q
    have a row in S5 (and in S1B under the same identifier) and are tested; 5
    (Chabra1, Cyapar1, Dunsal1_1, Pico_ML_1, Tetstr1) have no row in S1A, S1B
    or S5 and cannot be recomputed from published components.
-2. Phase 4 on the remaining real genome, Alaesc1.
-   It needs the GeneCatalog GFF3 (or the GFF2 file and
-   `tests/parity/jgi_gff2_to_gff3.py`), the repeat-masked assembly,
-   `*_IPR.tab.gz` and a BUSCO 5.0.0 proteins-mode `short_summary*.txt`.
-   Aalte1, Altalt1, Neucr2, Sclci1, Mycoli1 and Hanuv1 pass with a fixed
-   BUSCO string (section 3); repeat them with their BUSCO summaries. Neucr2,
-   Sclci1 and Mycoli1 were run on converted GFF2 files; `Neucr2.filtered_proteins.BroadModels.gff3.gz` is archived at JGI
-   and needs a restore request. Add one table per genome to this report.
+2. Phase 4 on real genomes: six of seven pass (section 3). Open parts:
+   - Alaesc1 is not run. Its repeat-masked assembly, InterPro table and
+     published gene models are archived at JGI and need a restore request.
+   - Every run used a fixed BUSCO string. Repeat the runs with BUSCO 5.0.0
+     proteins-mode `short_summary*.txt` files to exercise the completeness
+     and duplication terms on real data and to compare with Table S1.
+   - Neucr2, Sclci1 and Mycoli1 were run on GFF2 gene catalogs converted
+     with `tests/parity/jgi_gff2_to_gff3.py`.
+     `Neucr2.filtered_proteins.BroadModels.gff3.gz` is archived at JGI.
 3. Phase 5 and Phase 6.
 4. `README.md` was rewritten on 2026-12-06 at Ian's request, before the
    real-genome part of Phase 4. It states parity for the synthetic fixtures
-   and for the six real genomes run so far (Aalte1, Altalt1, Neucr2,
-   Sclci1, Mycoli1, Hanuv1). Add the
-   other genomes when they exist.
+   and for the six real genomes run (Aalte1, Altalt1, Neucr2, Sclci1,
+   Mycoli1, Hanuv1).
 5. The port was developed as one change and committed in a few logical
    commits, not one commit per drift row group. Section 4 maps each row to its
    tests.

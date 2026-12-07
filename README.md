@@ -14,7 +14,8 @@ This port follows upstream ABAQS at commit
 the output of the upstream Java program built from that commit. On six real genomes
 (JGI `Aalte1`, `Altalt1`, `Neucr2`, `Sclci1`, `Mycoli1` and `Hanuv1`) every row of the result
 table and all intermediate values agree.
-One genome of the test matrix (`Alaesc1`) has not been run yet. See [Validation](#validation) and
+The seventh genome of the test matrix (`Alaesc1`) was not run because its input files are
+archived at JGI. See [Validation](#validation) and
 [PARITY_REPORT.md](PARITY_REPORT.md).
 
 ## Relationship to the original ABAQS
@@ -350,8 +351,9 @@ The tests need no Java and no genome data.
   - JGI `Hanuv1` (4,061 gene models): 14 TE models, 112 incomplete models, no isoforms,
     4,047 retained models.
 
-Not yet done: the last genome of the test matrix (`Alaesc1`), and a comparison with the
-per-genome numbers of the paper. The Altalt1 comparison shown in earlier versions of this file was made
+Not done: `Alaesc1`, the seventh genome of the test matrix, whose input files are archived at
+JGI; runs with each genome's own BUSCO result; and a comparison with the per-genome numbers
+of the paper. The Altalt1 comparison shown in earlier versions of this file was made
 against upstream code from May 2026 and no longer applies.
 
 ### Comparing with the Java program on a real genome
