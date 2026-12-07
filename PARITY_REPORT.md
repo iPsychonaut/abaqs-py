@@ -6,7 +6,8 @@ commit `3059a8040aebb99c9bdaa0d5f2f1353057a4301d` (2026-11-17).
 Report date: 2026-12-05. Updated 2026-12-06: BUSCO auto-run is opt-in; `README.md` rewritten.
 Updated 2026-12-07: Phase 5 results (section 11); Phase 6 started (section 12);
 order dependence of upstream found on a public genome (section 6); abaqs-py
-optimised without a change in any output (section 12).
+optimised without a change in any output (section 12); Phase 6 baseline
+recorded for all six genomes (section 12).
 
 ## 1. Status
 
@@ -18,9 +19,11 @@ optimised without a change in any output (section 12).
 
 Phase 6 (improvement metrics) was started on 2026-12-07 (section 12): three
 more correction flags, the measurement tools, test coverage, install
-footprint and an optimisation of abaqs-py that changes no output. Still to
-come: the figures for five of the six JGI genomes, and the parity and timing
-runs of the optimised code on the JGI genomes.
+footprint, the baseline figures for the six JGI genomes and an optimisation
+of abaqs-py that changes no output. At the baseline abaqs-py takes 1.16 to
+2.71 times the Java time and 0.09 to 0.77 times the Java peak memory. Still
+to come: the parity and timing runs of the optimised code on the JGI
+genomes.
 Default behaviour was not changed for any improvement. Every option that can
 change a result relative to upstream is off by default (`--busco-auto-run`,
 `--fix-busco-counts`, `--fix-internal-stops`, `--fix-zero-cds`,
@@ -736,18 +739,14 @@ python3 -m pytest tests/test_published_tables.py -q
 5. The port was developed as one change and committed in a few logical
    commits, not one commit per drift row group. Section 4 maps each row to its
    tests.
-6. Phase 6 (section 12) is started. Open parts:
-   - Baseline wall time, peak memory, determinism, correction-flag counts
-     and agreement with Table S1 for Aalte1, Altalt1, Neucr2, Sclci1 and
-     Mycoli1 (Hanuv1 is recorded). They need the JGI files, which are on
-     Ian's machine (`tests/parity/run_phase6.sh`).
-   - abaqs-py was profiled and optimised on 2026-12-07 and checked on the
-     synthetic fixtures and on two public genomes. The parity runs
-     (`run_parity.sh`) and the timing runs (`run_phase6.sh`) of the
-     optimised code on the six JGI genomes are not done.
-   Single runs so far, not medians: Altalt1 7.51 s in Java and 9.29 s in
-   abaqs-py; Neucr2 5.16 s and 12.56 s; Aalte1 4.84 s and 8.64 s; Sclci1
-   6.68 s and 16.95 s; Mycoli1 32.65 s and 89.78 s; Hanuv1 2.42 s and 2.58 s.
+6. Phase 6 (section 12). The baseline (wall time, peak memory,
+   determinism, correction-flag counts, agreement with Table S1) is
+   recorded for the six JGI genomes at `cffac69`. Open part: abaqs-py was
+   profiled and optimised on 2026-12-07 and checked on the synthetic
+   fixtures and on two public genomes. The parity runs (`run_parity.sh`)
+   and the timing runs (`run_phase6.sh`) of the optimised code on the six
+   JGI genomes are not done; they need the JGI files, which are on Ian's
+   machine.
 7. Closed 2026-12-07: `pyproject.toml` declared `biopython>=1.79`, which
    no module of `abaqs/` imports. The dependency was removed at Ian's
    request (section 12, Install footprint).
@@ -899,7 +898,11 @@ Findings:
   incomplete models in the other four. In the three converted catalogs the
   `start_codon` and `stop_codon` lines of the GFF2 file make a model
   complete in both programs, which lowers the count; whether that explains
-  the whole difference is not tested, and Aalte1 has no converted input.
+  the whole difference is not tested. Aalte1 has no converted input, and
+  its difference is explained (2026-12-07, section 12): with
+  `--fix-internal-stops` abaqs-py counts 57 incomplete models, the
+  published count. The flag adds 1 model in Sclci1 and none in Neucr2 and
+  Mycoli1, so it does not explain the three converted catalogs.
 - Isoforms: Table S1 has isoforms for Neucr2 (0.1760), Sclci1 (0.0138) and
   Altalt1 (0.0014). The runs find isoform groups only in Neucr2 (898 groups
   with 1,953 models; 898/10,785 = 0.0833). The published isoform fractions
@@ -933,6 +936,13 @@ since 2026-09-29. Before 2026-10-01 the upstream TE rule counted every
 model with a suspected domain, which gives more TE models than the
 current rule, not fewer as in Table S1.
 
+The Aalte1 count points to one rule (section 12): Table S1 appears to
+count a model with an internal stop codon as incomplete. `f9cde31`
+contains that rule (its code
+comment reads "inner stop codon"), but its loop tests `protein[0]` at every
+position, so `3059a80` never applies it (section 5, item 1). Counting the
+16 Aalte1 models with an internal stop codon gives the published 57.
+
 Not established: whether Table S1 was produced by an earlier upstream
 commit or by the MycoCosm implementation the tool was ported from. A run
 of an earlier upstream commit on Aalte1 or Neucr2 would test the first.
@@ -945,10 +955,9 @@ The per-genome tables are on Ian's machine in
 ## 12. Phase 6: improvement metrics
 
 Started 2026-12-07. Done: the correction flags, the measurement tools, test
-coverage, install footprint, the baseline for Hanuv1, and an optimisation
-that changes no output, measured on two public genomes. Not done: the
-baseline for the other five JGI genomes, and the parity and timing runs of
-the optimised code on the JGI genomes.
+coverage, install footprint, the baseline for the six JGI genomes, and an
+optimisation that changes no output, measured on two public genomes. Not
+done: the parity and timing runs of the optimised code on the JGI genomes.
 
 ### Rule
 
@@ -998,30 +1007,55 @@ abaqs-py commit.
 
 Baseline, abaqs-py commit `cffac69`, run by Ian on 2026-12-07 on his machine
 (AMD Ryzen 7 5800H, 16 logical CPUs, 54.9 GiB, WSL2 kernel 6.6.87.2, OpenJDK
-21.0.13.1, Python 3.14.3). Input files are on the Windows drive (`/mnt/c`).
-10 runs per program; "median" is the median of runs 2 to 6.
+21.0.13.1, Python 3.14.3). Input files are on the Windows drive (`/mnt/c`);
+the Altalt1 files are gzip files, the others are plain text. 10 runs per
+program; "median" is the median of runs 2 to 6. Each genome ran with its
+own BUSCO 5.0.0 summary file and default options.
 
 | Genome | Gene models | Java first run (s) | Java median (s) | Java range (s) | Java peak (MiB) | abaqs-py first run (s) | abaqs-py median (s) | abaqs-py range (s) | abaqs-py peak (MiB) | Time, abaqs-py to Java | Memory, abaqs-py to Java | Distinct outputs, Java | Distinct outputs, abaqs-py |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Hanuv1 | 4,061 | 2.21 | 2.02 | 1.93 to 2.16 | 929 | 2.47 | 2.40 | 2.38 to 2.49 | 85 | 1.19 | 0.09 | 1, 1, 1, 1 | 1, 1, 1, 1 |
+| Neucr2 | 10,785 | 4.57 | 4.87 | 4.77 to 5.16 | 1,829 | 9.74 | 10.03 | 9.86 to 10.10 | 362 | 2.06 | 0.20 | 1, 1, 1, 1 | 1, 1, 1, 1 |
+| Aalte1 | 12,290 | 4.68 | 4.57 | 4.53 to 4.93 | 1,803 | 8.80 | 8.32 | 8.08 to 9.04 | 290 | 1.82 | 0.16 | 1, 1, 1, 1 | 1, 1, 1, 1 |
+| Altalt1 | 13,086 | 7.30 | 7.36 | 7.06 to 8.19 | 1,389 | 9.02 | 8.56 | 8.34 to 8.88 | 316 | 1.16 | 0.23 | 1, 1, 1, 1 | 1, 1, 1, 1 |
+| Sclci1 | 21,012 | 6.40 | 6.53 | 6.29 to 7.42 | 1,885 | 14.08 | 14.19 | 13.92 to 14.51 | 649 | 2.17 | 0.34 | 1, 1, 1, 1 | 1, 1, 1, 1 |
+| Mycoli1 | 97,030 | 29.87 | 30.12 | 29.40 to 31.63 | 5,039 | 83.11 | 81.76 | 80.15 to 83.01 | 3,871 | 2.71 | 0.77 | 1, 1, 1, 1 | 1, 1, 1, 1 |
 
-Aalte1, Altalt1, Neucr2, Sclci1 and Mycoli1 were running when this was
-written; their rows are open.
+Rows are in order of the number of gene models. The ranges are those of
+runs 2 to 6.
 
 Reading the table:
 
-- Time: abaqs-py is slower than Java on Hanuv1 (1.19 times). The single
-  runs of the parity work (section 10, item 6) show the same direction on
-  the other genomes: 1.24 times on Altalt1, 1.79 on Aalte1, 2.43 on Neucr2,
-  2.54 on Sclci1 and 2.75 on Mycoli1. The gap grows with the number of gene
-  models. No speed improvement is claimed.
-- Memory: Java ran with default JVM settings. Its peak resident size
-  follows the default heap policy, which scales with the memory of the
-  machine (54.9 GiB here), so 929 MiB is what the JVM took, not what the
-  computation needs. The figure for abaqs-py is what the process needs.
-  The comparison is "as each program runs out of the box".
+- Time: at the baseline abaqs-py is slower than Java on all six genomes,
+  from 1.16 times (Altalt1) to 2.71 times (Mycoli1). This is what the
+  handoff expected. Leaving Altalt1 aside, the ratio is 1.19 on the
+  smallest genome, 1.82 to 2.17 on the three genomes of 10,000 to 21,000
+  models and 2.71 on the largest. Altalt1 is the only genome read from
+  gzip files. Java takes 7.36 s on it against 4.57 s on Aalte1,
+  an assembly of the same species with a similar number of models;
+  abaqs-py takes 8.56 s against 8.32 s. Why Java is slower there was not
+  examined. No speed improvement is claimed for these figures; they are
+  the starting point for the optimisation below.
+- Memory: abaqs-py has the lower peak on all six genomes, 0.09 to 0.77
+  times the Java figure. Java ran with default JVM settings. Its peak
+  resident size follows the default heap policy, which scales with the
+  memory of the machine (54.9 GiB here), so the Java column is what the
+  JVM took, not what the computation needs. It also varies between
+  identical runs: over the 10 runs from 1,766 to 3,283 MiB on Sclci1 and
+  from 4,625 to 6,369 MiB on Mycoli1. The abaqs-py figure is what the
+  process needs and varies by at most 3 MiB between runs. On Mycoli1 that
+  need is 3.9 GiB. The comparison is "as each program runs out of the
+  box".
 - Determinism: both programs wrote identical bytes in all 10 runs for all
-  four output files.
+  four output files on all six genomes.
+- Java tie cases: Neucr2 is the only one of the six with isoform groups
+  (898). Among isoforms of equal protein length Java keeps the first in
+  hash order (section 6); under `--fix-isoform-ties` 482 Neucr2 models
+  change between kept and removed (below), so the hash order decides
+  there. The choice was the same in all 10 Java runs, and abaqs-py
+  reproduces it. The order dependence found on Drosophila (section 6)
+  appears between different option sets, not between repeats of one
+  command, and none of the six JGI genomes shows it.
 
 Synthetic fixture (78 gene models, 64 kb), in the development container
 (Intel Xeon 2.30 GHz, 4 logical CPUs, 15.7 GiB, OpenJDK 21.0.13.1, Python
@@ -1086,6 +1120,13 @@ first pass, or removed by the filtering step):
 | Genome | Gene models | `--fix-internal-stops`: incomplete changed | `--fix-zero-cds`: removed changed | `--fix-isoform-ties`: removed changed | All three: incomplete, removed changed |
 |---|---|---|---|---|---|
 | Hanuv1 | 4,061 | 0 | 0 | 0 | 0, 0 |
+| Neucr2 | 10,785 | 0 | 0 | 482 | 0, 482 |
+| Aalte1 | 12,290 | 16 | 0 | 0 | 16, 0 |
+| Altalt1 | 13,086 | 0 | 0 | 0 | 0, 0 |
+| Sclci1 | 21,012 | 1 | 0 | 0 | 1, 0 |
+| Mycoli1 | 97,030 | 0 | 0 | 0 | 0, 0 |
+
+No flag changes the TE status of a model in any genome.
 
 Mean absolute difference to the published row over completeness, TE,
 isoforms, PLD, incomplete and allelic, block before filtering:
@@ -1093,17 +1134,55 @@ isoforms, PLD, incomplete and allelic, block before filtering:
 | Genome | Table | Strict | `--fix-internal-stops` | `--fix-zero-cds` | `--fix-isoform-ties` | All three |
 |---|---|---|---|---|---|---|
 | Hanuv1 | S1A | 0.00047 | 0.00047 | 0.00047 | 0.00047 | 0.00047 |
+| Neucr2 | S1A | 0.01728 | 0.01728 | 0.01728 | 0.01728 | 0.01728 |
+| Aalte1 | S1A | 0.00068 | 0.00046 | 0.00068 | 0.00068 | 0.00046 |
+| Altalt1 | S1A | 0.00066 | 0.00066 | 0.00066 | 0.00066 | 0.00066 |
+| Sclci1 | S1A | 0.09323 | 0.09323 | 0.09323 | 0.09323 | 0.09323 |
+| Mycoli1 | S1A | 0.00334 | 0.00334 | 0.00334 | 0.00334 | 0.00334 |
+
+The same measure on the block after filtering, strict run: Hanuv1 0.00064,
+Neucr2 0.02942, Aalte1 0.00069, Altalt1 0.00079, Sclci1 0.07920, Mycoli1
+0.00743. With `--fix-internal-stops`: Aalte1 0.00047, Sclci1 0.07918; the
+others do not change.
 
 BUSCO summary given as a count string with `-ib` (score before filtering):
 
 | Genome | String | From the summary file | Upstream reading | `--fix-busco-counts` |
 |---|---|---|---|---|
 | Hanuv1 | `C:1715[S:1711,D:4],F:23,M:399,n:2137` | 0.9017 | -0.1408 | 0.9017 |
+| Neucr2 | `C:758[S:695,D:63],F:0,M:0,n:758` | 0.9212 | -0.4878 | 0.9212 |
+| Aalte1 | `C:752[S:750,D:2],F:4,M:2,n:758` | 0.9689 | -0.4335 | 0.9689 |
+| Altalt1 | `C:753[S:751,D:2],F:2,M:3,n:758` | 0.9375 | -0.4181 | 0.9375 |
+| Sclci1 | `C:748[S:733,D:15],F:8,M:2,n:758` | 0.6233 | -0.3728 | 0.6233 |
+| Mycoli1 | `C:729[S:567,D:162],F:11,M:18,n:758` | 0.6719 | -0.4159 | 0.6719 |
 
-Hanuv1 has no internal stop codons in complete models, no mRNA without
-CDS that hides a pair and no isoforms, so none of the three flags changes
-a model and the agreement with Table S1 is the same in every
-configuration. Aalte1, Altalt1, Neucr2, Sclci1 and Mycoli1 are open.
+Findings:
+
+- `--fix-internal-stops` changes 16 models in Aalte1, 1 in Sclci1 and none
+  in the other four. In Aalte1 the incomplete count goes from 41 to 57,
+  and 57 / 12,290 = 0.004637917 is the published fraction to the last
+  printed digit (`tests/published/S1A.csv`). The counts agree; the sets
+  cannot be compared, because the paper does not list the models. This
+  indicates that Table S1 counts a model with an internal stop codon as
+  incomplete. The composite does not follow: ABAQS before filtering goes from 0.9689
+  to 0.9683 against the published 0.9695, because the TE fraction (0.0020
+  against 0.0010) and the allelic fraction (0.0026 against 0.0010) still
+  differ. In Sclci1 the count goes from 3,462 to 3,463 against the
+  published 7,999.
+- `--fix-zero-cds` changes no model in any of the six genomes. The case it
+  corrects exists in the fixture; these six annotations do not contain it.
+- `--fix-isoform-ties` changes 482 models in Neucr2 and none elsewhere,
+  because no other genome has isoform groups. No component changes: the
+  first pass counts groups, and the number of models removed stays 1,169.
+  The flag changes which models are written to the filtered annotation,
+  not the score.
+- Agreement with Table S1: the only change at the precision shown is
+  Aalte1 under `--fix-internal-stops` (0.00068 to 0.00046 before
+  filtering). The flags do not explain the differences for Neucr2 and
+  Sclci1 (section 11).
+- BUSCO count string: the upstream reading gives a negative score for all
+  six genomes (-0.14 to -0.49). With `--fix-busco-counts` the score equals
+  the one from the summary file in all six.
 
 ### Optimisation
 
@@ -1120,8 +1199,8 @@ Both with `ID` added to records that lack it and a synthetic domains table
 
 Baseline: abaqs-py took 2.83 times the Java time on Neurospora and 4.22
 times on Drosophila. This confirms the expectation of the handoff that pure
-Python is slower, and by more than the single runs on the JGI genomes
-showed.
+Python is slower, and by more than the baseline on the JGI genomes showed
+(1.16 to 2.71 times, on another machine and Python version).
 
 Profile (`cProfile`) of the baseline on Drosophila, share of the run:
 
@@ -1191,8 +1270,9 @@ abaqs-py is 3.1 times faster than before on Neurospora and 5.6 times
 faster on Drosophila, and uses less memory than before. After the changes
 it takes about the same time as Java on Neurospora and less on Drosophila
 in this container. That is two genomes on one machine with one Python
-version; the figures for the JGI genomes on Ian's machine (Python 3.14) are
-open, and nothing is claimed for them.
+version. The baseline for the JGI genomes on Ian's machine (Python 3.14)
+is in the table above; the figures of the optimised code there are open,
+and nothing is claimed for them.
 
 What is left in the profile after the changes: reading the GFF3 file is
 the largest part (about 40 % on Drosophila), then isoform detection and
