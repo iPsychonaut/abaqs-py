@@ -548,7 +548,7 @@ for an upstream report. Others:
 python3 -m pytest tests -q
 ```
 
-275 tests pass, none is skipped. No Java needed.
+284 tests pass, none is skipped. No Java needed.
 
 Regenerate the fixtures and the Java golden files:
 
