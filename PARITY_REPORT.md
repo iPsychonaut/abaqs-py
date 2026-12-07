@@ -918,12 +918,32 @@ abaqs-py commit.
 
 ### Wall time, peak memory and determinism
 
-Real genomes: not measured yet with this method. The single runs of the
-parity work (section 10, item 6) already show the direction: abaqs-py took
-1.07 times the Java time on Hanuv1, 1.24 on Altalt1, 1.79 on Aalte1, 2.43 on
-Neucr2, 2.54 on Sclci1 and 2.75 on Mycoli1. abaqs-py is slower than Java on
-every real genome run so far, and the gap grows with the number of gene
-models. No speed improvement is claimed.
+Baseline, abaqs-py commit `cffac69`, run by Ian on 2026-12-07 on his machine
+(AMD Ryzen 7 5800H, 16 logical CPUs, 54.9 GiB, WSL2 kernel 6.6.87.2, OpenJDK
+21.0.13.1, Python 3.14.3). Input files are on the Windows drive (`/mnt/c`).
+10 runs per program; "median" is the median of runs 2 to 6.
+
+| Genome | Gene models | Java first run (s) | Java median (s) | Java range (s) | Java peak (MiB) | abaqs-py first run (s) | abaqs-py median (s) | abaqs-py range (s) | abaqs-py peak (MiB) | Time, abaqs-py to Java | Memory, abaqs-py to Java | Distinct outputs, Java | Distinct outputs, abaqs-py |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Hanuv1 | 4,061 | 2.21 | 2.02 | 1.93 to 2.16 | 929 | 2.47 | 2.40 | 2.38 to 2.49 | 85 | 1.19 | 0.09 | 1, 1, 1, 1 | 1, 1, 1, 1 |
+
+Aalte1, Altalt1, Neucr2, Sclci1 and Mycoli1 were running when this was
+written; their rows are open.
+
+Reading the table:
+
+- Time: abaqs-py is slower than Java on Hanuv1 (1.19 times). The single
+  runs of the parity work (section 10, item 6) show the same direction on
+  the other genomes: 1.24 times on Altalt1, 1.79 on Aalte1, 2.43 on Neucr2,
+  2.54 on Sclci1 and 2.75 on Mycoli1. The gap grows with the number of gene
+  models. No speed improvement is claimed.
+- Memory: Java ran with default JVM settings. Its peak resident size
+  follows the default heap policy, which scales with the memory of the
+  machine (54.9 GiB here), so 929 MiB is what the JVM took, not what the
+  computation needs. The figure for abaqs-py is what the process needs.
+  The comparison is "as each program runs out of the box".
+- Determinism: both programs wrote identical bytes in all 10 runs for all
+  four output files.
 
 Synthetic fixture (78 gene models, 64 kb), in the development container
 (Intel Xeon 2.30 GHz, 4 logical CPUs, 15.7 GiB, OpenJDK 21.0.13.1, Python
@@ -976,9 +996,34 @@ measurement does not follow. Upstream has no test suite (no `src/test` at
 
 ### Correctness fixes and agreement with the paper on real genomes
 
-Not measured yet. `run_phase6.sh` prints, per genome, the table of models
-that change classification under each flag and the mean absolute difference
-to Table S1 for the strict run and each flag.
+`run_phase6.sh` prints, per genome, the table of models that change
+classification under each flag and the mean absolute difference to Table S1
+for the strict run and each flag. Run by Ian on 2026-12-07 at `cffac69`.
+
+Models whose classification differs from the strict run (incomplete in the
+first pass, or removed by the filtering step):
+
+| Genome | Gene models | `--fix-internal-stops`: incomplete changed | `--fix-zero-cds`: removed changed | `--fix-isoform-ties`: removed changed | All three: incomplete, removed changed |
+|---|---|---|---|---|---|
+| Hanuv1 | 4,061 | 0 | 0 | 0 | 0, 0 |
+
+Mean absolute difference to the published row over completeness, TE,
+isoforms, PLD, incomplete and allelic, block before filtering:
+
+| Genome | Table | Strict | `--fix-internal-stops` | `--fix-zero-cds` | `--fix-isoform-ties` | All three |
+|---|---|---|---|---|---|---|
+| Hanuv1 | S1A | 0.00047 | 0.00047 | 0.00047 | 0.00047 | 0.00047 |
+
+BUSCO summary given as a count string with `-ib` (score before filtering):
+
+| Genome | String | From the summary file | Upstream reading | `--fix-busco-counts` |
+|---|---|---|---|---|
+| Hanuv1 | `C:1715[S:1711,D:4],F:23,M:399,n:2137` | 0.9017 | -0.1408 | 0.9017 |
+
+Hanuv1 has no internal stop codons in complete models, no mRNA without
+CDS that hides a pair and no isoforms, so none of the three flags changes
+a model and the agreement with Table S1 is the same in every
+configuration. Aalte1, Altalt1, Neucr2, Sclci1 and Mycoli1 are open.
 
 ### Optimisation
 
