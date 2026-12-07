@@ -8,7 +8,8 @@ Updated 2026-12-07: Phase 5 results (section 11); Phase 6 started (section 12);
 order dependence of upstream found on a public genome (section 6); abaqs-py
 optimised without a change in any output (section 12); Phase 6 baseline
 recorded for all six genomes (section 12); Target B repeated on the six
-genomes with the optimised code: passes (section 12).
+genomes with the optimised code: passes (section 12); timing of the
+optimised code on the six genomes recorded (section 12).
 
 ## 1. Status
 
@@ -24,8 +25,10 @@ footprint, the baseline figures for the six JGI genomes and an optimisation
 of abaqs-py that changes no output. At the baseline abaqs-py takes 1.16 to
 2.71 times the Java time and 0.09 to 0.77 times the Java peak memory. The
 optimised code passes Target B again on all six JGI genomes (run by Ian on
-2026-12-07 at `aecbe1a`). Still to come: the timing of the optimised code
-on the JGI genomes.
+2026-12-07 at `aecbe1a`). With the optimised code abaqs-py takes 0.61 to
+1.67 times the Java time and 0.07 to 0.54 times the Java peak memory: less
+time than Java on Hanuv1 and Altalt1, the same within the spread of the
+runs on Aalte1 and Neucr2, more on Sclci1 and Mycoli1.
 Default behaviour was not changed for any improvement. Every option that can
 change a result relative to upstream is off by default (`--busco-auto-run`,
 `--fix-busco-counts`, `--fix-internal-stops`, `--fix-zero-cds`,
@@ -746,9 +749,10 @@ python3 -m pytest tests/test_published_tables.py -q
    recorded for the six JGI genomes at `cffac69`. abaqs-py was profiled
    and optimised on 2026-12-07 and checked on the synthetic fixtures, on
    two public genomes and, with `run_parity.sh` at `aecbe1a`, on the six
-   JGI genomes: all pass. Open part: the timing runs (`run_phase6.sh`) of
-   the optimised code on the six JGI genomes; they need the JGI files,
-   which are on Ian's machine.
+   JGI genomes: all pass. The timing of the optimised code on the six
+   genomes is recorded. Open part: abaqs-py is still slower than Java on
+   the two largest genomes (1.30 times on Sclci1, 1.67 times on Mycoli1).
+   The remaining profile points to GFF3 reading; this was not pursued.
 7. Closed 2026-12-07: `pyproject.toml` declared `biopython>=1.79`, which
    no module of `abaqs/` imports. The dependency was removed at Ian's
    request (section 12, Install footprint).
@@ -958,8 +962,8 @@ The per-genome tables are on Ian's machine in
 
 Started 2026-12-07. Done: the correction flags, the measurement tools, test
 coverage, install footprint, the baseline for the six JGI genomes, and an
-optimisation that changes no output, measured on two public genomes. Not
-done: the timing of the optimised code on the JGI genomes.
+optimisation that changes no output, measured on two public genomes and on
+the six JGI genomes.
 
 ### Rule
 
@@ -1277,10 +1281,48 @@ abaqs-py is 3.1 times faster than before on Neurospora and 5.6 times
 faster on Drosophila, and uses less memory than before. After the changes
 it takes about the same time as Java on Neurospora and less on Drosophila
 in this container. That is two genomes on one machine with one Python
-version. The baseline for the JGI genomes on Ian's machine (Python 3.14)
-is in the table above; the figures of the optimised code there are open,
-and nothing is claimed for them.
+version.
+
+Result on the six JGI genomes, run by Ian on 2026-12-07 on the machine of
+the baseline (Python 3.14.3) at `aecbe1a`, 10 runs per program, median of
+runs 2 to 6. "Before" is the baseline table above (`cffac69`); Java was
+measured again in the same session as the optimised code.
+
+| Genome | Gene models | Java before (s) | Java after (s) | abaqs-py before (s) | abaqs-py after (s) | abaqs-py range after (s) | abaqs-py before to after | abaqs-py to Java before | abaqs-py to Java after | abaqs-py peak before (MiB) | abaqs-py peak after (MiB) | Java peak after (MiB) | Memory, abaqs-py to Java after |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Hanuv1 | 4,061 | 2.02 | 2.14 | 2.40 | 1.31 | 1.28 to 1.33 | 1.83 | 1.19 | 0.61 | 85 | 66 | 939 | 0.07 |
+| Neucr2 | 10,785 | 4.87 | 5.00 | 10.03 | 4.74 | 4.70 to 4.79 | 2.12 | 2.06 | 0.95 | 362 | 223 | 1,873 | 0.12 |
+| Aalte1 | 12,290 | 4.57 | 4.69 | 8.32 | 4.61 | 4.53 to 4.63 | 1.80 | 1.82 | 0.98 | 290 | 214 | 1,807 | 0.12 |
+| Altalt1 | 13,086 | 7.36 | 6.89 | 8.56 | 4.20 | 4.19 to 4.35 | 2.04 | 1.16 | 0.61 | 316 | 241 | 1,482 | 0.16 |
+| Sclci1 | 21,012 | 6.53 | 6.07 | 14.19 | 7.87 | 7.76 to 7.96 | 1.80 | 2.17 | 1.30 | 649 | 434 | 1,901 | 0.23 |
+| Mycoli1 | 97,030 | 30.12 | 29.80 | 81.76 | 49.66 | 49.36 to 50.26 | 1.65 | 2.71 | 1.67 | 3,871 | 2,649 | 4,925 | 0.54 |
+
+Java ranges after, runs 2 to 6: Hanuv1 2.11 to 2.22 s, Neucr2 4.68 to
+5.06 s, Aalte1 4.61 to 4.80 s, Altalt1 6.84 to 7.34 s, Sclci1 5.91 to
+7.51 s, Mycoli1 29.38 to 31.21 s. Both programs wrote identical bytes in
+all 10 runs for all four output files on all six genomes.
+
+What the numbers show:
+
+- abaqs-py is 1.65 to 2.12 times faster than before on every genome and
+  its peak memory is 22 to 38 % lower.
+- Against Java: abaqs-py now takes less time on Hanuv1 and Altalt1 (0.61
+  times). On Neucr2 (0.95) and Aalte1 (0.98) the ranges of the two
+  programs overlap, so no difference is claimed. On Sclci1 (1.30) and
+  Mycoli1 (1.67) abaqs-py is still slower. It is not faster than Java in
+  general.
+- The Java time moved by up to 7 % between the two sessions (from 7 %
+  down on Sclci1 to 6 % up on Hanuv1) although the jar did not change.
+  Differences of that size between the tables are not meaningful.
+- The gain is smaller than in the container (3.1 and 5.6 times). The
+  machine, the Python version (3.14 against 3.13) and the genomes differ;
+  which of them accounts for it was not examined.
+- Peak memory of abaqs-py is below that of Java with default JVM settings
+  on all six genomes (0.07 to 0.54 times). The caveat on the Java figure
+  stated under the baseline table applies.
 
 What is left in the profile after the changes: reading the GFF3 file is
 the largest part (about 40 % on Drosophila), then isoform detection and
-writing the filtered annotation.
+writing the filtered annotation. Sclci1 and Mycoli1 were not profiled (the
+files are not in the container), so where abaqs-py loses time on them is
+not known.
