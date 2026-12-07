@@ -10,7 +10,7 @@ Report date: 2026-12-05. Updated 2026-12-06: BUSCO auto-run is opt-in; `README.m
 | Target | Criterion | Status |
 |---|---|---|
 | A, formula | composite reproduces published tables S1A, S1B, S5 and the S4 no-TE variant within 1e-6 | Passes. Run by Ian on 2026-12-06 at commit `c7f7e14` against CSVs exported from the publisher's xlsx files: 9 tests pass. S1A, S1B and S5 reproduce within 1e-6 (1,832 rows); the S4 no-TE variant reproduces within 1e-6 for the 88 S4 rows that have a row in S5; the raw-D guard passes. Five S4 rows have no published components (section 10, item 1). The derived CSVs are committed (`17d5230`, confirmed by Ian on 2026-12-06), so the test runs in every checkout. |
-| B, upstream Java at `3059a80` | every row of both blocks identical at 4 decimals, intermediates within 1e-9, identical TE, incomplete, isoform and retained-mRNA sets | Passes on the synthetic fixtures (20 argument sets, section 3) and on five real genomes, Aalte1, Altalt1, Neucr2, Sclci1 and Mycoli1, with a fixed BUSCO string (section 3, Real genomes). Neucr2 has 898 isoform groups; Sclci1 has 7,482 TE models; Mycoli1 has 97,030 gene models and 22,674 incomplete models. Two genomes of the matrix are not run yet. |
+| B, upstream Java at `3059a80` | every row of both blocks identical at 4 decimals, intermediates within 1e-9, identical TE, incomplete, isoform and retained-mRNA sets | Passes on the synthetic fixtures (20 argument sets, section 3) and on six real genomes, Aalte1, Altalt1, Neucr2, Sclci1, Mycoli1 and Hanuv1, with a fixed BUSCO string (section 3, Real genomes). Neucr2 has 898 isoform groups; Sclci1 has 7,482 TE models; Mycoli1 has 97,030 gene models and 22,674 incomplete models. One genome of the matrix, Alaesc1, is not run yet. |
 | C, published per-genome numbers | report only | Not started. Needs JGI data. |
 
 Phase 6 (improvement metrics) has not been started. Default behaviour was not
@@ -346,6 +346,48 @@ lists PLD 0.6475, TE 0.0303, incomplete 0.1297 and ABAQS 0.6690; this run
 gives PLD 0.6487, TE 0.0359 and an incomplete factor of 0.8811 (Target C).
 Runtime of this single run: Java 32.65 s, abaqs-py 89.78 s.
 
+Hanuv1 (*Hanseniaspora uvarum* AWRI3580), run on 2026-12-07 with abaqs-py at
+`ee0ee50` and the same jar. Inputs as unpacked from the portal downloads:
+`Hanuv1.ExternalModels.gff3` (native GFF3 gene models),
+`Hanseniaspora_uvarum_AWRI3580.allmasked` (repeat-masked assembly),
+`domaininfo_ExternalModels.tab` (InterPro table),
+`-mg 'attributes:proteinId:.*->{0}'` and the fixed `-ib` string above.
+Java and abaqs-py print the same value in every row:
+
+| Row | Before filtering | After filtering |
+|---|---|---|
+| Total records | 4080 | 4066 |
+| Total genes | 4061 | 4047 |
+| Total scaffolds | 18 | 16 |
+| Total proteins | 4061 | 4047 |
+| Total proteins with domains | 3118 | 3111 |
+| Total unique domains | 2212 | 2206 |
+| Protein lengths distribution factor | 1.0000 | 1.0000 |
+| Incomplete genes factor | 0.9862 | 0.9862 |
+| Transposable elements factor | 0.0034 | 0.0000 |
+| Isoforms count | 0 | 0 |
+| Isoforms factor | 0.0000 | 0.0000 |
+| BUSCO duplicated factor | 0.0040 | 0.0040 |
+| BUSCO complete factor | 0.9930 | 0.9930 |
+| ABAQS score | 0.9860 | 0.9876 |
+
+| Comparison | Result |
+|---|---|
+| Result table, both blocks (28 rows) | identical as printed |
+| `bins.tsv` | no difference beyond 1e-9 |
+| `computations.tsv` | no difference beyond 1e-9 |
+| TE mRNA ids | 14 and 14, identical sets |
+| Incomplete mRNA ids | 112 and 112, identical sets |
+| Isoform groups | 0 and 0 |
+| Retained mRNA ids in `-og` | 4047 and 4047, identical sets |
+
+Limits: fixed BUSCO string, so the low completeness for which this genome
+is in the matrix (Table S1: 0.803) is not exercised. PLD (1.0000) and the
+incomplete fraction (1 - 0.9862 = 0.0138) equal the Table S1 values (1 and
+0.013790) at 4 decimals; the TE fraction (0.0034) differs from Table S1
+(0.002216) (Target C). Runtime of this single run: Java 2.42 s, abaqs-py
+2.58 s.
+
 ## 4. Drift rows and their evidence
 
 "Golden" means the differential test against Java output in
@@ -525,19 +567,19 @@ python3 -m pytest tests/test_published_tables.py -q
    have a row in S5 (and in S1B under the same identifier) and are tested; 5
    (Chabra1, Cyapar1, Dunsal1_1, Pico_ML_1, Tetstr1) have no row in S1A, S1B
    or S5 and cannot be recomputed from published components.
-2. Phase 4 on the remaining real genomes: Hanuv1, Alaesc1.
-   Each needs the GeneCatalog GFF3 (or the GFF2 file and
+2. Phase 4 on the remaining real genome, Alaesc1.
+   It needs the GeneCatalog GFF3 (or the GFF2 file and
    `tests/parity/jgi_gff2_to_gff3.py`), the repeat-masked assembly,
    `*_IPR.tab.gz` and a BUSCO 5.0.0 proteins-mode `short_summary*.txt`.
-   Aalte1, Altalt1, Neucr2, Sclci1 and Mycoli1 pass with a fixed BUSCO
-   string (section 3); repeat them with their BUSCO summaries. Neucr2,
+   Aalte1, Altalt1, Neucr2, Sclci1, Mycoli1 and Hanuv1 pass with a fixed
+   BUSCO string (section 3); repeat them with their BUSCO summaries. Neucr2,
    Sclci1 and Mycoli1 were run on converted GFF2 files; `Neucr2.filtered_proteins.BroadModels.gff3.gz` is archived at JGI
    and needs a restore request. Add one table per genome to this report.
 3. Phase 5 and Phase 6.
 4. `README.md` was rewritten on 2026-12-06 at Ian's request, before the
    real-genome part of Phase 4. It states parity for the synthetic fixtures
-   and for the five real genomes run so far (Aalte1, Altalt1, Neucr2,
-   Sclci1, Mycoli1). Add the
+   and for the six real genomes run so far (Aalte1, Altalt1, Neucr2,
+   Sclci1, Mycoli1, Hanuv1). Add the
    other genomes when they exist.
 5. The port was developed as one change and committed in a few logical
    commits, not one commit per drift row group. Section 4 maps each row to its
@@ -545,4 +587,4 @@ python3 -m pytest tests/test_published_tables.py -q
 6. Performance was not measured systematically. Single runs: Altalt1
    7.51 s in Java and 9.29 s in abaqs-py; Neucr2 5.16 s and 12.56 s;
    Aalte1 4.84 s and 8.64 s; Sclci1 6.68 s and 16.95 s;
-   Mycoli1 32.65 s and 89.78 s.
+   Mycoli1 32.65 s and 89.78 s; Hanuv1 2.42 s and 2.58 s.

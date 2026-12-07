@@ -11,9 +11,10 @@ removing transposable-element models and all but the longest isoform.
 This port follows upstream ABAQS at commit
 [`3059a80`](https://github.com/mycocosm-lbl/abaqs/commit/3059a8040aebb99c9bdaa0d5f2f1353057a4301d)
 (2026-11-17). On the synthetic test genome in this repository its output is byte-identical to
-the output of the upstream Java program built from that commit. On five real genomes
-(JGI `Aalte1`, `Altalt1`, `Neucr2`, `Sclci1` and `Mycoli1`) every row of the result table and all intermediate values agree.
-The other genomes of the test matrix have not been run yet. See [Validation](#validation) and [PARITY_REPORT.md](PARITY_REPORT.md).
+the output of the upstream Java program built from that commit. On six real genomes
+(JGI `Aalte1`, `Altalt1`, `Neucr2`, `Sclci1`, `Mycoli1` and `Hanuv1`) every row of the result table and all intermediate values agree.
+One genome of the test matrix (`Alaesc1`) has not been run yet. See [Validation](#validation) and
+[PARITY_REPORT.md](PARITY_REPORT.md).
 
 ## Relationship to the original ABAQS
 
@@ -332,7 +333,7 @@ The tests need no Java and no genome data.
   of table S4, all within 1e-6. The tables are stored as CSV files exported with
   `tests/published/export_tables.py`; see [tests/published/README.md](tests/published/README.md).
 
-- **Five real genomes.** `tests/parity/run_parity.sh` with the same fixed BUSCO string for
+- **Six real genomes.** `tests/parity/run_parity.sh` with the same fixed BUSCO string for
   both programs. In every run all 28 rows of the result table are identical, `bins.tsv` and
   `computations.tsv` agree within 1e-9, and the per-model sets are the same.
   - JGI `Aalte1` (12,290 gene models): 24 TE models, 81 incomplete models, no isoforms,
@@ -345,9 +346,11 @@ The tests need no Java and no genome data.
     models, no isoforms, 13,530 retained models.
   - JGI `Mycoli1` (97,030 gene models, converted from GFF2): 3,484 TE models, 22,674
     incomplete models, no isoforms, 93,546 retained models.
+  - JGI `Hanuv1` (4,061 gene models): 14 TE models, 112 incomplete models, no isoforms,
+    4,047 retained models.
 
-Not yet done: the other two genomes of the test matrix, and a comparison with the per-genome
-numbers of the paper. The Altalt1 comparison shown in earlier versions of this file was made
+Not yet done: the last genome of the test matrix (`Alaesc1`), and a comparison with the
+per-genome numbers of the paper. The Altalt1 comparison shown in earlier versions of this file was made
 against upstream code from May 2026 and no longer applies.
 
 ### Comparing with the Java program on a real genome
