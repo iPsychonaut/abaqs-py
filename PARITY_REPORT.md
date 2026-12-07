@@ -11,7 +11,7 @@ Report date: 2026-12-05. Updated 2026-12-06: BUSCO auto-run is opt-in; `README.m
 |---|---|---|
 | A, formula | composite reproduces published tables S1A, S1B, S5 and the S4 no-TE variant within 1e-6 | Passes. Run by Ian on 2026-12-06 at commit `c7f7e14` against CSVs exported from the publisher's xlsx files: 9 tests pass. S1A, S1B and S5 reproduce within 1e-6 (1,832 rows); the S4 no-TE variant reproduces within 1e-6 for the 88 S4 rows that have a row in S5; the raw-D guard passes. Five S4 rows have no published components (section 10, item 1). The derived CSVs are committed (`17d5230`, confirmed by Ian on 2026-12-06), so the test runs in every checkout. |
 | B, upstream Java at `3059a80` | every row of both blocks identical at 4 decimals, intermediates within 1e-9, identical TE, incomplete, isoform and retained-mRNA sets | Passes on the synthetic fixtures (20 argument sets, section 3) and on six real genomes, Aalte1, Altalt1, Neucr2, Sclci1, Mycoli1 and Hanuv1, with a fixed BUSCO string (section 3, Real genomes). Neucr2 has 898 isoform groups; Sclci1 has 7,482 TE models; Mycoli1 has 97,030 gene models and 22,674 incomplete models. The seventh genome of the matrix, Alaesc1, is not run: its inputs are archived at JGI (section 3). |
-| C, published per-genome numbers | report only | Not started. Needs JGI data. |
+| C, published per-genome numbers | report only | In progress. BUSCO 5.0.0 was run on six genomes and compared with the two BUSCO columns of Table S1 (section 11). The component comparison in the six configurations of Phase 5 (`tests/parity/run_target_c.sh`) is not run yet. |
 
 Phase 6 (improvement metrics) has not been started. Default behaviour was not
 changed for any improvement. Every option that can change a result relative
@@ -548,7 +548,7 @@ for an upstream report. Others:
 python3 -m pytest tests -q
 ```
 
-284 tests pass, none is skipped. No Java needed.
+290 tests pass, none is skipped. No Java needed.
 
 Regenerate the fixtures and the Java golden files:
 
@@ -579,6 +579,18 @@ the mRNA id. `EXTRA_ARGS` adds options to both tools, for example
 `EXTRA_ARGS="-sdc NaN"` or `EXTRA_ARGS="-ilr /path/to/old-reference.tsv.gz"` for
 Phase 5.
 
+Target C, one genome in the six configurations of Phase 5 (March and September
+reference distribution, `-sdc` NaN, 0.50 and 0.90), with the published row next
+to the result:
+
+```bash
+GENOME=Neucr2 GFF3=... SCAFFOLDS=... DOMAINS=... BUSCO_SUMMARY=/path/to/short_summary.txt bash tests/parity/run_target_c.sh
+```
+
+The March file is `tests/fixtures/data/reference-proteins-length-distribution.f1123e3.tsv.gz`
+(identical to upstream `7698d35` of 2026-03-10); the September file is the bundled
+default (upstream `a1aefd7` of 2026-09-03).
+
 Published tables:
 
 ```bash
@@ -598,13 +610,15 @@ python3 -m pytest tests/test_published_tables.py -q
 2. Phase 4 on real genomes: six of seven pass (section 3). Open parts:
    - Alaesc1 is not run. Its repeat-masked assembly, InterPro table and
      published gene models are archived at JGI and need a restore request.
-   - Every run used a fixed BUSCO string. Repeat the runs with BUSCO 5.0.0
-     proteins-mode `short_summary*.txt` files to exercise the completeness
-     and duplication terms on real data and to compare with Table S1.
+   - Every run used a fixed BUSCO string. BUSCO 5.0.0 summaries now exist
+     for the six genomes (section 11); the parity runs with them are part
+     of Phase 5 and are not done yet.
    - Neucr2, Sclci1 and Mycoli1 were run on GFF2 gene catalogs converted
      with `tests/parity/jgi_gff2_to_gff3.py`.
      `Neucr2.filtered_proteins.BroadModels.gff3.gz` is archived at JGI.
-3. Phase 5 and Phase 6.
+3. Phase 5: BUSCO inputs are done (section 11). Open: the six-configuration
+   runs per genome with `tests/parity/run_target_c.sh` and the table of
+   Java, Python and Table S1 per component. Phase 6 is not started.
 4. `README.md` was rewritten on 2026-12-06 at Ian's request, before the
    real-genome part of Phase 4. It states parity for the synthetic fixtures
    and for the six real genomes run (Aalte1, Altalt1, Neucr2, Sclci1,
@@ -616,3 +630,60 @@ python3 -m pytest tests/test_published_tables.py -q
    7.51 s in Java and 9.29 s in abaqs-py; Neucr2 5.16 s and 12.56 s;
    Aalte1 4.84 s and 8.64 s; Sclci1 6.68 s and 16.95 s;
    Mycoli1 32.65 s and 89.78 s; Hanuv1 2.42 s and 2.58 s.
+
+## 11. Target C: comparison with Table S1
+
+Report only. Nothing in this section gates the port.
+
+### BUSCO inputs
+
+BUSCO 5.0.0 (Bioconda build `py_1`, HMMER 3.4, Python 3.13) in proteins mode,
+run by Ian on 2026-12-06. The input of each run is the protein set abaqs-py
+translates from the GFF3 and writes with `-op`, which is the set `-bcl` hands
+to BUSCO in both programs (all models, stop characters kept). BUSCO downloaded
+the lineage datasets dated 2024-01-08.
+
+| Genome | Lineage | n | C | S | D | Printed by BUSCO | Table S1 completeness | Table S1 allelic |
+|---|---|---|---|---|---|---|---|---|
+| Neucr2 | `fungi_odb10` | 758 | 758 | 695 | 63 | C:100.0%, D:8.3% | 1.000 | 0.083 |
+| Sclci1 | `fungi_odb10` | 758 | 748 | 733 | 15 | C:98.7%, D:2.0% | 0.987 | 0.020 |
+| Aalte1 | `fungi_odb10` | 758 | 752 | 750 | 2 | C:99.2%, D:0.3% | 0.992 | 0.001 |
+| Altalt1 | `fungi_odb10` | 758 | 753 | 751 | 2 | C:99.4%, D:0.3% | 0.993 | 0.001 |
+| Mycoli1 | `fungi_odb10` | 758 | 729 | 567 | 162 | C:96.2%, D:21.4% | 0.961 | 0.212 |
+| Hanuv1 | `saccharomycetes_odb10` | 2137 | 1715 | 1711 | 4 | C:80.3%, D:0.2% | 0.803 | 0.003 |
+| Hanuv1 | `fungi_odb10` | 758 | 496 | 494 | 2 | C:65.5%, D:0.3% | 0.803 | 0.003 |
+| Hanuv1 | `ascomycota_odb10` | 1706 | 989 | 987 | 2 | C:58.0%, D:0.1% | 0.803 | 0.003 |
+
+Findings:
+
+- Neucr2 and Sclci1 reproduce both published BUSCO values exactly.
+- Table S1 does not use one lineage for all genomes. Five genomes fit
+  `fungi_odb10`. Hanuv1 fits `saccharomycetes_odb10` (0.803) and neither
+  `fungi_odb10` (0.655) nor `ascomycota_odb10` (0.580). `--auto-lineage-euk`
+  for every genome does not explain this, because it would not select
+  `fungi_odb10` for Neurospora. How the lineage was chosen per genome is
+  not known.
+- Aalte1, Altalt1 and Mycoli1 differ from Table S1 by one duplicated group.
+  The published values fit BUSCO's printed percentages with the same number
+  of complete groups and one duplicated group fewer: Aalte1 S 751 and D 1
+  (99.1% + 0.1% = 99.2%), Altalt1 S 752 and D 1 (99.2% + 0.1% = 99.3%),
+  Mycoli1 S 568 and D 161 (74.9% + 21.2% = 96.1%). This is an inference from
+  the rounded published values. The cause of the one-group difference is not
+  established; candidates are the dataset revision, the HMMER version and
+  the protein set (the paper may have used the JGI proteins file).
+- The published completeness and allelic values look like the percentages
+  BUSCO prints (one decimal; C is the sum of the rounded S and D). 0.961 for
+  Mycoli1 cannot be a ratio of counts with n = 758 (728/758 = 0.960,
+  729/758 = 0.962). With `-ibf` both programs compute the ratios from the
+  counts, so a run with the summary file can differ from the printed
+  percentage in the fourth decimal (Altalt1: 753/758 = 0.9934, printed
+  99.4%).
+
+The summary files are on Ian's machine, in `<genome>/busco_<genome>/` inside
+the ignored per-genome folders; the Hanuv1 file that matches Table S1 is in
+`Hanuv1/busco_Hanuv1_saccharomycetes/`.
+
+### Components
+
+Not run yet. `tests/parity/run_target_c.sh` runs one genome in the six
+configurations and prints Java, Python and the published row per component.

@@ -371,7 +371,10 @@ runs both programs with the same arguments and compares the result table, the `-
 the per-model decisions from the logs and the `-og` files. `BUSCO_SUMMARY=FILE` passes a
 BUSCO summary to both; `EXTRA_ARGS` adds further options; `GFF3`, `SCAFFOLDS` and `DOMAINS`
 name the input files directly when they do not follow the JGI naming. `run_all_tests.sh`
-adds a third run with compleasm.
+adds a third run with compleasm. `run_target_c.sh` repeats the comparison in six
+configurations (old and new reference distribution, `-sdc` NaN, 0.50 and 0.90) and prints
+the components next to the genome's row in the published tables; it needs `GENOME` and
+`BUSCO_SUMMARY`.
 
 Older portals publish the gene catalog only as GFF2 (`<portal>_GeneCatalog_genes_<date>.gff.gz`),
 which neither program reads. Convert it first and pass the result as `GFF3`:
