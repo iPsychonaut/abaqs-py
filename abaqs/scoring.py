@@ -83,6 +83,7 @@ from abaqs.sequence import (
     java_hash_order as _java_hash_order, java_string_hash,
     load_default_gene_codes, load_gene_codes_file,
     open_gzipped_or_plain, parse_gff3_file,
+    _gff3_line, _write_scaffolds,
 )
 
 _MASK32 = 0xFFFFFFFF
@@ -979,20 +980,29 @@ def _load_proteins_fasta(path: str, id_mapper) -> Dict[str, ProteinRecord]:
 def _translate_proteins(gff: GFF3Data, id_mapper,
                         coding_predicate: Callable[[Gff3Record], bool],
                         gene_code: GeneCode,
-                        verbose: bool = False) -> Dict[str, ProteinRecord]:
+                        verbose: bool = False,
+                        layout: Optional['_Layout'] = None) -> Dict[str, ProteinRecord]:
     """Translate the CDS of every coding mRNA.
+
+    ``layout``, when given, is ``_read_layout(gff)``: it names the coding
+    mRNAs and their CDS records, which are otherwise searched in the tree.
 
     Mirrors ABAQS.translateProteinsFastaWithIdMapper().
     """
     log.info("Translating proteins from gff3 data using gcode '%s(%d)'",
              gene_code.names[0], gene_code.id)
     proteins: Dict[str, ProteinRecord] = {}
-    for rec in gff.get_records_by_predicate(coding_predicate):
+    if layout is None:
+        coding = [(rec, None) for rec in gff.get_records_by_predicate(coding_predicate)]
+    else:
+        coding = [(model.mrna, model.cds) for gene in layout.genes
+                  for model in gene.models if model.coding]
+    for rec, cds_recs in coding:
         scaffold_seq = gff.scaffolds.get(rec.seqid)
         if scaffold_seq is None:
             raise ValueError(f"Scaffold sequence data not found for mRNA[{rec.id}], "
                              f"scaffold:'{rec.seqid}'")
-        seq, overhang = rec.get_translated_aminoacid_sequence(scaffold_seq, gene_code)
+        seq, overhang = rec.get_translated_aminoacid_sequence(scaffold_seq, gene_code, cds_recs)
         pid = id_mapper(rec)
         if verbose and overhang:
             log.warning("GFF record '%s' have overhang after translation:'%s'",
@@ -1111,13 +1121,19 @@ def _resolve_masker(name: str) -> str:
 _ASCII_LOWER = b'abcdefghijklmnopqrstuvwxyz'
 
 
-def _compute_cds_masked_factor(scaffold_seq: str, mrna: Gff3Record, masker: str) -> float:
+def _compute_cds_masked_factor(scaffold_seq: str, mrna: Gff3Record, masker: str,
+                               cds_recs: Optional[List[Gff3Record]] = None) -> float:
     """Fraction of CDS bases of ``mrna`` that are masked.
+
+    ``cds_recs``, when given, is ``mrna.get_all_by_type(Gff3Type.CDS)`` read
+    earlier.
 
     Mirrors ABAQS.computeScaffoldMaskedFactor().
     """
     total = masked = 0
-    for cds in mrna.get_all_by_type(Gff3Type.CDS):
+    if cds_recs is None:
+        cds_recs = mrna.get_all_by_type(Gff3Type.CDS)
+    for cds in cds_recs:
         if cds.end < cds.start:
             continue
         if cds.start < 1 or cds.end > len(scaffold_seq):
@@ -1226,6 +1242,373 @@ def _create_gene_records(
                 no_domain_cutoff, suspected_cutoff, verbose)
             records[mrna.id] = GeneRecord(
                 mrna, len(mrnas), cds_start, cds_end,
+                proteins.get(protein_id) if protein_id is not None else None,
+                record_domains, masked, is_te)
+    ordered = _java_hash_order(list(records), java_string_hash)
+    return {mrna_id: records[mrna_id] for mrna_id in ordered}
+
+
+# ---------------------------------------------------------------------------
+# Annotation layout: the record tree read once
+# ---------------------------------------------------------------------------
+#
+# The computation asks the record tree the same questions many times: which
+# mRNAs of a gene are coding, where their CDS and exons are, which mRNAs
+# enter the overlap mapping. It asks them again for the second pass, on a
+# deep copy of the tree without the removed mRNAs. For an annotation of the
+# usual shape the answers are read in one walk and kept in a ``_Layout``;
+# the second pass takes its answers from the first layout and no copy of
+# the tree is made. Any other shape, and the GTF dialect, use the functions
+# that walk and copy the tree, which stay as they were.
+
+class _MrnaModel:
+    """What the computation reads of one mRNA record."""
+
+    __slots__ = ('mrna', 'coding', 'cds', 'segments', 'protein_id', 'masked')
+
+    def __init__(self, mrna: Gff3Record, coding: bool, cds: List[Gff3Record],
+                 segments: tuple) -> None:
+        self.mrna = mrna
+        self.coding = coding          # what the GFF3 coding predicate returns
+        self.cds = cds                # mrna.get_all_by_type(Gff3Type.CDS)
+        self.segments = segments      # Feature.model_segments(mrna)
+        self.protein_id: Optional[str] = None
+        self.masked: Optional[float] = None   # set with protein_id, by the first pass
+
+
+class _GeneLayout:
+    """A top-level gene: its mRNA children and the CDS span of its other children."""
+
+    __slots__ = ('gene', 'models', 'others', 'other_start', 'other_end')
+
+    def __init__(self, gene: Gff3Record, models: List[_MrnaModel], others: int,
+                 other_start: int, other_end: int) -> None:
+        self.gene = gene
+        self.models = models          # one per mRNA child, in order
+        self.others = others          # number of children that are not mRNAs
+        self.other_start = other_start
+        self.other_end = other_end
+
+
+class _Layout:
+    """The record tree of ``records`` in the shape the two passes read."""
+
+    __slots__ = ('tops', 'genes', 'models', 'segment_cache', 'partial')
+
+    def __init__(self, tops: list, genes: List[_GeneLayout], models: List[_MrnaModel],
+                 segment_cache: Dict[int, tuple], partial: Dict[int, List[Gff3Record]]) -> None:
+        # (top-level record, None or _GeneLayout or _MrnaModel), in order.
+        self.tops = tops
+        self.genes = genes                    # the top-level genes, in order
+        self.models = models                  # every mRNA, in document order
+        self.segment_cache = segment_cache    # id(mrna) -> Feature.model_segments(mrna)
+        # id(gene) -> the children that are left, for genes that lost an mRNA.
+        self.partial = partial
+
+    def gene_rnas(self) -> List[Tuple[Gff3Record, List[Gff3Record]]]:
+        """Genes with more than one mRNA, each with its mRNAs."""
+        return [(gene.gene, [model.mrna for model in gene.models])
+                for gene in self.genes if len(gene.models) > 1]
+
+    def track_mrnas(self) -> List[Gff3Record]:
+        """What ``_mrnas_for_tracks`` returns for the tree."""
+        return [model.mrna for model in self.models if model.mrna.children]
+
+
+def _cds_span_below(rec: Gff3Record, start: int, end: int) -> Optional[Tuple[int, int]]:
+    """``(start, end)`` widened by the CDS records in the subtree of ``rec``.
+
+    Returns ``None`` when the subtree holds a gene, an mRNA or a record that
+    is not a regular one.
+    """
+    regular = Gff3RecordCategory.regular
+    t_gene, t_mrna, t_cds = Gff3Type.gene, Gff3Type.mRNA, Gff3Type.CDS
+    stack = [rec]
+    while stack:
+        node = stack.pop()
+        if node.category is not regular:
+            return None
+        ntype = node.type
+        if ntype is t_cds:
+            if node.start < start:
+                start = node.start
+            if node.end > end:
+                end = node.end
+        elif (ntype is t_gene or ntype is t_mrna) and node is not rec:
+            return None
+        if node.children:
+            stack.extend(node.children)
+    return start, end
+
+
+def _model_of(mrna: Gff3Record, under_gene: bool) -> Optional[_MrnaModel]:
+    """The model of an mRNA record, or ``None`` when a gene, an mRNA or a
+    record that is not a regular one lies below it."""
+    regular = Gff3RecordCategory.regular
+    t_gene, t_mrna, t_exon, t_cds = Gff3Type.gene, Gff3Type.mRNA, Gff3Type.exon, Gff3Type.CDS
+    exons: List[Tuple[int, int]] = []
+    cds: List[Gff3Record] = []
+    flat = True
+    for child in mrna.children:
+        if child.children or child.category is not regular:
+            flat = False
+            break
+        ctype = child.type
+        if ctype is t_cds:
+            cds.append(child)
+        elif ctype is t_exon:
+            exons.append((child.start, child.end))
+        elif ctype is t_gene or ctype is t_mrna:
+            return None
+    if flat:
+        has_cds_child = bool(cds)
+    else:
+        # Records below the children: the order of get_all_by_type.
+        exons, cds = [], []
+        stack = list(reversed(mrna.children))
+        while stack:
+            node = stack.pop()
+            if node.category is not regular:
+                return None
+            ntype = node.type
+            if ntype is t_cds:
+                cds.append(node)
+            elif ntype is t_exon:
+                exons.append((node.start, node.end))
+            elif ntype is t_gene or ntype is t_mrna:
+                return None
+            if node.children:
+                stack.extend(reversed(node.children))
+        has_cds_child = any(child.type is t_cds for child in mrna.children)
+    exons.sort()
+    starts = [s for s, _ in exons]
+    ends = [e for _, e in exons]
+    if cds:
+        segments = (starts, ends, min([r.start for r in cds]), max([r.end for r in cds]), True)
+    else:
+        segments = (starts, ends, JAVA_INT_MAX, JAVA_INT_MIN, False)
+    return _MrnaModel(mrna, under_gene and has_cds_child, cds, segments)
+
+
+def _read_layout(gff: GFF3Data) -> Optional[_Layout]:
+    """The layout of a GFF3 annotation, or ``None`` for an unusual shape.
+
+    The usual shape: genes are top-level records, mRNAs are top-level
+    records or children of a top-level gene, no gene or mRNA lies anywhere
+    else, and every record below a top-level record is a regular one. With
+    it, ``_filter_by_mrna_ids_to_exclude`` keeps or drops whole mRNA
+    subtrees and whole top-level records, and nothing else changes.
+    """
+    regular = Gff3RecordCategory.regular
+    t_gene, t_mrna = Gff3Type.gene, Gff3Type.mRNA
+    tops: list = []
+    genes: List[_GeneLayout] = []
+    models: List[_MrnaModel] = []
+    for rec in gff.records:
+        if rec.parent is not None:
+            return None
+        if rec.category is not regular:
+            if rec.children or rec.type is not None:
+                return None
+            tops.append((rec, None))
+            continue
+        rtype = rec.type
+        if rtype is t_gene:
+            gene_models: List[_MrnaModel] = []
+            others = 0
+            start, end = JAVA_INT_MAX, JAVA_INT_MIN
+            for child in rec.children:
+                if child.type is t_mrna:
+                    if child.parent is not rec or child.category is not regular:
+                        return None
+                    model = _model_of(child, True)
+                    if model is None:
+                        return None
+                    gene_models.append(model)
+                elif child.type is t_gene:
+                    return None
+                else:
+                    span = _cds_span_below(child, start, end)
+                    if span is None:
+                        return None
+                    start, end = span
+                    others += 1
+            item = _GeneLayout(rec, gene_models, others, start, end)
+            genes.append(item)
+            models.extend(gene_models)
+            tops.append((rec, item))
+        elif rtype is t_mrna:
+            model = _model_of(rec, False)
+            if model is None:
+                return None
+            models.append(model)
+            tops.append((rec, model))
+        else:
+            if _cds_span_below(rec, 0, 0) is None:
+                return None
+            tops.append((rec, None))
+    return _Layout(tops, genes, models, {id(m.mrna): m.segments for m in models}, {})
+
+
+def _filtered_layout(layout: _Layout, gff: GFF3Data, mrna_ids: Set[str]
+                     ) -> Tuple[_Layout, GFF3Data]:
+    """The layout without the given mRNAs, and the records it stands for.
+
+    The second value has the top-level records and scaffolds that
+    ``gff.clone_with_record_predicate(_filter_by_mrna_ids_to_exclude(mrna_ids))``
+    keeps, as the records of ``gff`` and not as copies. A gene named in
+    ``partial`` of the returned layout still has all its children there.
+    """
+    tops: list = []
+    genes: List[_GeneLayout] = []
+    models: List[_MrnaModel] = []
+    partial: Dict[int, List[Gff3Record]] = {}
+    records: List[Gff3Record] = []
+    for rec, item in layout.tops:
+        if item is None:
+            pass
+        elif type(item) is _GeneLayout:
+            # An mRNA stays when it is not excluded and has a child.
+            kept = [m for m in item.models if m.mrna.id not in mrna_ids and m.mrna.children]
+            if not kept and not item.others:
+                continue
+            if len(kept) != len(item.models):
+                dropped = {id(m.mrna) for m in item.models} - {id(m.mrna) for m in kept}
+                partial[id(rec)] = [c for c in rec.children if id(c) not in dropped]
+                item = _GeneLayout(rec, kept, item.others, item.other_start, item.other_end)
+            genes.append(item)
+            models.extend(kept)
+        else:
+            if item.mrna.id in mrna_ids or not item.mrna.children:
+                continue
+            models.append(item)
+        tops.append((rec, item))
+        records.append(rec)
+    new_scaffolds: Optional[Dict[str, str]] = None
+    if gff.scaffolds:
+        accepted = {rec.seqid for rec in records if rec.seqid is not None}
+        new_scaffolds = {name: gff.scaffolds[name]
+                         for name in _java_hash_order(list(gff.scaffolds), java_string_hash)
+                         if name in accepted}
+    return (_Layout(tops, genes, models, layout.segment_cache, partial),
+            GFF3Data(records, new_scaffolds))
+
+
+class _FilteredAnnotation(GFF3Data):
+    """The annotation after filtering, copied from its source on demand.
+
+    ``records`` is the deep copy that ``clone_with_record_predicate`` makes;
+    it is made when ``records`` is first read. Writing in the GFF3 dialect
+    does not need the copy: every record of the copy prints the same line
+    as the record it was copied from.
+    """
+
+    def __init__(self, source: GFF3Data, record_filter, layout: _Layout,
+                 view: GFF3Data) -> None:
+        self._source = source
+        self._record_filter = record_filter
+        self._layout = layout
+        self._view = view
+        self._clone: Optional[GFF3Data] = None
+
+    def _cloned(self) -> GFF3Data:
+        if self._clone is None:
+            clone = self._source.clone_with_record_predicate(self._record_filter)
+            clone.scaffolds = self._view.scaffolds      # same names and sequences
+            self._clone = clone
+        return self._clone
+
+    @property
+    def records(self) -> List[Gff3Record]:
+        return self._cloned().records
+
+    @records.setter
+    def records(self, value: List[Gff3Record]) -> None:
+        self._cloned().records = value
+
+    @property
+    def scaffolds(self) -> Dict[str, str]:
+        return self._view.scaffolds
+
+    @scaffolds.setter
+    def scaffolds(self, value: Dict[str, str]) -> None:
+        self._view.scaffolds = value
+        if self._clone is not None:
+            self._clone.scaffolds = value
+
+    def write_all(self, out, fasta_width: int = 70,
+                  parser_support: Optional[GffParserSupport] = None) -> None:
+        support = parser_support or GffParserSupport.gff()
+        if self._clone is not None or type(support) is not GffParserSupport:
+            self._cloned().write_all(out, fasta_width, support)
+            return
+        partial = self._layout.partial
+        for rec in self._view.records:
+            kept = partial.get(id(rec)) if partial else None
+            if kept is None:
+                rec.write(out, support)
+            else:
+                out.write(_gff3_line(rec, support))
+                for child in kept:
+                    child.write(out, support)
+            if rec.category == Gff3RecordCategory.fasta:
+                _write_scaffolds(out, self._view.scaffolds, fasta_width)
+
+
+def _gene_records_from_layout(
+    layout: _Layout,
+    scaffolds: Dict[str, str],
+    masker: str,
+    proteins: Dict[str, ProteinRecord],
+    domains: Dict[str, List[str]],
+    id_mapper,
+    te_domains: Set[str],
+    suspected_te_domains: Set[str],
+    no_domain_cutoff: float,
+    suspected_cutoff: float,
+    verbose: bool = False,
+) -> Dict[str, GeneRecord]:
+    """``_create_gene_records`` for the records a layout stands for.
+
+    The protein id and the masked fraction of an mRNA are computed in the
+    first pass and reused in the second: they depend on the mRNA and its
+    scaffold only.
+    """
+    records: Dict[str, GeneRecord] = {}
+    for gene in layout.genes:
+        coding = [model for model in gene.models if model.coding]
+        if not coding:
+            continue
+        cds_start, cds_end = gene.other_start, gene.other_end
+        for model in gene.models:
+            segments = model.segments
+            if segments[2] < cds_start:
+                cds_start = segments[2]
+            if segments[3] > cds_end:
+                cds_end = segments[3]
+        for model in coding:
+            mrna = model.mrna
+            masked = model.masked
+            if masked is None:
+                protein_id = id_mapper(mrna)
+                scaffold_seq = scaffolds.get(mrna.seqid)
+                if scaffold_seq is None:
+                    raise ValueError(f"Scaffold '{mrna.seqid}' of mRNA '{mrna.id}' has no "
+                                     f"sequence; upstream ABAQS fails on this input")
+                masked = _compute_cds_masked_factor(scaffold_seq, mrna, masker, model.cds)
+                model.protein_id = protein_id
+                model.masked = masked
+            else:
+                protein_id = model.protein_id
+                if scaffolds.get(mrna.seqid) is None:
+                    raise ValueError(f"Scaffold '{mrna.seqid}' of mRNA '{mrna.id}' has no "
+                                     f"sequence; upstream ABAQS fails on this input")
+            record_domains = domains.get(protein_id) if protein_id is not None else None
+            is_te = _is_transposable_element(
+                mrna, record_domains, masked, te_domains, suspected_te_domains,
+                no_domain_cutoff, suspected_cutoff, verbose)
+            records[mrna.id] = GeneRecord(
+                mrna, len(coding), cds_start, cds_end,
                 proteins.get(protein_id) if protein_id is not None else None,
                 record_domains, masked, is_te)
     ordered = _java_hash_order(list(records), java_string_hash)
@@ -1387,7 +1770,8 @@ def _mrnas_for_tracks(gff: GFF3Data) -> Optional[List[Gff3Record]]:
 def _detect_isoforms(gff: GFF3Data, gene_records: Dict[str, GeneRecord],
                      isoforms_min_overlap: float, verbose: bool = False,
                      shuffle_seed: Optional[int] = None,
-                     fixes: Fixes = NO_FIXES) -> Dict[str, IsoformGroup]:
+                     fixes: Fixes = NO_FIXES,
+                     layout: Optional[_Layout] = None) -> Dict[str, IsoformGroup]:
     """Group mRNAs into isoform sets. Returns longest mRNA id to group.
 
     Mirrors ABAQS.detectIsoforms(), including these upstream properties:
@@ -1399,6 +1783,10 @@ def _detect_isoforms(gff: GFF3Data, gene_records: Dict[str, GeneRecord],
 
     ``fixes.zero_cds`` leaves mRNAs without CDS out of both steps;
     ``fixes.isoform_ties`` changes which member of a group is kept.
+
+    ``layout``, when given, stands for the records of ``gff``: the genes
+    with several mRNAs, the mRNAs of the overlap mapping and their segments
+    are taken from it and the tree of ``gff`` is not read.
     """
     collected: Dict[str, _JavaHashSet] = {}
 
@@ -1419,8 +1807,12 @@ def _detect_isoforms(gff: GFF3Data, gene_records: Dict[str, GeneRecord],
         return group
 
     gff_isoforms_count = 0
-    for gene in gff.get_records_by_predicate(lambda r: r.type == Gff3Type.gene):
-        all_rnas = gene.get_all_by_type(Gff3Type.mRNA)
+    if layout is None:
+        gene_rnas = ((gene, gene.get_all_by_type(Gff3Type.mRNA))
+                     for gene in gff.get_records_by_predicate(lambda r: r.type == Gff3Type.gene))
+    else:
+        gene_rnas = layout.gene_rnas()
+    for gene, all_rnas in gene_rnas:
         if fixes.zero_cds:
             all_rnas = [r for r in all_rnas if r.get_segments_by_type(Gff3Type.CDS)]
         if len(all_rnas) > 1:
@@ -1436,9 +1828,13 @@ def _detect_isoforms(gff: GFF3Data, gene_records: Dict[str, GeneRecord],
     # Without nested genes or mRNAs the tracks are built from the mRNA list
     # and the ids excluded so far; otherwise the annotation is cloned in
     # every round, as upstream does. Both give the same tracks.
-    track_mrnas = _mrnas_for_tracks(gff)
+    if layout is None:
+        track_mrnas = _mrnas_for_tracks(gff)
+        segment_cache: Dict[int, tuple] = {}
+    else:
+        track_mrnas = layout.track_mrnas()
+        segment_cache = layout.segment_cache
     excluded_so_far: Set[str] = set()
-    segment_cache: Dict[int, tuple] = {}
     overlapped_count = 0
     max_rounds = len(gene_records) + 2
     for _round in range(max_rounds + 1):
@@ -1767,6 +2163,7 @@ def _do_pass(
     verbose_output_folder: Optional[str],
     shuffle_seed: Optional[int] = None,
     fixes: Fixes = NO_FIXES,
+    layout: Optional[_Layout] = None,
 ) -> Tuple[ABAQSPassResult, Dict[str, IsoformGroup]]:
     """Compute all factors for one pass. Mirrors ABAQS.doComputation()."""
     proteins_with_domains = 0
@@ -1777,7 +2174,7 @@ def _do_pass(
             unique_domains.update(record.domains)
 
     isoforms = _detect_isoforms(gff, gene_records, isoforms_min_overlap, verbose, shuffle_seed,
-                                fixes)
+                                fixes, layout)
     if verbose:
         _log_isoforms(isoforms)
     genes_in_isoforms = sum(len(g.others) for g in isoforms.values())
@@ -1949,12 +2346,15 @@ def compute_abaqs(
     fasta_id_mapper = _make_fasta_protein_id_mapper(
         protein_fasta_id_pattern or DEFAULT_PROTEIN_FASTA_TO_PROTEIN_ID_MAPPER)
     coding_predicate = parser_support.gene_coding_predicate()
+    # The record tree read once; None for GTF and for unusual shapes.
+    layout = _read_layout(gff) if type(parser_support) is GffParserSupport else None
 
     # ---- Proteins ----
     if input_proteins_fasta:
         proteins = _load_proteins_fasta(input_proteins_fasta, fasta_id_mapper)
     else:
-        proteins = _translate_proteins(gff, gff_id_mapper, coding_predicate, gene_code, verbose)
+        proteins = _translate_proteins(gff, gff_id_mapper, coding_predicate, gene_code, verbose,
+                                       layout)
     log.info("Total %s proteins", f"{len(proteins):,}")
     if output_proteins_fasta:
         log.info("Writing proteins fasta to '%s'", output_proteins_fasta)
@@ -2017,16 +2417,22 @@ def compute_abaqs(
         os.makedirs(verbose_output_folder, exist_ok=True)
 
     # ---- First pass ----
-    gene_records = _create_gene_records(
-        gff, masker, proteins, domains, gff_id_mapper, coding_predicate,
-        te_domains, suspected_te_domains,
-        no_domain_cds_masked_cutoff, suspected_domain_masked_cutoff, verbose)
+    if layout is None:
+        gene_records = _create_gene_records(
+            gff, masker, proteins, domains, gff_id_mapper, coding_predicate,
+            te_domains, suspected_te_domains,
+            no_domain_cds_masked_cutoff, suspected_domain_masked_cutoff, verbose)
+    else:
+        gene_records = _gene_records_from_layout(
+            layout, gff.scaffolds, masker, proteins, domains, gff_id_mapper,
+            te_domains, suspected_te_domains,
+            no_domain_cds_masked_cutoff, suspected_domain_masked_cutoff, verbose)
     if verbose:
         log.info("Total collected %s mRNA records for analisys", f"{len(gene_records):,}")
     log.info("***** First pass (before filtering) *****")
     before, isoforms = _do_pass(
         gff, gene_records, reference_dist, busco, isoforms_min_overlap,
-        protein_length_binning, verbose, verbose_output_folder, shuffle_seed, fixes)
+        protein_length_binning, verbose, verbose_output_folder, shuffle_seed, fixes, layout)
 
     # ---- Filtering ----
     mrna_ids_to_remove: Set[str] = set()
@@ -2042,21 +2448,35 @@ def compute_abaqs(
             mrna_ids_to_remove.add(record.mrna.id)
     if verbose:
         log.info("Total get %s mRNA records for removal", f"{len(mrna_ids_to_remove):,}")
-    filtered_gff = gff.clone_with_record_predicate(
-        _filter_by_mrna_ids_to_exclude(mrna_ids_to_remove))
+    record_filter = _filter_by_mrna_ids_to_exclude(mrna_ids_to_remove)
+    if layout is None:
+        filtered_layout = None
+        filtered_gff = second_pass_gff = gff.clone_with_record_predicate(record_filter)
+    else:
+        # No copy of the tree: the second pass reads the layout, and the
+        # result copies the tree only when its records are asked for.
+        filtered_layout, second_pass_gff = _filtered_layout(layout, gff, mrna_ids_to_remove)
+        filtered_gff = _FilteredAnnotation(gff, record_filter, filtered_layout, second_pass_gff)
 
     # ---- Second pass ----
-    filtered_gene_records = _create_gene_records(
-        filtered_gff, masker, proteins, domains, gff_id_mapper, coding_predicate,
-        te_domains, suspected_te_domains,
-        no_domain_cds_masked_cutoff, suspected_domain_masked_cutoff, verbose)
+    if filtered_layout is None:
+        filtered_gene_records = _create_gene_records(
+            filtered_gff, masker, proteins, domains, gff_id_mapper, coding_predicate,
+            te_domains, suspected_te_domains,
+            no_domain_cds_masked_cutoff, suspected_domain_masked_cutoff, verbose)
+    else:
+        filtered_gene_records = _gene_records_from_layout(
+            filtered_layout, second_pass_gff.scaffolds, masker, proteins, domains,
+            gff_id_mapper, te_domains, suspected_te_domains,
+            no_domain_cds_masked_cutoff, suspected_domain_masked_cutoff, verbose)
     if verbose:
         log.info("Total collected %s mRNA records for analisys after filtering",
                  f"{len(filtered_gene_records):,}")
     log.info("***** Second pass (after filtering) *****")
     after, _isoforms_after = _do_pass(
-        filtered_gff, filtered_gene_records, reference_dist, busco, isoforms_min_overlap,
-        protein_length_binning, verbose, verbose_output_folder, shuffle_seed, fixes)
+        second_pass_gff, filtered_gene_records, reference_dist, busco, isoforms_min_overlap,
+        protein_length_binning, verbose, verbose_output_folder, shuffle_seed, fixes,
+        filtered_layout)
 
     result = ABAQSResult(
         input_gff        = str(input_gff3),

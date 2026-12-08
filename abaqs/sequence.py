@@ -159,8 +159,6 @@ class Gff3Type(Enum):
 
 
 _GFF3_TYPE_BY_VALUE = {member.value: member for member in Gff3Type}
-# Member names as plain strings; ``member.name`` goes through a descriptor.
-_GFF3_TYPE_NAME = {member: member.name for member in Gff3Type}
 
 
 class Gff3RecordCategory(Enum):
@@ -825,9 +823,13 @@ class Gff3Record:
         """Return ``(start, end)`` segments of the given type, sorted by start."""
         return sorted([(r.start, r.end) for r in self.get_all_by_type(type_)])
 
-    def get_translated_aminoacid_sequence(self, scaffold_seq: str, code: GeneCode
+    def get_translated_aminoacid_sequence(self, scaffold_seq: str, code: GeneCode,
+                                          cds_recs: Optional[List['Gff3Record']] = None
                                           ) -> Tuple[str, Optional[str]]:
         """Translate CDS to protein. Returns ``(protein_seq, overhang)``.
+
+        ``cds_recs``, when given, is ``self.get_all_by_type(Gff3Type.CDS)``
+        read earlier; the list is not changed.
 
         Mirrors ``Gff3Record.getTranslatedAminoacidSequence()``. CDS segments
         are sorted by position and concatenated. On the plus strand the phase
@@ -836,8 +838,9 @@ class Gff3Record:
         is skipped. A phase of ``.`` on that segment makes upstream throw, and
         this method raises ``ValueError``.
         """
-        cds_recs = self.get_all_by_type(Gff3Type.CDS)
-        cds_recs.sort(key=lambda r: (r.start, r.end))
+        if cds_recs is None:
+            cds_recs = self.get_all_by_type(Gff3Type.CDS)
+        cds_recs = sorted(cds_recs, key=lambda r: (r.start, r.end))
         if not cds_recs:
             raise ValueError(f"Record '{self.id}' has no CDS to translate")
         cds = ''.join(scaffold_seq[r.start - 1:r.end] for r in cds_recs)
@@ -925,7 +928,6 @@ class Gff3Record:
 
 
 _escape_cached = functools.lru_cache(maxsize=1 << 16)(_escape)
-_STRAND_VALUE = {member: member.value for member in Strand}
 # Attribute keys in dict order -> the keys to print after ID and Parent.
 _ATTRIBUTE_ORDER: Dict[Tuple[str, ...], Tuple[str, ...]] = {}
 _ID_AND_PARENT = ('ID', 'Parent')
@@ -981,9 +983,9 @@ def _gff3_line(rec: 'Gff3Record', support: 'GffParserSupport') -> str:
     strand = rec.strand
     phase = rec.phase
     return (f"{_escape_cached(rec.seqid)}\t{_escape_cached(rec.source)}\t"
-            f"{_GFF3_TYPE_NAME[type_] if type_ is not None else '.'}\t"
+            f"{type_._name_ if type_ is not None else '.'}\t"
             f"{rec.start}\t{rec.end}\t{score_text}\t"
-            f"{_STRAND_VALUE[strand] if strand else '.'}\t"
+            f"{strand._value_ if strand else '.'}\t"
             f"{'.' if phase < 0 else phase}\t{column}\n")
 
 
@@ -1177,24 +1179,80 @@ class GFF3Data:
         all_records: List[Gff3Record] = []
         by_key: Dict[str, Gff3Record]  = {}
         scaffolds: Optional[Dict[str, str]] = None
+        # Plain GFF3 dialect: a usual feature line is read here, without a
+        # call per line and per column. Any other line, and any line that
+        # does not fit, goes through ``Gff3Record.from_line``, which also
+        # produces the warnings and error messages.
+        direct = type(support) is GffParserSupport
+        regular = Gff3RecordCategory.regular
+        fasta = Gff3RecordCategory.fasta
+        type_by_value = _GFF3_TYPE_BY_VALUE
+        strand_by_char = _STRAND_BY_CHAR
+        from_line = Gff3Record.from_line
+        append = all_records.append
 
         for line in reader:
             if isinstance(line, bytes):
                 line = line.decode()
-            rec = Gff3Record.from_line(line, accept_missing_id, support)
+            if direct and line and line[0] != '#':
+                parts = line.rstrip('\n\r').split('\t')
+                if len(parts) == 9:
+                    seqid, source, type_text, start, end, score, strand_text, phase, attr_str = parts
+                    type_ = type_by_value.get(type_text)
+                    strand = strand_by_char.get(strand_text[:1])
+                    if (type_ is not None and strand is not None
+                            and start.isascii() and start.isdigit()
+                            and end.isascii() and end.isdigit()
+                            and '%' not in seqid and '%' not in source
+                            and '%' not in attr_str and '\n' not in attr_str):
+                        attrs: Optional[Dict[str, str]] = {}
+                        for part in attr_str.split(';'):
+                            key, sep, value = part.partition('=')
+                            if sep and '=' not in value and key.isidentifier():
+                                attrs[key] = value
+                            else:
+                                attrs = None
+                                break
+                        id_ = attrs.get('ID') if attrs is not None else None
+                        if id_ is not None:
+                            try:
+                                rec = Gff3Record(regular, id_, seqid, source, type_,
+                                                 int(start), int(end),
+                                                 _NAN if score == '.' else float(score), strand,
+                                                 -1 if phase == '.' else int(phase), attrs)
+                            except ValueError:
+                                rec = None         # from_line reports the error
+                            if rec is not None:
+                                append(rec)
+                                by_key[id_] = rec
+                                continue
+            rec = from_line(line, accept_missing_id, support)
             if rec is None:
                 continue
-            all_records.append(rec)
+            append(rec)
             key = support.to_key(rec)
             if key is not None:
                 by_key[key] = rec
-            if rec.category == Gff3RecordCategory.fasta:
+            if rec.category == fasta:
                 scaffolds = _load_fasta_from_reader(reader)
                 break
 
         # Second pass: wire parent-child relationships. A record whose parent
         # key is absent or unknown stays at the top level.
         top_level: List[Gff3Record] = []
+        if direct:
+            for rec in all_records:
+                parent_key = rec.attributes.get('Parent')
+                if parent_key is None:
+                    top_level.append(rec)
+                    continue
+                parent = by_key.get(parent_key)
+                if parent is not None and parent is not rec and parent.id != rec.id:
+                    rec.parent = parent
+                    parent.children.append(rec)
+                else:
+                    top_level.append(rec)
+            return GFF3Data(top_level, scaffolds)
         for rec in all_records:
             parent_key = support.to_parent_key(rec)
             if parent_key is None:
@@ -1273,12 +1331,19 @@ class GFF3Data:
                 continue
             rec.write(out, support)
             if rec.category == Gff3RecordCategory.fasta:
-                # Scaffolds in the iteration order of the upstream HashMap.
-                for name in java_hash_order(list(self.scaffolds), java_string_hash):
-                    seq = self.scaffolds[name]
-                    out.write(f">{name}\n")
-                    for i in range(0, len(seq), fasta_width):
-                        out.write(seq[i:i + fasta_width] + '\n')
+                _write_scaffolds(out, self.scaffolds, fasta_width)
+
+
+def _write_scaffolds(out, scaffolds: Dict[str, str], fasta_width: int) -> None:
+    """The FASTA section of ``GFF3Data.write_all``.
+
+    Scaffolds in the iteration order of the upstream HashMap.
+    """
+    for name in java_hash_order(list(scaffolds), java_string_hash):
+        seq = scaffolds[name]
+        out.write(f">{name}\n")
+        for i in range(0, len(seq), fasta_width):
+            out.write(seq[i:i + fasta_width] + '\n')
 
 
 # =============================================================================
