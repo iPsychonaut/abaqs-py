@@ -18,7 +18,7 @@ test = [
 ]
 
 [project.scripts]
-abaqs = "abaqs.cli:main"
+abaqs = "abaqs.cli:run"
 
 [tool.setuptools.packages.find]
 where = ["."]

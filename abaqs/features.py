@@ -133,20 +133,25 @@ class Feature:
         exon_segs = mrna.get_segments_by_type(Gff3Type.exon)
         starts = [s for s, _ in exon_segs]
         ends   = [e for _, e in exon_segs]
-        cds_segs = mrna.get_segments_by_type(Gff3Type.CDS)
-        # Upstream sentinels when the mRNA has no CDS.
-        cds_start = min((s for s, _ in cds_segs), default=JAVA_INT_MAX)
-        cds_end   = max((e for _, e in cds_segs), default=JAVA_INT_MIN)
-        return starts, ends, cds_start, cds_end, bool(cds_segs)
+        cds = mrna.get_all_by_type(Gff3Type.CDS)
+        if not cds:
+            # Upstream sentinels when the mRNA has no CDS.
+            return starts, ends, JAVA_INT_MAX, JAVA_INT_MIN, False
+        return (starts, ends, min([r.start for r in cds]), max([r.end for r in cds]), True)
 
     @staticmethod
     def from_gff3_mrna_model(mrna: Gff3Record, feature_id: int,
-                             segments: Optional[tuple] = None) -> 'Feature':
-        """Build a feature using CDS span as the effective coordinates."""
+                             segments: Optional[tuple] = None,
+                             locus_key: Optional[LocusKey] = None) -> 'Feature':
+        """Build a feature using CDS span as the effective coordinates.
+
+        ``locus_key``, when given, is the key of the scaffold and strand of
+        ``mrna``; it lets a caller share one key among the features of a locus.
+        """
         if segments is None:
             segments = Feature.model_segments(mrna)
         starts, ends, cds_start, cds_end, _has_cds = segments
-        lkey = LocusKey(mrna.seqid, mrna.strand)
+        lkey = locus_key if locus_key is not None else LocusKey(mrna.seqid, mrna.strand)
         return Feature(
             feature_id      = feature_id,
             name            = mrna.id,
@@ -285,6 +290,9 @@ class FeatureTrack:
         """
         track    = FeatureTrack(name, model)
         counter  = 0
+        # One LocusKey per scaffold and strand. Strand members are single
+        # objects, so id() identifies them.
+        locus_keys: Dict[tuple, LocusKey] = {}
         for mrna in mrnas:
             segments = None
             if model:
@@ -300,7 +308,11 @@ class FeatureTrack:
                 continue
             counter += 1
             if model:
-                feat = Feature.from_gff3_mrna_model(mrna, counter, segments)
+                where = (mrna.seqid, id(mrna.strand))
+                lkey = locus_keys.get(where)
+                if lkey is None:
+                    lkey = locus_keys[where] = LocusKey(mrna.seqid, mrna.strand)
+                feat = Feature.from_gff3_mrna_model(mrna, counter, segments, lkey)
             else:
                 feat = Feature.from_gff3_mrna_generic(mrna, counter)
             track.features.append(feat)

@@ -108,14 +108,14 @@ class Strand(Enum):
         if not s:
             return Strand.unknown
         ch = s[0]
-        mapped = {'+': Strand.plus,
-                  '-': Strand.minus,
-                  '.': Strand.none,
-                  '?': Strand.unknown}.get(ch)
+        mapped = _STRAND_BY_CHAR.get(ch)
         if mapped is None:
             log.warning("Unrecognized strand character %r; coercing to '?'", ch)
             return Strand.unknown
         return mapped
+
+
+_STRAND_BY_CHAR = {member.value: member for member in Strand}
 
 
 class Gff3Type(Enum):
@@ -155,10 +155,12 @@ class Gff3Type(Enum):
 
     @staticmethod
     def value_of_or_none(s: str) -> Optional['Gff3Type']:
-        try:
-            return Gff3Type(s)
-        except ValueError:
-            return None
+        return _GFF3_TYPE_BY_VALUE.get(s)
+
+
+_GFF3_TYPE_BY_VALUE = {member.value: member for member in Gff3Type}
+# Member names as plain strings; ``member.name`` goes through a descriptor.
+_GFF3_TYPE_NAME = {member: member.name for member in Gff3Type}
 
 
 class Gff3RecordCategory(Enum):
@@ -231,6 +233,9 @@ def _parse_position(s: str) -> int:
     raise ValueError(f"Invalid position: {s!r}")
 
 
+_NAN = float('nan')
+
+
 def _parse_score(s: str) -> float:
     return float('nan') if s in ('.', '') else float(s)
 
@@ -249,7 +254,15 @@ def _parse_attributes(attr_str: str) -> Dict[str, str]:
     if not attr_str or attr_str == '.':
         return {}
     result: Dict[str, str] = {}
+    plain = '\n' not in attr_str
     for part in attr_str.split(';'):
+        # Usual case: one '=', and a key made of letters, digits and '_'.
+        # The pattern below then splits at that '=' and the key needs no
+        # unescaping.
+        key, sep, value = part.partition('=')
+        if sep and plain and '=' not in value and key.isidentifier():
+            result[key] = value if '%' not in value else _unescape(value)
+            continue
         if not part.strip():
             continue
         m = _ATTR_PARSE_RE.fullmatch(part) or _ATTR_PARSE_RE.fullmatch(part.strip())
@@ -348,29 +361,28 @@ class GeneCode:
         return translate_sequence(nucleotide_seq, self)
 
 
-_TRIPLETS_RE = re.compile(r'...', re.DOTALL)
-
-
 class _CodonCache(dict):
     """Upper-case triplet to output character, filled on first use.
 
-    A triplet of A, T, C and G maps to its amino acid; any other triplet maps
-    to 'x'. A valid triplet that the table lacks raises KeyError, and the
-    caller repeats the translation codon by codon to report its position.
+    The key is the triplet as a tuple of its three characters. A triplet of
+    A, T, C and G maps to its amino acid; any other triplet maps to 'x'. A
+    valid triplet that the table lacks raises KeyError, and the caller
+    repeats the translation codon by codon to report its position.
     """
 
     def __init__(self, table: Dict[str, str]):
         super().__init__()
         self._table = table
 
-    def __missing__(self, triplet: str) -> str:
+    def __missing__(self, key: Tuple[str, str, str]) -> str:
+        triplet = ''.join(key)
         if _VALID_NUCLEOTIDES.fullmatch(triplet):
             aa = self._table.get(triplet)
             if aa is None:
                 raise KeyError(triplet)
         else:
             aa = 'x'
-        self[triplet] = aa
+        self[key] = aa
         return aa
 
 
@@ -380,7 +392,10 @@ def _translate_ascii(sequence: str, code: GeneCode) -> Optional[Tuple[str, Optio
     if cache is None or cache._table is not code.ncbieaa:
         cache = code.__dict__['_codon_cache'] = _CodonCache(code.ncbieaa)
     try:
-        protein = ''.join(map(cache.__getitem__, _TRIPLETS_RE.findall(sequence.upper())))
+        upper = sequence.upper()
+        # The three slices walk the codon positions; zip stops after the
+        # last complete triplet.
+        protein = ''.join(map(cache.__getitem__, zip(upper[0::3], upper[1::3], upper[2::3])))
     except KeyError:
         return None
     idx = len(sequence) - len(sequence) % 3
@@ -622,10 +637,14 @@ class Gff3Record:
         """
         support = parser_support or GffParserSupport.gff()
         line = line.rstrip('\n\r')
-        if not line or _COMMENT_RE.fullmatch(line):
+        if not line:
+            return None
+        # Comment and meta lines start with '#'; both patterns need it.
+        hash_line = line[0] == '#'
+        if hash_line and _COMMENT_RE.fullmatch(line):
             return None
         try:
-            m = _META_RE.fullmatch(line)
+            m = _META_RE.fullmatch(line) if hash_line else None
             if m:
                 key = _unescape(m.group(1))
                 val = _unescape(m.group(2))
@@ -635,25 +654,30 @@ class Gff3Record:
             parts = line.split('\t')
             if len(parts) < 8:
                 return None
-            seqid   = _unescape(parts[0])
-            source  = _unescape(parts[1])
+            seqid   = parts[0]
+            if '%' in seqid:
+                seqid = _unescape(seqid)
+            source  = parts[1]
+            if '%' in source:
+                source = _unescape(source)
             type_   = support.to_type(parts[2])
             if type_ is None:
                 log.warning("Unrecognized GFF record type:'%s'", parts[2])
                 return None
-            start   = _parse_position(parts[3])
-            end     = _parse_position(parts[4])
-            score   = _parse_score(parts[5])
-            strand  = Strand.of(parts[6])
-            phase   = _parse_phase(parts[7])
+            text    = parts[3]
+            start   = int(text) if text.isascii() and text.isdigit() else _parse_position(text)
+            text    = parts[4]
+            end     = int(text) if text.isascii() and text.isdigit() else _parse_position(text)
+            text    = parts[5]
+            score   = _NAN if text == '.' or text == '' else float(text)
+            strand  = _STRAND_BY_CHAR.get(parts[6][:1]) or Strand.of(parts[6])
+            text    = parts[7]
+            phase   = -1 if text == '.' or text == '' else int(text)
             attrs   = support.parse_attributes(parts[8]) if len(parts) > 8 else {}
             id_     = support.get_id(type_, attrs)
-            if id_ is not None:
-                return Gff3Record._regular(id_, seqid, source, type_,
-                                           start, end, score, strand, phase, attrs)
-            elif accept_missing_id:
-                return Gff3Record._regular(None, seqid, source, type_,
-                                           start, end, score, strand, phase, attrs)
+            if id_ is not None or accept_missing_id:
+                return Gff3Record(Gff3RecordCategory.regular, id_, seqid, source, type_,
+                                  start, end, score, strand, phase, attrs)
             else:
                 raise ValueError(f"Missing ID attribute in GFF3 line: {line!r}")
         except (ValueError, IndexError) as e:
@@ -752,9 +776,7 @@ class Gff3Record:
 
     def get_segments_by_type(self, type_: Gff3Type) -> List[Tuple[int, int]]:
         """Return ``(start, end)`` segments of the given type, sorted by start."""
-        recs = self.get_all_by_type(type_)
-        recs.sort(key=lambda r: (r.start, r.end))
-        return [(r.start, r.end) for r in recs]
+        return sorted([(r.start, r.end) for r in self.get_all_by_type(type_)])
 
     def get_translated_aminoacid_sequence(self, scaffold_seq: str, code: GeneCode
                                           ) -> Tuple[str, Optional[str]]:
@@ -810,6 +832,28 @@ class Gff3Record:
     def write(self, out, parser_support: Optional['GffParserSupport'] = None) -> None:
         """Write this record and its children. Mirrors Gff3Record.print."""
         support = parser_support or GffParserSupport.gff()
+        if type(support) is GffParserSupport and self.category == Gff3RecordCategory.regular:
+            # GFF3 dialect: the lines of the whole subtree in one write.
+            lines: List[str] = []
+            stack = [self]
+            while stack:
+                rec = stack.pop()
+                if rec.category == Gff3RecordCategory.regular:
+                    lines.append(_gff3_line(rec, support))
+                    if rec.children:
+                        stack.extend(reversed(rec.children))
+                else:
+                    if lines:
+                        out.write(''.join(lines))
+                        lines = []
+                    rec._write_generic(out, support)
+            if lines:
+                out.write(''.join(lines))
+            return
+        self._write_generic(out, support)
+
+    def _write_generic(self, out, support: 'GffParserSupport') -> None:
+        """``write`` for any dialect, record by record."""
         if self.category == Gff3RecordCategory.regular:
             out.write(
                 f"{_escape(self.seqid)}\t{_escape(self.source)}\t"
@@ -821,7 +865,7 @@ class Gff3Record:
                 f"{support.format_attributes(self)}\n"
             )
             for child in self.children:
-                child.write(out, support)
+                child._write_generic(out, support)
         elif self.category == Gff3RecordCategory.meta:
             if self.meta_val is not None:
                 out.write(f"##{_escape(self.meta_key)} {_escape(self.meta_val)}\n")
@@ -831,6 +875,69 @@ class Gff3Record:
             out.write("##FASTA\n")
         elif self.category == Gff3RecordCategory.comment:
             out.write("#\n")
+
+
+_escape_cached = functools.lru_cache(maxsize=1 << 16)(_escape)
+_STRAND_VALUE = {member: member.value for member in Strand}
+# Attribute keys in dict order -> the keys to print after ID and Parent.
+_ATTRIBUTE_ORDER: Dict[Tuple[str, ...], Tuple[str, ...]] = {}
+_ID_AND_PARENT = ('ID', 'Parent')
+
+
+def _gff3_line(rec: 'Gff3Record', support: 'GffParserSupport') -> str:
+    """The output line of a regular record in the GFF3 dialect.
+
+    Same text as ``Gff3Record._write_generic`` with ``GffParserSupport``.
+    When no identifier, attribute key or attribute value needs escaping
+    (one search over all of them), the attributes column is assembled
+    directly; otherwise ``format_attributes`` builds it.
+    """
+    attributes = rec.attributes
+    keys = tuple(attributes)
+    order = _ATTRIBUTE_ORDER.get(keys)
+    if order is None:
+        order = tuple(k for k in sorted(keys, key=lambda k: k.lower())
+                      if k not in _ID_AND_PARENT)
+        if len(_ATTRIBUTE_ORDER) < 4096:
+            _ATTRIBUTE_ORDER[keys] = order
+    rec_id = rec.id
+    parent = rec.parent
+    parts: List[str] = []
+    raw: List[str] = []
+    try:
+        if rec_id is not None:
+            raw.append(rec_id)
+            parts.append('ID=' + rec_id)
+        if parent is not None:
+            parent_id = parent.id
+            if parent_id is None:
+                parent_id = ''
+            raw.append(parent_id)
+            parts.append('Parent=' + parent_id)
+        for key in order:
+            value = attributes[key]
+            raw.append(key)
+            raw.append(value)
+            parts.append(key + '=' + value)
+        clean = _MUST_ESCAPE_RE.search(''.join(raw)) is None
+    except TypeError:                    # a value that is not text, such as None
+        clean = False
+    column = ';'.join(parts) if clean else support.format_attributes(rec)
+    score = rec.score
+    if score != score:
+        score_text = '.'
+    elif score == 0.0:
+        score_text = '0'
+    else:
+        score_text = _java_double_to_string(score)
+    type_ = rec.type
+    strand = rec.strand
+    phase = rec.phase
+    return (f"{_escape_cached(rec.seqid)}\t{_escape_cached(rec.source)}\t"
+            f"{_GFF3_TYPE_NAME[type_] if type_ is not None else '.'}\t"
+            f"{rec.start}\t{rec.end}\t{score_text}\t"
+            f"{_STRAND_VALUE[strand] if strand else '.'}\t"
+            f"{'.' if phase < 0 else phase}\t{column}\n")
 
 
 def _java_double_to_string(value: float) -> str:

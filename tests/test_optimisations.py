@@ -235,3 +235,281 @@ def test_collector_state_is_restored(monkeypatch):
     with pytest.raises(Exception):
         scoring.compute_abaqs(str(DATA / "no-such-file.gff3"))
     assert gc.isenabled()
+
+
+# ---- second round: line parsing, annotation writer, track building, CLI entry
+
+import io
+import math
+import subprocess
+import sys
+
+import abaqs.sequence as sequence
+from abaqs.features import Feature, FeatureTrack, JAVA_INT_MAX, JAVA_INT_MIN, LocusKey
+from abaqs.sequence import (
+    GffParserSupport, Gff3Record, Gff3RecordCategory, Strand, _parse_phase, _parse_score,
+)
+
+_ATTR_PARSE_RE = re.compile(r'(\S+)=(.*)', re.ASCII)
+_COMMENT_RE = re.compile(r'#[^#!].*|#', re.ASCII)
+_META_RE = re.compile(r'#[#!](\S+)\s*(.*)', re.ASCII)
+
+
+def old_parse_attributes(attr_str):
+    if not attr_str or attr_str == '.':
+        return {}
+    result = {}
+    for part in attr_str.split(';'):
+        if not part.strip():
+            continue
+        m = _ATTR_PARSE_RE.fullmatch(part) or _ATTR_PARSE_RE.fullmatch(part.strip())
+        if m:
+            result[old_unescape(m.group(1))] = old_unescape(m.group(2))
+        else:
+            raise ValueError(f"Cannot parse GFF3 attribute: {part!r}")
+    return result
+
+
+def old_strand_of(s):
+    if not s:
+        return Strand.unknown
+    return {'+': Strand.plus, '-': Strand.minus, '.': Strand.none, '?': Strand.unknown}.get(s[0], Strand.unknown)
+
+
+def old_type_of(s):
+    try:
+        return Gff3Type(s)
+    except ValueError:
+        return None
+
+
+class _OldGff(GffParserSupport):
+    """The GFF3 dialect with the replaced helpers."""
+
+    def parse_attributes(self, attributes):
+        return old_parse_attributes(attributes)
+
+    def to_type(self, type_str):
+        return old_type_of(type_str)
+
+
+def old_from_line(line, accept_missing_id, support):
+    line = line.rstrip('\n\r')
+    if not line or _COMMENT_RE.fullmatch(line):
+        return None
+    try:
+        m = _META_RE.fullmatch(line)
+        if m:
+            key = old_unescape(m.group(1))
+            val = old_unescape(m.group(2))
+            if key == 'FASTA':
+                return Gff3Record._fasta_marker()
+            return Gff3Record._meta(key, val)
+        parts = line.split('\t')
+        if len(parts) < 8:
+            return None
+        seqid = old_unescape(parts[0])
+        source = old_unescape(parts[1])
+        type_ = support.to_type(parts[2])
+        if type_ is None:
+            return None
+        start = old_parse_position(parts[3])
+        end = old_parse_position(parts[4])
+        score = _parse_score(parts[5])
+        strand = old_strand_of(parts[6])
+        phase = _parse_phase(parts[7])
+        attrs = support.parse_attributes(parts[8]) if len(parts) > 8 else {}
+        id_ = support.get_id(type_, attrs)
+        if id_ is not None:
+            return Gff3Record._regular(id_, seqid, source, type_, start, end, score, strand, phase, attrs)
+        elif accept_missing_id:
+            return Gff3Record._regular(None, seqid, source, type_, start, end, score, strand, phase, attrs)
+        else:
+            raise ValueError(f"Missing ID attribute in GFF3 line: {line!r}")
+    except (ValueError, IndexError) as e:
+        raise ValueError(f"Exception while parsing GFF3 line: {line!r} -- {e}") from e
+
+
+def _fields(rec):
+    if rec is None:
+        return None
+    return (rec.category, rec.id, rec.seqid, rec.source, rec.type, rec.start, rec.end, repr(rec.score),
+            rec.strand, rec.phase, list(rec.attributes.items()), rec.meta_key, rec.meta_val)
+
+
+def _outcome(func, *args):
+    try:
+        return 'ok', _fields(func(*args))
+    except ValueError as error:
+        return 'error', str(error)
+
+
+_ATTRIBUTE_PARTS = ['ID=a1', 'ID=', 'Parent=g1', 'Name=x y', 'a=b=c', ' k=v', 'k =v', 'k= v', '=v', 'k=',
+                    'novalue', '', ' ', 'k%3D=v%41', 'é=1', 'a.b=c', 'a-b=c', '9k=v', 'ID=m%3B1', 'k=v\x0b',
+                    'proteinId=77', 'x= = ', '\x1cq=1', 'Note=a,b']
+_COLUMNS = [
+    ['chr1', 'c%41', '', 'é x'],
+    ['src', '.', 's%2C'],
+    ['gene', 'mRNA', 'CDS', 'exon', 'transcript', 'start_codon', 'chromosome', 'Gene', ''],
+    ['1', '12', '<5', ' 7 ', 'x', '１２', '', '+3', '007'],
+    ['9', '100', '>20', 'y', '٣'],
+    ['.', '', '1.5', '0', 'nan', 'abc', '1e3'],
+    ['+', '-', '.', '?', '', 'x', '+-'],
+    ['.', '', '0', '2', 'a', '-1'],
+]
+_OTHER_LINES = ['', '\n', '#', '# comment', '#!x y', '##gff-version 3', '##FASTA', '##FASTA ', '###',
+                '##a%41 b%42', 'chr1\tsrc\tgene', ' ', '#\tx']
+
+
+def _random_line(rng):
+    if rng.random() < 0.12:
+        return rng.choice(_OTHER_LINES)
+    columns = [rng.choice(options) for options in _COLUMNS]
+    count = rng.choice((8, 9, 9, 9, 9, 10))
+    if count >= 9:
+        columns.append(';'.join(rng.choice(_ATTRIBUTE_PARTS) for _ in range(rng.randint(0, 5))))
+    if count == 10:
+        columns.append('extra')
+    return '\t'.join(columns) + rng.choice(('', '\n', '\r\n'))
+
+
+def test_line_parsing_matches_the_replaced_code():
+    rng = random.Random(21)
+    regular = 0
+    for _ in range(40000):
+        line = _random_line(rng)
+        for accept in (False, True):
+            new = _outcome(Gff3Record.from_line, line, accept, GffParserSupport.gff())
+            assert new == _outcome(old_from_line, line, accept, _OldGff()), repr(line)
+            # a dialect object of another class takes the same code
+            assert new == _outcome(Gff3Record.from_line, line, accept, _OldGff()), repr(line)
+            gtf = _outcome(Gff3Record.from_line, line, accept, GffParserSupport.gtf())
+            assert gtf == _outcome(old_from_line, line, accept, GffParserSupport.gtf()), repr(line)
+        regular += new[0] == 'ok' and new[1] is not None
+    assert regular > 2000
+
+
+def test_attribute_parsing_matches_the_replaced_code():
+    rng = random.Random(22)
+    for _ in range(40000):
+        text = ';'.join(rng.choice(_ATTRIBUTE_PARTS + ['k=a\nb', 'x=1\n']) for _ in range(rng.randint(0, 6)))
+        try:
+            expected = list(old_parse_attributes(text).items())
+        except ValueError as error:
+            with pytest.raises(ValueError) as raised:
+                sequence._parse_attributes(text)
+            assert str(raised.value) == str(error), repr(text)
+        else:
+            assert list(sequence._parse_attributes(text).items()) == expected, repr(text)
+
+
+def test_strand_and_type_lookup_match_the_replaced_code():
+    for text in ['', '+', '-', '.', '?', 'x', '+-', '-+', ' +', 'plus']:
+        assert Strand.of(text) is old_strand_of(text)
+    for text in [t.value for t in Gff3Type] + ['', 'Gene', 'mrna', 'cds ', 'chromosome']:
+        assert Gff3Type.value_of_or_none(text) is old_type_of(text)
+
+
+def _random_record(rng, depth=0):
+    category = Gff3RecordCategory.regular if depth == 0 or rng.random() < 0.93 else rng.choice(
+        [Gff3RecordCategory.meta, Gff3RecordCategory.fasta, Gff3RecordCategory.comment])
+    texts = ['chr1', 'a b', 'x;y', 'é', 'k=v', 'p%q', 'tab\there', 'm,n', '', 'Z_9']
+    keys = ['ID', 'Parent', 'Name', 'name', 'NAME', 'proteinId', 'k;1', 'a=b', 'Note', 'é']
+    attributes = {rng.choice(keys): rng.choice(texts + [None] if rng.random() < 0.03 else texts)
+                  for _ in range(rng.randint(0, 5))}
+    record = Gff3Record(
+        category, rng.choice([None, 'id1', 'id;2', 'é3', '']), rng.choice(texts + [None]), rng.choice(texts + [None]),
+        rng.choice(list(Gff3Type) + [None]), rng.randint(0, 5000), rng.randint(0, 5000),
+        rng.choice([float('nan'), 0.0, -0.0, 1.5, 3.0, 1e10, 0.1]), rng.choice(list(Strand) + [None]),
+        rng.randint(-1, 2), attributes,
+        meta_key=rng.choice(['gff-version', 'k;v']), meta_val=rng.choice([None, '3', 'a b']))
+    if depth < 3:
+        for _ in range(rng.randint(0, 3)):
+            _random_record(rng, depth + 1)._set_parent(record)
+    return record
+
+
+def test_record_writer_matches_the_replaced_code():
+    rng = random.Random(23)
+    support = GffParserSupport.gff()
+    escaped = 0
+    for _ in range(3000):
+        record = _random_record(rng)
+        old, new = io.StringIO(), io.StringIO()
+        record._write_generic(old, support)
+        record.write(new, support)
+        assert new.getvalue() == old.getvalue()
+        escaped += '%' in old.getvalue()
+        # no dialect given: the GFF3 dialect
+        default = io.StringIO()
+        record.write(default)
+        assert default.getvalue() == old.getvalue()
+    assert escaped > 500
+
+
+def test_record_writer_other_dialects_use_the_record_by_record_code(synth):
+    for support in (GffParserSupport.gtf(), _OldGff()):
+        for record in synth.records[:40]:
+            old, new = io.StringIO(), io.StringIO()
+            record._write_generic(old, support)
+            record.write(new, support)
+            assert new.getvalue() == old.getvalue()
+
+
+def _old_segments(mrna, type_):
+    recs = mrna.get_all_by_predicate(lambda r: r.type == type_)
+    recs.sort(key=lambda r: (r.start, r.end))
+    return [(r.start, r.end) for r in recs]
+
+
+def _old_model_segments(mrna):
+    exon_segs = _old_segments(mrna, Gff3Type.exon)
+    cds_segs = _old_segments(mrna, Gff3Type.CDS)
+    return ([s for s, _ in exon_segs], [e for _, e in exon_segs],
+            min((s for s, _ in cds_segs), default=JAVA_INT_MAX),
+            max((e for _, e in cds_segs), default=JAVA_INT_MIN), bool(cds_segs))
+
+
+def test_segments_match_the_replaced_code(synth):
+    rng = random.Random(24)
+    records = synth.get_records_by_predicate(lambda r: r.type in (Gff3Type.gene, Gff3Type.mRNA))
+    records += [_random_record(rng) for _ in range(500)]
+    assert len(records) > 600
+    for record in records:
+        for type_ in (Gff3Type.exon, Gff3Type.CDS):
+            assert record.get_segments_by_type(type_) == _old_segments(record, type_)
+        assert Feature.model_segments(record) == _old_model_segments(record)
+
+
+def test_track_features_are_unchanged_by_shared_locus_keys(synth):
+    mrnas = synth.get_records_by_predicate(lambda r: r.type == Gff3Type.mRNA)
+    track = FeatureTrack.create_from_mrnas(mrnas, 'gff3Data', model=True)
+    assert len(track.features) == len(mrnas) > 50
+    for number, (mrna, feature) in enumerate(zip(mrnas, track.features), start=1):
+        alone = Feature.from_gff3_mrna_model(mrna, number)
+        assert feature.locus_key == alone.locus_key == LocusKey(mrna.seqid, mrna.strand)
+        assert hash(feature.locus_key) == hash(alone.locus_key)
+        assert vars(feature) | {'locus_key': None} == vars(alone) | {'locus_key': None}
+    keys = {id(f.locus_key) for f in track.features}
+    assert len(keys) == len({(f.locus_key.scaffold, f.locus_key.strand) for f in track.features})
+
+
+def test_command_line_entry_runs_without_the_collector(tmp_path):
+    """``run`` gives the files of ``main`` and leaves the collector off and frozen."""
+    arguments = ["-ig", str(DATA / "synth1.gff3"), "-is", str(DATA / "synth1.fasta"),
+                 "-id", str(DATA / "synth1.jgi_ipr.tab"), "-mg", "attributes:proteinId:.*->{0}", "-ib", BUSCO]
+    files = {}
+    for entry in ("main", "run"):
+        out = tmp_path / entry
+        (out / "vo").mkdir(parents=True)
+        code = ("import gc, sys\nfrom abaqs import cli\n"
+                f"cli.{entry}(sys.argv[1:])\nprint(gc.isenabled(), gc.get_freeze_count() > 0)\n")
+        done = subprocess.run(
+            [sys.executable, "-c", code, *arguments, "-o", str(out / "result.tsv"),
+             "-og", str(out / "filtered.gff3"), "-vo", str(out / "vo")],
+            cwd=ROOT, capture_output=True, text=True, check=True)
+        assert done.stdout.split() == (["True", "False"] if entry == "main" else ["False", "True"])
+        files[entry] = {str(f.relative_to(out)): f.read_bytes() for f in sorted(out.rglob("*")) if f.is_file()}
+    assert len(files["main"]) == 4 and files["run"] == files["main"]
+    module = subprocess.run([sys.executable, "-m", "abaqs", "--version"], cwd=ROOT, capture_output=True, text=True)
+    assert module.returncode == 0 and module.stdout.strip()

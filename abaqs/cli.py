@@ -16,6 +16,7 @@ Differences from upstream:
 from __future__ import annotations
 
 import argparse
+import gc
 import gzip
 import logging
 import sys
@@ -237,3 +238,20 @@ def main(argv=None) -> None:
             print_result(result, args.input_gff, fh)
     else:
         print_result(result, args.input_gff)
+
+
+def run(argv=None) -> None:
+    """Entry point of the ``abaqs`` command and of ``python -m abaqs``.
+
+    ``main`` with the cyclic garbage collector off for the rest of the
+    process. The process ends after ``main``, so collecting the record
+    trees that became garbage is work without a use; reference counting
+    still frees everything else. ``gc.freeze`` keeps the collection at
+    interpreter shutdown from scanning what is left. Code that calls
+    ``main`` in a process that goes on should not use this function.
+    """
+    gc.disable()
+    try:
+        main(argv)
+    finally:
+        gc.freeze()
