@@ -239,7 +239,7 @@ Options that upstream does not have:
 | `--busco-lineage` | `eukaryota_odb10` | lineage for `--busco-auto-run` |
 | `--busco-threads` | `4` | threads for `--busco-auto-run` |
 | `--fix-busco-counts` | off | read `-ib` values without `%` as counts; upstream divides them by 100 |
-| `--fix-internal-stops` | off | call a model with an internal stop codon incomplete; upstream never does |
+| `--fix-internal-stops` | off | call a model with an internal stop codon incomplete; upstream does so only when the stop codon is the first residue |
 | `--fix-zero-cds` | off | leave mRNAs without CDS out of isoform detection; upstream gives them an empty span that can hide an overlapping pair |
 | `--fix-isoform-ties` | off | among isoforms of equal protein length keep the lowest mRNA id; upstream keeps the first in Java hash order |
 | `--shuffle-seed` | | diagnostic: shuffle the feature order of the isoform overlap mapping |
@@ -301,7 +301,7 @@ upstream program for the same command line. Before this version it was on by def
 ## Differences from upstream
 
 Default behaviour follows upstream `3059a80`, including behaviour that looks unintended
-(internal stop codons are never flagged as incomplete; `-ib` values without `%` are divided
+(an internal stop codon does not make a model incomplete; `-ib` values without `%` are divided
 by 100; `TO_DOT` behaves like `TO_N`). The differences are:
 
 - Log lines go to stderr; upstream writes them to stdout.
@@ -329,7 +329,7 @@ The tests need no Java and no genome data.
 
 - **Differential tests.** `tests/fixtures/generate_fixtures.py` writes a small synthetic
   genome as GFF3, GFF3 with embedded FASTA, GTF and GenBank-style GFF3. The upstream jar,
-  built from `3059a80`, was run on 20 argument sets; its outputs are stored under
+  built from `3059a80`, was run on 21 argument sets; its outputs are stored under
   `tests/fixtures/expected/java-3059a80`. `tests/test_parity_goldens.py` runs this port with
   the same arguments. The result table, `bins.tsv`, `computations.tsv` and the `-og` file are
   byte-identical, and the sets of TE models, incomplete models, isoform groups and retained

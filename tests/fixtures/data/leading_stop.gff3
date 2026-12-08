@@ -1,0 +1,60 @@
+##gff-version 3
+# Models for the stop-codon loop of ABAQS.isIncomplete at upstream 3059a80.
+# The loop tests the first residue at every position, so a model whose protein
+# starts with a stop codon and has at least three residues is incomplete.
+# mRNA_1: protein *AAA*, start_codon and stop_codon: incomplete in Java (first residue is a stop, length >= 3)
+s1	synthetic	gene	61	75	.	+	.	ID=gene_1
+s1	synthetic	mRNA	61	75	.	+	.	ID=mRNA_1;Parent=gene_1
+s1	synthetic	exon	61	75	.	+	.	ID=exon_1;Parent=mRNA_1
+s1	synthetic	CDS	61	75	.	+	0	ID=cds_1;Parent=mRNA_1
+s1	synthetic	start_codon	61	63	.	+	0	ID=start_1;Parent=mRNA_1
+s1	synthetic	stop_codon	73	75	.	+	0	ID=stop_1;Parent=mRNA_1
+# mRNA_2: protein *A: complete in Java (length 2, the loop does not run)
+s1	synthetic	gene	136	141	.	+	.	ID=gene_2
+s1	synthetic	mRNA	136	141	.	+	.	ID=mRNA_2;Parent=gene_2
+s1	synthetic	exon	136	141	.	+	.	ID=exon_2;Parent=mRNA_2
+s1	synthetic	CDS	136	141	.	+	0	ID=cds_2;Parent=mRNA_2
+s1	synthetic	start_codon	136	138	.	+	0	ID=start_2;Parent=mRNA_2
+s1	synthetic	stop_codon	139	141	.	+	0	ID=stop_2;Parent=mRNA_2
+# mRNA_3: protein *AA: incomplete in Java (length 3, the loop runs once)
+s1	synthetic	gene	202	210	.	+	.	ID=gene_3
+s1	synthetic	mRNA	202	210	.	+	.	ID=mRNA_3;Parent=gene_3
+s1	synthetic	exon	202	210	.	+	.	ID=exon_3;Parent=mRNA_3
+s1	synthetic	CDS	202	210	.	+	0	ID=cds_3;Parent=mRNA_3
+s1	synthetic	start_codon	202	204	.	+	0	ID=start_3;Parent=mRNA_3
+s1	synthetic	stop_codon	208	210	.	+	0	ID=stop_3;Parent=mRNA_3
+# mRNA_4: protein MA*AA*: complete in Java (internal stop, first residue M)
+s1	synthetic	gene	271	288	.	+	.	ID=gene_4
+s1	synthetic	mRNA	271	288	.	+	.	ID=mRNA_4;Parent=gene_4
+s1	synthetic	exon	271	288	.	+	.	ID=exon_4;Parent=mRNA_4
+s1	synthetic	CDS	271	288	.	+	0	ID=cds_4;Parent=mRNA_4
+# mRNA_5: protein *AAA*, no start_codon: incomplete (no start)
+s1	synthetic	gene	349	363	.	+	.	ID=gene_5
+s1	synthetic	mRNA	349	363	.	+	.	ID=mRNA_5;Parent=gene_5
+s1	synthetic	exon	349	363	.	+	.	ID=exon_5;Parent=mRNA_5
+s1	synthetic	CDS	349	363	.	+	0	ID=cds_5;Parent=mRNA_5
+s1	synthetic	stop_codon	361	363	.	+	0	ID=stop_5;Parent=mRNA_5
+# mRNA_6: protein MAAA*: complete
+s1	synthetic	gene	424	438	.	+	.	ID=gene_6
+s1	synthetic	mRNA	424	438	.	+	.	ID=mRNA_6;Parent=gene_6
+s1	synthetic	exon	424	438	.	+	.	ID=exon_6;Parent=mRNA_6
+s1	synthetic	CDS	424	438	.	+	0	ID=cds_6;Parent=mRNA_6
+# mRNA_7: protein *AAA, start_codon only: incomplete (no stop)
+s1	synthetic	gene	499	510	.	+	.	ID=gene_7
+s1	synthetic	mRNA	499	510	.	+	.	ID=mRNA_7;Parent=gene_7
+s1	synthetic	exon	499	510	.	+	.	ID=exon_7;Parent=mRNA_7
+s1	synthetic	CDS	499	510	.	+	0	ID=cds_7;Parent=mRNA_7
+s1	synthetic	start_codon	499	501	.	+	0	ID=start_7;Parent=mRNA_7
+# mRNA_8: protein *: complete in Java (length 1, the loop does not run)
+s1	synthetic	gene	571	573	.	+	.	ID=gene_8
+s1	synthetic	mRNA	571	573	.	+	.	ID=mRNA_8;Parent=gene_8
+s1	synthetic	exon	571	573	.	+	.	ID=exon_8;Parent=mRNA_8
+s1	synthetic	CDS	571	573	.	+	0	ID=cds_8;Parent=mRNA_8
+s1	synthetic	start_codon	571	573	.	+	0	ID=start_8;Parent=mRNA_8
+s1	synthetic	stop_codon	571	573	.	+	0	ID=stop_8;Parent=mRNA_8
+# mRNA_9: protein **A*: incomplete in Java (first residue is a stop)
+s1	synthetic	gene	634	645	.	+	.	ID=gene_9
+s1	synthetic	mRNA	634	645	.	+	.	ID=mRNA_9;Parent=gene_9
+s1	synthetic	exon	634	645	.	+	.	ID=exon_9;Parent=mRNA_9
+s1	synthetic	CDS	634	645	.	+	0	ID=cds_9;Parent=mRNA_9
+s1	synthetic	start_codon	634	636	.	+	0	ID=start_9;Parent=mRNA_9

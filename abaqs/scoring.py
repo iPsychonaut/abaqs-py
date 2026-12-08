@@ -17,8 +17,10 @@ Public entry points:
     print_result(...)    two-block result table in the upstream format
 
 Upstream behaviour that is reproduced on purpose (see PARITY_REPORT.md):
-  - The incomplete-gene test never flags internal stop codons. The
-    correction is ``fix_internal_stops=True`` (``--fix-internal-stops``).
+  - The incomplete-gene test does not flag internal stop codons: its loop
+    tests the first residue, so it only fires for a protein that begins
+    with a stop codon. The correction is ``fix_internal_stops=True``
+    (``--fix-internal-stops``).
   - All factors divide by the number of gene records.
   - BUSCO strings without ``%`` are still divided by 100. The correction is
     available with ``fix_busco_counts=True`` (``--fix-busco-counts``).
@@ -1235,12 +1237,15 @@ def _is_incomplete(record: GeneRecord, fix_internal_stops: bool = False) -> bool
 
     Complete means: starts with M or the mRNA has a ``start_codon`` child,
     and ends with ``*`` or the mRNA has a ``stop_codon`` child. Upstream
-    has a loop meant to flag internal stop codons, but it tests the first
-    residue, which is already known not to matter there, so it never
-    fires. Internal stops are therefore not flagged.
+    then has a loop meant to flag internal stop codons, but at every
+    position it tests the first residue. So an internal stop is not
+    flagged, and a model that passed both tests is incomplete when its
+    protein begins with ``*`` and has at least three residues (the loop
+    runs from the second residue to the one before the last). That needs
+    a ``start_codon`` child, since the first residue is not M.
 
-    ``fix_internal_stops`` applies the test the loop was written for: a
-    ``*`` between the first and the last residue makes the model incomplete.
+    ``fix_internal_stops`` adds the test the loop was written for: a ``*``
+    between the first and the last residue makes the model incomplete.
     """
     if record.protein is None or record.protein.sequence is None:
         return True
@@ -1248,6 +1253,8 @@ def _is_incomplete(record: GeneRecord, fix_internal_stops: bool = False) -> bool
     children = record.mrna.children
     if protein[0] == 'M' or any(c.type == Gff3Type.start_codon for c in children):
         if protein[-1] == '*' or any(c.type == Gff3Type.stop_codon for c in children):
+            if protein[0] == '*' and len(protein) >= 3:
+                return True
             return fix_internal_stops and '*' in protein[1:-1]
         return True
     return True

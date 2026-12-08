@@ -208,6 +208,14 @@
       "{tmp}/proteins.fasta",
       "-fw",
       "60"
+    ],
+    "gff3_leading_stop": [
+      "-ig",
+      "leading_stop.gff3",
+      "-is",
+      "leading_stop.fasta",
+      "-id",
+      "leading_stop.interpro.tsv"
     ]
   },
   "og_ext": {

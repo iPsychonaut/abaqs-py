@@ -17,14 +17,16 @@ the code of the second round: passes; timing of that code on the six
 genomes recorded (section 12); third optimisation round after a second
 profile of Mycoli1 (section 12); Target B repeated on the six genomes with
 the code of the third round: passes; timing of that code on the six
-genomes recorded, two passes (section 12).
+genomes recorded, two passes (section 12); a parity defect in the
+incomplete-gene rule found on a synthetic input and corrected (section 3,
+Defect found on 2026-12-08).
 
 ## 1. Status
 
 | Target | Criterion | Status |
 |---|---|---|
 | A, formula | composite reproduces published tables S1A, S1B, S5 and the S4 no-TE variant within 1e-6 | Passes. Run by Ian on 2026-12-06 at commit `c7f7e14` against CSVs exported from the publisher's xlsx files: 9 tests pass. S1A, S1B and S5 reproduce within 1e-6 (1,832 rows); the S4 no-TE variant reproduces within 1e-6 for the 88 S4 rows that have a row in S5; the raw-D guard passes. Five S4 rows have no published components (section 10, item 1). The derived CSVs are committed (`17d5230`, confirmed by Ian on 2026-12-06), so the test runs in every checkout. |
-| B, upstream Java at `3059a80` | every row of both blocks identical at 4 decimals, intermediates within 1e-9, identical TE, incomplete, isoform and retained-mRNA sets | Passes on the synthetic fixtures (20 argument sets, section 3) and on six real genomes, Aalte1, Altalt1, Neucr2, Sclci1, Mycoli1 and Hanuv1, with a fixed BUSCO string (section 3, Real genomes). Neucr2 has 898 isoform groups; Sclci1 has 7,482 TE models; Mycoli1 has 97,030 gene models and 22,674 incomplete models. The same six genomes also pass in the 36 runs of Phase 5, which use each genome's own BUSCO summary, both reference distributions and three `-sdc` values (section 11). The seventh genome of the matrix, Alaesc1, is not run: its inputs are archived at JGI (section 3). |
+| B, upstream Java at `3059a80` | every row of both blocks identical at 4 decimals, intermediates within 1e-9, identical TE, incomplete, isoform and retained-mRNA sets | Passes on the synthetic fixtures (21 argument sets, section 3; one was added on 2026-12-08 with the correction of a defect in the incomplete-gene rule) and on six real genomes, Aalte1, Altalt1, Neucr2, Sclci1, Mycoli1 and Hanuv1, with a fixed BUSCO string (section 3, Real genomes). Neucr2 has 898 isoform groups; Sclci1 has 7,482 TE models; Mycoli1 has 97,030 gene models and 22,674 incomplete models. The same six genomes also pass in the 36 runs of Phase 5, which use each genome's own BUSCO summary, both reference distributions and three `-sdc` values (section 11). The seventh genome of the matrix, Alaesc1, is not run: its inputs are archived at JGI (section 3). |
 | C, published per-genome numbers | report only | Done for six genomes (section 11). The September reference distribution reproduces the published PLD; no `-sdc` value reproduces the published TE fraction. Published ABAQS is reproduced within 0.0006 for Aalte1, Altalt1 and Hanuv1, within 0.003 for Mycoli1, and not for Neucr2 and Sclci1. |
 
 Phase 6 (improvement metrics) was started on 2026-12-07 (section 12): three
@@ -96,7 +98,7 @@ of `tests/fixtures/cases.json` and stored the outputs. `tests/test_parity_golden
 runs abaqs-py with exactly the same arguments and compares.
 No Java is needed to run the tests.
 
-Result for all 20 argument sets:
+Result for all 21 argument sets:
 
 | Check | Criterion in the handoff | Result |
 |---|---|---|
@@ -135,9 +137,72 @@ filtering, a = after filtering; id counts are for the first pass):
 | `gtf_to_gff3_output` | 0.3503 | 0.4040 | 0.2865 / 0.2915 | 0.6154 / 0.5833 | 0.1282 / 0.0000 | 0.2692 / 0.0417 | 10 | 30 | 21 | 49 |
 | `gff3_external_commands` | 0.3345 | 0.4134 | 0.2876 / 0.2917 | 0.6154 / 0.7059 | 0.1026 / 0.0000 | 0.2564 / 0.0392 | 8 | 30 | 20 | 52 |
 | `gff3_proteins_fasta_width_60` | 0.3567 | 0.4450 | 0.2876 / 0.2917 | 0.6154 / 0.7059 | 0.1026 / 0.0000 | 0.2564 / 0.0392 | 8 | 30 | 20 | 52 |
+| `gff3_leading_stop` | 0.0537 | 0.0537 | 0.0065 / 0.0065 | 0.4444 / 0.4444 | 0.0000 / 0.0000 | 0.0000 / 0.0000 | 0 | 5 | 0 | 9 |
 
 "Incomplete genes factor" in the result table is one minus the incomplete
-fraction, so 0.6154 with 30 incomplete models of 78.
+fraction, so 0.6154 with 30 incomplete models of 78. `gff3_leading_stop`
+runs on its own input of nine models (see the next subsection).
+
+### Defect found on 2026-12-08: proteins that begin with a stop codon
+
+Until 2026-12-08 the port, this report and the README said that the stop
+codon loop of `ABAQS.isIncomplete` never fires. That was wrong. The loop at
+`3059a80` is
+
+```java
+for (int index=1;index<protein.length-1;index++) {
+    if (protein[0]=='*') return true;
+}
+```
+
+It tests the first residue at every position. It cannot see an internal
+stop codon, but it does fire when the first residue is a stop codon and
+the loop runs at least once, which needs three residues or more. Such a
+protein fails the start test (first residue `M`) unless the mRNA has a
+`start_codon` child. So upstream calls a model incomplete when it has a
+`start_codon` child, passes the stop test (last residue `*` or a
+`stop_codon` child), and its protein begins with `*` and has at least
+three residues. The port called such a model complete.
+
+How it was found: a synthetic input in the shape of Mycoli1 (97,030
+one-mRNA models in the line format of the JGI converter, random
+sequence), built in the container to time abaqs-py against Java. Random
+coding sequence begins with a stop codon in about 3 of 64 models. On that
+input Java gave an incomplete genes factor of 0.7942 and the port 0.8302,
+in the code of every commit up to `56e6cd0`.
+
+Correction: `abaqs.scoring._is_incomplete` now returns incomplete in that
+case. Pinned by the new argument set `gff3_leading_stop`: nine one-mRNA
+models (`tests/fixtures/data/leading_stop.gff3`, each described in a
+comment line) run through the pinned jar. Java calls five of the nine
+incomplete:
+
+| Model | Protein | `start_codon`, `stop_codon` children | Java |
+|---|---|---|---|
+| `mRNA_1` | `*AAA*` | both | incomplete (first residue is a stop, five residues) |
+| `mRNA_2` | `*A` | both | complete (two residues, the loop does not run) |
+| `mRNA_3` | `*AA` | both | incomplete (three residues) |
+| `mRNA_4` | `MA*AA*` | both | complete (internal stop codon, not seen) |
+| `mRNA_5` | `*AAA*` | none | incomplete (start test) |
+| `mRNA_6` | `MAAA*` | both | complete |
+| `mRNA_7` | `*AAA` | start only | incomplete (stop test) |
+| `mRNA_8` | `*` | both | complete (one residue) |
+| `mRNA_9` | `**A*` | both | incomplete (first residue is a stop) |
+
+Before the correction the port called `mRNA_1`, `mRNA_3` and `mRNA_9`
+complete. After it, all four output files of abaqs-py on the synthetic
+97,030-model input are byte-identical to the Java files, and the other 20
+argument sets and the two public genomes of section 12 give the same
+bytes as before.
+
+Effect on the results in this report: none. A model of this kind would
+have shown as a difference in the incomplete-model sets, which
+`run_parity.sh` compares, and those sets were identical in every run on
+the six JGI genomes (section 3, Real genomes; the 36 runs of section 11;
+the repeats of section 12). The six genomes contain no such model. The
+published real-genome numbers of this report stand. What was wrong is the
+description of upstream and the behaviour of the port on inputs that have
+such models.
 
 The same comparison runs live against a jar with `tests/parity/run_parity.sh`
 (section 9). It was run on the fixture for the default arguments and for the
@@ -490,8 +555,11 @@ incomplete fraction (1 - 0.9862 = 0.0138) equal the Table S1 values (1 and
 
 Each item was confirmed against Java output on the fixture unless marked.
 
-1. The incomplete-gene test never flags internal stop codons (the inner loop
-   tests `protein[0]`).
+1. The incomplete-gene test never flags internal stop codons: its loop
+   tests `protein[0]` at every position. The loop fires only for a protein
+   of three or more residues whose first residue is a stop codon; with a
+   `start_codon` child and a passed stop test such a model is incomplete
+   (section 3, Defect found on 2026-12-08; golden `gff3_leading_stop`).
 2. Incomplete, TE and isoform factors divide by the number of gene records.
 3. BUSCO strings without `%` are divided by 100. `-ib 'C:720[S:630,D:90],...'`
    gives completeness 7.2 and a negative ABAQS score (-0.2499 on the fixture).
@@ -688,7 +756,7 @@ for an upstream report. Others:
 python3 -m pytest tests -q
 ```
 
-341 tests pass, none is skipped. No Java needed.
+356 tests pass, none is skipped. No Java needed.
 
 Line coverage of `abaqs/` (section 12):
 
@@ -1012,7 +1080,8 @@ The Aalte1 count points to one rule (section 12): Table S1 appears to
 count a model with an internal stop codon as incomplete. `f9cde31`
 contains that rule (its code
 comment reads "inner stop codon"), but its loop tests `protein[0]` at every
-position, so `3059a80` never applies it (section 5, item 1). Counting the
+position, so `3059a80` does not apply it to internal stop codons
+(section 5, item 1). Counting the
 16 Aalte1 models with an internal stop codon gives the published 57.
 
 Not established: whether Table S1 was produced by an earlier upstream
@@ -1043,7 +1112,7 @@ be counted on its own.
 
 | Flag | Upstream behaviour (section 5) | With the flag | Effect on the fixture (78 models) |
 |---|---|---|---|
-| `--fix-internal-stops` | item 1: an internal stop codon never makes a model incomplete | a stop codon before the last position makes the model incomplete | 1 more incomplete model (`mRNA_16`): 30 to 31 |
+| `--fix-internal-stops` | item 1: an internal stop codon never makes a model incomplete (a stop codon as first residue can) | a stop codon before the last position makes the model incomplete | 1 more incomplete model (`mRNA_16`): 30 to 31 |
 | `--fix-zero-cds` | item 7: an mRNA without CDS gets an empty span, sorts last on its strand and can hide an overlapping pair | mRNAs without CDS are left out of isoform detection | 1 more isoform group (`mRNA_46`, `mRNA_47`): 20 to 21; 1 more model removed |
 | `--fix-isoform-ties` | section 6: among isoforms of equal protein length Java keeps the first in hash order | the lowest mRNA id is kept | same 20 groups; the kept member changes in 4 groups, so 8 models swap between kept and removed |
 | `--fix-busco-counts` | item 3: `-ib` values without `%` are divided by 100 | values without `%` are read as counts | ABAQS before filtering -0.2499 without the flag, 0.3345 with it, which is the score from the summary file |
@@ -1164,7 +1233,7 @@ own requirements (README, Installation).
 
 ### Test coverage
 
-341 tests. Line coverage of `abaqs/`: 89 % (2,205 statements, 233 not run).
+356 tests. Line coverage of `abaqs/`: 89 % (2,207 statements, 233 not run).
 Before the optimisation tests were added it was 77 % with 301 tests; the
 new tests run the command line in process on every golden argument set.
 

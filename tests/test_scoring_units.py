@@ -304,6 +304,14 @@ def _gene_record(sequence, extra_children=()):
     ("MAAA", (), True),                         # no stop
     ("AAAA*", (), True),                        # no start
     ("MA*AA*", (), False),                      # internal stop is NOT flagged (upstream quirk)
+    # The upstream loop tests the first residue: a leading stop is flagged
+    # when the protein has at least three residues.
+    ("*AAA*", ("start_codon",), True),
+    ("*AA", ("start_codon", "stop_codon"), True),
+    ("*A", ("start_codon", "stop_codon"), False),
+    ("*", ("start_codon",), False),
+    ("**A*", ("start_codon",), True),
+    ("*AAA*", (), True),                        # no start
     ("AAAA", ("start_codon", "stop_codon"), False),
     ("AAAA*", ("start_codon",), False),
     ("MAAA", ("stop_codon",), False),
