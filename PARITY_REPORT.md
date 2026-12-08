@@ -11,9 +11,10 @@ recorded for all six genomes (section 12); Target B repeated on the six
 genomes with the optimised code: passes (section 12); timing of the
 optimised code on the six genomes recorded (section 12).
 Updated 2026-12-08: second optimisation round after a profile of Mycoli1
-(section 12), measured in the development container only; the order
-dependence of upstream also appears on an enlarged Neurospora input
-(section 6).
+(section 12); the order dependence of upstream also appears on an enlarged
+Neurospora input (section 6); Target B repeated on the six genomes with
+the code of the second round: passes; timing of that code on the six
+genomes recorded (section 12).
 
 ## 1. Status
 
@@ -34,10 +35,13 @@ optimised code passes Target B again on all six JGI genomes (run by Ian on
 time than Java on Hanuv1 and Altalt1, the same within the spread of the
 runs on Aalte1 and Neucr2, more on Sclci1 and Mycoli1.
 A second optimisation round on 2026-12-08 (commit `834ea10`), guided by a
-profile of Mycoli1, makes abaqs-py 1.5 to 1.6 times faster again on three
-inputs in the development container and changes no output there. It has
-not yet been timed on the six JGI genomes, and Target B has not yet been
-repeated on them with that commit.
+profile of Mycoli1, changes no output. Target B passes again on all six
+JGI genomes with that code (run by Ian on 2026-12-08 at `5a501bc`).
+abaqs-py is 1.21 to 1.42 times faster than after the first round and 2.22
+to 2.89 times faster than at the baseline. It now takes 0.42 to 1.24 times
+the Java time and 0.07 to 0.43 times the Java peak memory: less time than
+Java on Hanuv1, Aalte1, Altalt1 and Neucr2, the same within the spread on
+Sclci1, more on Mycoli1 (1.24 times).
 Default behaviour was not changed for any improvement. Every option that can
 change a result relative to upstream is off by default (`--busco-auto-run`,
 `--fix-busco-counts`, `--fix-internal-stops`, `--fix-zero-cds`,
@@ -785,13 +789,14 @@ python3 -m pytest tests/test_published_tables.py -q
    and optimised on 2026-12-07 and checked on the synthetic fixtures, on
    two public genomes and, with `run_parity.sh` at `aecbe1a`, on the six
    JGI genomes: all pass. The timing of the optimised code on the six
-   genomes is recorded: abaqs-py is still slower than Java on the two
-   largest genomes (1.30 times on Sclci1, 1.67 times on Mycoli1). Ian
-   profiled Mycoli1; a second round (`834ea10`, 2026-12-08) followed that
-   profile and is measured in the development container only. Open part:
-   repeat Target B (`run_parity.sh`) and the timing (`run_phase6.sh`,
-   `STEPS=metrics`) on the six JGI genomes at `834ea10`. Until then
-   nothing is claimed for those genomes beyond the figures at `aecbe1a`.
+   genomes is recorded: after the first round abaqs-py was slower than
+   Java on the two largest genomes (1.30 times on Sclci1, 1.67 times on
+   Mycoli1). Ian profiled Mycoli1; a second round (`834ea10`, 2026-12-08)
+   followed that profile. Target B passes on the six genomes with that
+   code and its timing is recorded (run by Ian at `5a501bc`). Open part:
+   abaqs-py is still slower than Java on Mycoli1 (1.24 times). Reading
+   the scaffolds FASTA and building gene records, 13 % and 10 % of the
+   Mycoli1 profile, are unchanged; Mycoli1 was not profiled again.
 7. Closed 2026-12-07: `pyproject.toml` declared `biopython>=1.79`, which
    no module of `abaqs/` imports. The dependency was removed at Ian's
    request (section 12, Install footprint).
@@ -1367,10 +1372,10 @@ machine; the next subsection follows that profile.
 
 ### Optimisation, second round
 
-Done on 2026-12-08, commit `834ea10`. Measured in the development
-container only. The six JGI genomes have not been run with this commit:
-neither Target B nor the timing. Nothing in this subsection is a claim
-about them.
+Done on 2026-12-08, commit `834ea10`. Developed and first measured in the
+development container; Target B and the timing on the six JGI genomes were
+then run by Ian at `5a501bc`, which has the code of `834ea10` (the later
+commit changes this report only).
 
 Profile of Mycoli1, run by Ian on 2026-12-07 with `cProfile`, code of
 `aecbe1a`, Python 3.14.3: 101.6 s under the profiler (49.7 s without it),
@@ -1453,7 +1458,15 @@ Checks:
   insertion-ordered build: the same three files byte-identical and the
   same retained mRNAs. The pinned jar itself differs on the large input
   and on Drosophila (section 6).
-- Not done: `run_parity.sh` on the six JGI genomes at `834ea10`.
+- The six JGI genomes, run by Ian on 2026-12-08 at `5a501bc` with
+  `run_parity.sh` and each genome's own BUSCO 5.0.0 summary: Hanuv1,
+  Aalte1, Altalt1, Neucr2, Sclci1 and Mycoli1 all give "PASS: every row of
+  both blocks is identical as printed". `bins.tsv` and `computations.tsv`
+  agree, and the TE, incomplete, isoform-group and retained mRNA sets are
+  identical: Hanuv1 14, 112, 0, 4,047; Aalte1 24, 81, 0, 12,266; Altalt1
+  19, 665, 0, 13,067; Neucr2 118, 4, 898, 9,616; Sclci1 7,482, 4,541, 0,
+  13,530; Mycoli1 3,484, 22,674, 0, 93,546. These are the counts of the
+  earlier runs (section 3).
 
 Result, development container, `python -m abaqs` and `java -jar` as child
 processes, 5 runs each, median of all 5 (no run discarded, unlike the
@@ -1481,8 +1494,47 @@ What the numbers show:
   is no meaningful change.
 - On the large input the code of the first round was slower than Java
   (1.23 times) and the code of this round is faster (0.78 times).
-- This does not carry over to Sclci1 and Mycoli1 by itself. The first
+- The container figures are not figures for the JGI genomes. The first
   round gained 3.1 and 5.6 times in the container and 1.65 to 2.12 times
-  on Ian's machine. Whether abaqs-py is still slower than Java on Sclci1
-  (1.30 times at `aecbe1a`) and Mycoli1 (1.67 times) is open until they
-  are measured there.
+  on Ian's machine; the table below gives the second round on that
+  machine.
+
+Result on the six JGI genomes, run by Ian on 2026-12-08 on the machine of
+the baseline (Python 3.14.3) at `5a501bc`, 10 runs per program, median of
+runs 2 to 6. "Round 1" is the table of the first round above (`aecbe1a`);
+"baseline" is `cffac69`. Java was measured again in the same session.
+
+| Genome | Gene models | Java (s) | Java range (s) | abaqs-py round 1 (s) | abaqs-py round 2 (s) | abaqs-py range round 2 (s) | Round 1 to round 2 | Baseline to round 2 | abaqs-py to Java round 1 | abaqs-py to Java round 2 | abaqs-py peak round 1 (MiB) | abaqs-py peak round 2 (MiB) | Java peak (MiB) | Memory, abaqs-py to Java |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Hanuv1 | 4,061 | 2.02 | 1.94 to 2.08 | 1.31 | 1.08 | 1.05 to 1.10 | 1.21 | 2.22 | 0.61 | 0.54 | 66 | 66 | 941 | 0.07 |
+| Neucr2 | 10,785 | 4.78 | 4.21 to 4.94 | 4.74 | 3.50 | 3.47 to 3.62 | 1.35 | 2.87 | 0.95 | 0.73 | 223 | 219 | 1,839 | 0.12 |
+| Aalte1 | 12,290 | 4.45 | 4.17 to 4.68 | 4.61 | 3.27 | 3.20 to 3.43 | 1.41 | 2.54 | 0.98 | 0.74 | 214 | 211 | 1,808 | 0.12 |
+| Altalt1 | 13,086 | 7.04 | 6.30 to 7.14 | 4.20 | 2.96 | 2.88 to 3.04 | 1.42 | 2.89 | 0.61 | 0.42 | 241 | 237 | 1,880 | 0.13 |
+| Sclci1 | 21,012 | 5.87 | 5.86 to 6.45 | 7.87 | 5.67 | 5.65 to 5.85 | 1.39 | 2.50 | 1.30 | 0.97 | 434 | 425 | 1,881 | 0.23 |
+| Mycoli1 | 97,030 | 29.49 | 28.45 to 30.43 | 49.66 | 36.50 | 35.50 to 37.43 | 1.36 | 2.24 | 1.67 | 1.24 | 2,649 | 2,597 | 5,984 | 0.43 |
+
+Both programs wrote identical bytes in all 10 runs for all four output
+files on all six genomes.
+
+What the numbers show:
+
+- abaqs-py is 1.21 to 1.42 times faster than after the first round on
+  every genome, and 2.22 to 2.89 times faster than at the baseline. The
+  gain of this round is smaller than in the container (1.5 to 1.6 times),
+  as it was for the first round.
+- Against Java: abaqs-py takes less time on Hanuv1 (0.54), Neucr2 (0.73),
+  Aalte1 (0.74) and Altalt1 (0.42); the ranges of the two programs do not
+  overlap on these four. On Sclci1 (0.97) the ranges are 0.01 s apart and
+  the Java median moved by more than that between sessions, so no
+  difference is claimed. On Mycoli1 abaqs-py is still slower, 1.24 times
+  (36.50 s against 29.49 s). It is not faster than Java in general.
+- The Java median moved by 6 % down to 2 % up against the session of the
+  first round (Hanuv1 2.14 s to 2.02 s, Altalt1 6.89 s to 7.04 s) with the
+  same jar.
+- Peak memory of abaqs-py is unchanged by this round (0 to 2 % lower). It
+  is 0.07 to 0.43 times that of Java with default JVM settings. The Java
+  peak on Mycoli1 ranged from 4,949 to 6,351 MiB over runs 2 to 6, so the
+  last ratio moves with the Java figure, not with abaqs-py.
+- Not examined: where the remaining time on Mycoli1 goes after this
+  round. The parts of the profile that this round left unchanged are
+  reading the scaffolds FASTA and building gene records.
