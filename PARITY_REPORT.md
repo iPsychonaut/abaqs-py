@@ -19,7 +19,9 @@ profile of Mycoli1 (section 12); Target B repeated on the six genomes with
 the code of the third round: passes; timing of that code on the six
 genomes recorded, two passes (section 12); a parity defect in the
 incomplete-gene rule found on a synthetic input and corrected (section 3,
-Defect found on 2026-12-08).
+Defect found on 2026-12-08); fourth, structural optimisation round
+(section 12), measured in the development container only: Target B and
+the timing on the six genomes are not yet run with that code.
 
 ## 1. Status
 
@@ -58,6 +60,15 @@ second pass than in the first, so the gain of this round in seconds is
 not fixed better than that; measured as the ratio to Java of the same
 session it is 1.06 times on Mycoli1 and 1.08 to 1.23 times on the other
 five genomes. abaqs-py is not faster than Java in general.
+A fourth round (commit `d03675f`) changes the structure named after the
+third: both passes read the record tree once, and the second pass no
+longer works on a deep copy of it. No output changes. It is measured in
+the development container only: abaqs-py is 1.25 to 1.55 times faster
+than the code before it on four inputs and uses 10 to 27 % less peak
+memory. On a synthetic input in the shape of Mycoli1 it takes 0.60 times
+the Java time (0.94 before). Target B and the timing on the six JGI
+genomes have not been run with this code, so whether abaqs-py is now
+faster than Java on Mycoli1 is not established.
 Default behaviour was not changed for any improvement. Every option that can
 change a result relative to upstream is off by default (`--busco-auto-run`,
 `--fix-busco-counts`, `--fix-internal-stops`, `--fix-zero-cds`,
@@ -756,7 +767,7 @@ for an upstream report. Others:
 python3 -m pytest tests -q
 ```
 
-356 tests pass, none is skipped. No Java needed.
+411 tests pass, none is skipped. No Java needed.
 
 Line coverage of `abaqs/` (section 12):
 
@@ -882,11 +893,14 @@ python3 -m pytest tests/test_published_tables.py -q
    again at `5a501bc`; a third round (`b2d5c99`) followed. Target B passes
    on the six genomes with that code and its timing is recorded (run by
    Ian at `83a87c1`): abaqs-py takes less time than Java on five genomes
-   and 1.17 times the Java time on Mycoli1. Open part: abaqs-py is still
-   slower than Java on Mycoli1. After three rounds no single stage
-   dominates; the remaining time is work on the record tree, one Python
-   object per GFF line. Closing the rest would need a change of that
-   structure, which has not been attempted.
+   and 1.17 times the Java time on Mycoli1. After three rounds no single
+   stage dominated; the remaining time was work on the record tree, one
+   Python object per GFF line. A fourth round (`d03675f`) changes that
+   structure and is checked and timed in the development container
+   (section 12, Optimisation, fourth round). Open part: Target B and the
+   timing on the six JGI genomes with the code of the fourth round. Until
+   Ian has run them, the recorded state for Mycoli1 is 1.17 times the
+   Java time.
 7. Closed 2026-12-07: `pyproject.toml` declared `biopython>=1.79`, which
    no module of `abaqs/` imports. The dependency was removed at Ian's
    request (section 12, Install footprint).
@@ -1233,7 +1247,7 @@ own requirements (README, Installation).
 
 ### Test coverage
 
-356 tests. Line coverage of `abaqs/`: 89 % (2,207 statements, 233 not run).
+411 tests. Line coverage of `abaqs/`: 92 % (2,512 statements, 196 not run).
 Before the optimisation tests were added it was 77 % with 301 tests; the
 new tests run the command line in process on every golden argument set.
 
@@ -1812,3 +1826,165 @@ What the numbers show:
   the remaining time is work on the record tree, one Python object per
   GFF line. Closing the rest on Mycoli1 would need a change of that
   structure and has not been attempted.
+
+### Optimisation, fourth round
+
+Done on 2026-12-08, commit `d03675f`. Measured in the development
+container only. Target B and the timing on the six JGI genomes have not
+been run with this code; no figure for them is claimed here.
+
+Aim: the part left after the third round, work on the record tree. The
+code before this round (`bbb6ba3`, the third round plus the correction of
+section 3) walked the tree several times per pass: once to find the
+coding mRNAs, once per mRNA for its CDS records in translation, again
+for the masked fraction, again for the gene's CDS span, again for exon
+and CDS segments in isoform detection. For the second pass it made a deep
+copy of the tree without the removed mRNAs and walked the copy the same
+way.
+
+Changes, none of which alters a result:
+
+1. Layout. For an annotation of the usual shape the tree is walked once.
+   The walk records, per top-level gene, its mRNA children, and per mRNA
+   its CDS records, its exon and CDS segments and whether it is coding.
+   Translation, the gene records and isoform detection read that layout.
+2. Second pass without a copy. With the usual shape the filter of the
+   second pass keeps or drops whole mRNAs and whole top-level records and
+   changes nothing else. The layout of the second pass is therefore the
+   first layout without the removed mRNAs, and the tree is not copied.
+   The protein id and the masked fraction of an mRNA are computed in the
+   first pass and reused. The TE rule is applied again in the second
+   pass, so the log of a run with `-v` is the same as before.
+3. Filtered annotation on demand. `filtered_gff` of the result makes the
+   deep copy only when its records are read or when the output is GTF.
+   GFF3 output is written from the original records: every record of the
+   copy prints the same line as the record it was copied from.
+4. GFF3 lines read in the parse loop. A feature line with nine columns,
+   plain numbers, a known type and strand, and attributes of the form
+   `key=value` is turned into a record without a call per line and per
+   column. Any other line goes through `Gff3Record.from_line`, which also
+   produces every warning and error message. The same idea was tried and
+   dropped in the third round, where the ranges overlapped. This version
+   also reads the attributes and wires the parents in the loop. Reading
+   only, 5 runs each: 3.58 to 3.78 s against 3.10 to 3.30 s on the
+   synthetic input, 2.83 to 2.96 s against 2.48 to 2.69 s on the large
+   input, 1.71 to 1.77 s against 1.51 to 1.62 s on Drosophila. The ranges
+   do not overlap. The cost is a second copy of the rules for usual
+   lines; a test compares the two on random files.
+5. The writer takes the text of type and strand from the enum members.
+   The lookup tables keyed by enum member called the Python-level hash
+   of the enum 2.7 million times per run on the synthetic input.
+
+Where the previous code still runs, unchanged: GTF input; an annotation
+with a gene or an mRNA anywhere except at the top level (gene, mRNA) or
+directly below a top-level gene (mRNA); an annotation with a record that
+is not a regular one below another record. `_read_layout` returns no
+layout for these.
+
+Synthetic input in the shape of Mycoli1. Mycoli1 itself cannot be read in
+the container, and the large input used so far (an enlarged Neurospora)
+has several mRNAs per gene and Ensembl line formats. A fourth input was
+therefore generated: 97,030 genes with one mRNA each in the line format
+of `jgi_gff2_to_gff3.py` (1,412,325 feature lines; Mycoli1 has
+1,412,146), 203 Mb of random sequence in 4,039 scaffolds, 5 % of the
+models soft-masked, and a domain table keyed by `proteinId`. Java calls
+3,848 of its models TE and keeps 93,182 (Mycoli1: 3,484 and 93,546). It
+is random sequence, not Mycoli1: it has no isoform groups, and its
+proteins are not real proteins. It is not committed. This input is what
+exposed the defect of section 3.
+
+Tried or considered and not kept:
+
+| Candidate | Finding |
+|---|---|
+| `__slots__` on the record class | 1.4 million records built in 0.58 s without and 0.71 s with slots on Python 3.13; 640 against 574 MiB. No gain in time |
+| Keeping the input line of each record for the writer | not built: a kept line goes stale when a record is changed after reading |
+| Several processes | not built: it would change what the wall time and peak memory of one process mean in the comparison with Java |
+| Skipping interpreter shutdown | releasing memory after the computation takes 0.09 s on the synthetic input; nothing to gain |
+
+Real time by stage on the synthetic input, one run in one process, before
+(15.8 s) and after (10.5 s): the two passes 3.99 s to 1.60 s (isoform
+detection 3.12 s to 0.74 s), building gene records 2.77 s to 1.28 s,
+translation 1.36 s to 0.88 s, reading the GFF3 file 3.73 s to 3.35 s,
+writing the filtered annotation 2.27 s to 2.19 s, copying the tree 1.04 s
+to none; reading the layout takes 0.38 s and filtering it 0.09 s. After
+this round reading the GFF3 file and writing the filtered annotation are
+5.5 s of 10.5 s. Both are one step per line of the file.
+
+Checks:
+
+- 411 tests pass. 55 are new (`tests/test_layout.py`). Every golden
+  argument set is run with the layout and with the previous code, with
+  and without `-v`: the four output files and the log lines are equal.
+  90 random annotations (genes with zero to three mRNAs, mRNAs without
+  children, without CDS and with CDS below their exons, mRNAs and other
+  records at the top level, records directly below a gene, repeated ids,
+  and, in a third of them, genes and mRNAs below other records) give the
+  same files, log lines and error messages on both paths; 58 take the
+  layout, 26 do not, and 26 stop with the same error on both paths
+  (inputs on which upstream fails). The gene
+  records of both passes are compared field by field on 60 random
+  annotations, the filtered annotation with the deep copy (records,
+  parents, scaffolds, GFF3 and GTF text) for six sets of removed mRNAs,
+  and the parse loop with line-by-line reading on 4,000 random files.
+- Of 27 deliberate defects put into the new code one at a time, 22 were
+  caught by the first version of these tests. The other five changed
+  nothing that reaches an output file (the CDS span of a gene and its
+  count of coding mRNAs, the coding flag of a top-level mRNA, a record
+  with a parent in the top-level list, CDS below an exon). Tests were
+  added for them; all 27 are now caught.
+- Neurospora and Drosophila: the result table, the filtered annotation,
+  `bins.tsv`, `computations.tsv` and the log are byte-identical to the
+  output of `cffac69`, the code before any optimisation.
+- All four inputs: the four output files of `bbb6ba3` and `d03675f` are
+  identical. With `-v`, on Drosophila and the large input, the four
+  files and the log (91,714 and 180,492 lines) are identical as well.
+  `run_parity.sh` runs both programs with `-v`, so this is the path
+  that Target B takes.
+- Against the pinned jar with `run_parity.sh`: Neurospora and the
+  synthetic input both give "PASS: every row of both blocks is identical
+  as printed", with identical `bins.tsv`, `computations.tsv`, TE,
+  incomplete, isoform-group and retained mRNA sets (Neurospora 337 TE
+  models, 904 isoform groups, 9,455 retained; synthetic input 3,848 TE
+  models, 93,182 retained). On the synthetic input the filtered
+  annotation is byte-identical to the Java file.
+
+Result, development container, `python -m abaqs` and `java -jar` as child
+processes, 5 runs each, median of all 5, Java in the same session:
+
+| Input | abaqs-py before, `bbb6ba3` (s) | abaqs-py after, `d03675f` (s) | Before to after | Java (s) | abaqs-py to Java before | abaqs-py to Java after | abaqs-py peak before (MiB) | abaqs-py peak after (MiB) | Java peak (MiB) |
+|---|---|---|---|---|---|---|---|---|---|
+| Neurospora | 1.93 | 1.40 | 1.38 | 3.50 | 0.55 | 0.40 | 239 | 198 | 1,245 |
+| Drosophila | 7.74 | 6.17 | 1.25 | 16.92 | 0.46 | 0.36 | 916 | 822 | 2,485 |
+| Large input | 16.20 | 12.01 | 1.35 | 24.51 | 0.66 | 0.49 | 1,961 | 1,604 | 3,622 |
+| Synthetic, shape of Mycoli1 | 16.45 | 10.59 | 1.55 | 17.54 | 0.94 | 0.60 | 2,300 | 1,683 | 3,477 |
+
+Ranges of the 5 runs (s): Neurospora 1.89 to 1.98 before, 1.34 to 1.42
+after, Java 3.36 to 3.62; Drosophila 7.65 to 7.96, 5.93 to 6.35, Java
+16.28 to 17.56; large input 15.60 to 16.36, 11.59 to 12.35, Java 22.82 to
+26.23; synthetic input 15.94 to 17.14, 10.40 to 10.88, Java 17.18 to
+17.82. The ranges of before and after do not overlap on any input.
+
+What the numbers show:
+
+- In the container abaqs-py is 1.25 to 1.55 times faster than the code
+  before this round. The gain is largest on the input with one mRNA per
+  gene and many lines per model, which is the shape of the JGI catalogs.
+- Peak memory falls by 10 to 27 %, because the deep copy of the tree is
+  no longer made. The first three rounds left it unchanged.
+- On the synthetic input abaqs-py was level with Java before this round
+  (0.94; the ranges 15.94 to 17.14 s and 17.18 to 17.82 s are 0.04 s
+  apart) and takes 0.60 times the Java time after it.
+- This does not show that abaqs-py is faster than Java on Mycoli1. The
+  container favours abaqs-py against Java more than Ian's machine does:
+  after the third round the ratio on the large input was 0.64 in the
+  container while Mycoli1 stood at 1.17 on his machine. Each earlier
+  round also gained less on Mycoli1 there than in the container (second
+  round 1.36 against 1.5 to 1.6 times, third round 1.06 against 1.10 to
+  1.13 times). To be level with Java on Mycoli1 this round has to gain
+  1.17 times there. The gain in the container is 1.55 times on an input
+  of that shape and 1.25 times at the least. The synthetic input is also
+  not Mycoli1: its sequence is random.
+- Not established: Target B and the timing on the six JGI genomes with
+  `d03675f`. Not examined: Python 3.14, which the JGI runs use; the
+  container has 3.13.
