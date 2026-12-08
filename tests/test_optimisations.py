@@ -513,3 +513,113 @@ def test_command_line_entry_runs_without_the_collector(tmp_path):
     assert len(files["main"]) == 4 and files["run"] == files["main"]
     module = subprocess.run([sys.executable, "-m", "abaqs", "--version"], cwd=ROOT, capture_output=True, text=True)
     assert module.returncode == 0 and module.stdout.strip()
+
+
+# ---------------------------------------------------------------------------
+# Third round: whole-sequence translation and the batched FASTA reader
+# ---------------------------------------------------------------------------
+
+import gzip
+
+
+def test_whole_sequence_translation_matches_the_replaced_code():
+    """The byte-table path gives what the codon-by-codon code gave, for every table."""
+    codes = load_default_gene_codes()
+    rng = random.Random(31)
+    alphabet = "ACGT" * 12 + "acgt" * 4 + "NnRYxUu-*. \t\n\x00\x7f@`"
+    for code in codes.values():
+        assert sequence._codon_byte_tables(code.ncbieaa) is not None
+        for _ in range(300):
+            text = _random_text(rng, alphabet, rng.choice((7, 60, 900)))
+            assert translate_sequence(text, code) == old_translate(text, code), repr(text)
+    code = codes[1]
+    letters = "ACGTacgtNn-"
+    for first in letters:
+        for second in letters:
+            for third in letters:
+                for tail in ("", "A", "cg"):
+                    text = first + second + third + tail
+                    assert translate_sequence(text, code) == old_translate(text, code), text
+    assert translate_sequence("", code) == old_translate("", code) == ("", None)
+
+
+def test_translation_tables_outside_ascii_use_the_codon_cache():
+    """A table with an amino acid that is not one ASCII character has no byte tables."""
+    code = load_default_gene_codes()[1]
+    for replacement in ("é", "Gl", "", "\x00"):
+        table = dict(code.ncbieaa)
+        table["GGA"] = replacement
+        other = type(code)(code.id, code.names, table, code.sncbieaa, code.base_1, code.base_2, code.base_3)
+        assert sequence._codon_byte_tables(table) is None
+        for text in ("ATGGGAtaa", "atgggaGGATT", "NNNGGA", "ATG"):
+            assert translate_sequence(text, other) == old_translate(text, other), (replacement, text)
+
+
+def old_read_fasta_records(path):
+    records, name, extra, chunks = [], None, None, []
+    with sequence.open_gzipped_or_plain(str(path)) as fh:
+        for line in fh:
+            line = line.rstrip('\n')
+            if line[:1] in ('>', ';'):
+                if name is not None:
+                    records.append((name, extra, ''.join(chunks)))
+                m = scoring._FASTA_DEF_RE.fullmatch(line[1:])
+                if m is None:
+                    raise ValueError(f"Illegal scaffold def: '{line[1:]}'")
+                name, extra, chunks = m.group(1), m.group(2), []
+            elif name is not None:
+                chunks.append(line)
+    if name is not None:
+        records.append((name, extra, ''.join(chunks)))
+    return records
+
+
+def _fasta_outcome(reader, path):
+    try:
+        return 'ok', reader(path)
+    except ValueError as error:
+        return 'error', str(error)
+
+
+def _random_fasta(rng, legal_only):
+    lines = []
+    for _ in range(rng.randrange(0, 40)):
+        kind = rng.random()
+        if kind < 0.12:
+            mark = rng.choice(">>>;")
+            name = _random_text(rng, "abcXYZ_019|.", 8) or "s"
+            lines.append(mark + name + rng.choice(("", " ", " some text", "\tlen=4 > 3; x")))
+        elif kind < 0.16:
+            lines.append("")
+        elif kind < 0.22:
+            lines.append(_random_text(rng, "ACGT", 6) + rng.choice(">;") + _random_text(rng, "acgt ", 6))
+        elif kind < 0.25 and not legal_only:
+            lines.append(rng.choice((">", "> late name", ";")))
+        else:
+            lines.append(_random_text(rng, "ACGTNacgtn", rng.choice((5, 60, 200))))
+    return lines
+
+
+def test_fasta_reader_matches_the_replaced_code(tmp_path, monkeypatch):
+    """Batches of whole lines give the records of the line-by-line reader."""
+    rng = random.Random(8)
+    checked = with_records = failed = 0
+    for batch in (1, 50, 1 << 14):
+        monkeypatch.setattr(scoring, "_FASTA_BATCH_CHARS", batch)
+        for case in range(150):
+            lines = _random_fasta(rng, legal_only=case % 5 != 0)
+            text = rng.choice(("\n", "\r\n")).join(lines) + rng.choice(("", "\n"))
+            path = tmp_path / rng.choice(("genome.fa", "genome.fa.gz"))
+            if path.suffix == ".gz":
+                with gzip.open(path, "wb") as out:
+                    out.write(text.encode())
+            else:
+                path.write_bytes(text.encode())
+            new = _fasta_outcome(scoring._read_fasta_records, path)
+            old = _fasta_outcome(old_read_fasta_records, path)
+            assert new == old, (batch, text)
+            checked += 1
+            with_records += new[0] == 'ok' and len(new[1]) > 1
+            failed += new[0] != 'ok'
+    assert checked == 450 and with_records > 200 and failed > 20
+    assert scoring._FASTA_BATCH_CHARS > 0

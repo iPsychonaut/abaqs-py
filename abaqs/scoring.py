@@ -904,6 +904,10 @@ def _make_fasta_protein_id_mapper(definition: str = DEFAULT_PROTEIN_FASTA_TO_PRO
 _FASTA_DEF_RE = re.compile(r'(\S+)\s*(.+)?', re.ASCII)
 
 
+# Characters of whole lines that ``_read_fasta_records`` takes at a time.
+_FASTA_BATCH_CHARS = 1 << 14
+
+
 def _read_fasta_records(path: str) -> List[Tuple[str, Optional[str], str]]:
     """Read ``(name, description, sequence)`` records.
 
@@ -916,17 +920,28 @@ def _read_fasta_records(path: str) -> List[Tuple[str, Optional[str], str]]:
     extra: Optional[str] = None
     chunks: List[str] = []
     with open_gzipped_or_plain(str(path)) as fh:
-        for line in fh:
-            line = line.rstrip('\n')
-            if line[:1] in ('>', ';'):
-                if name is not None:
-                    records.append((name, extra, ''.join(chunks)))
-                m = _FASTA_DEF_RE.fullmatch(line[1:])
-                if m is None:
-                    raise ValueError(f"Illegal scaffold def: '{line[1:]}'")
-                name, extra, chunks = m.group(1), m.group(2), []
-            elif name is not None:
-                chunks.append(line)
+        while True:
+            lines = fh.readlines(_FASTA_BATCH_CHARS)
+            if not lines:
+                break
+            text = ''.join(lines)
+            if name is not None and '>' not in text and ';' not in text:
+                # No header in this batch: every line is sequence, and
+                # joining the lines without their line ends is one replace.
+                chunks.append(text.replace('\n', ''))
+                continue
+            del text
+            for line in lines:
+                line = line.rstrip('\n')
+                if line[:1] in ('>', ';'):
+                    if name is not None:
+                        records.append((name, extra, ''.join(chunks)))
+                    m = _FASTA_DEF_RE.fullmatch(line[1:])
+                    if m is None:
+                        raise ValueError(f"Illegal scaffold def: '{line[1:]}'")
+                    name, extra, chunks = m.group(1), m.group(2), []
+                elif name is not None:
+                    chunks.append(line)
     if name is not None:
         records.append((name, extra, ''.join(chunks)))
     return records

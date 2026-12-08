@@ -386,8 +386,55 @@ class _CodonCache(dict):
         return aa
 
 
+def _codon_byte_tables(table: Dict[str, str]) -> Optional[Tuple[bytes, bytes, bytes, bytes]]:
+    """Byte tables that translate whole sequences, or ``None``.
+
+    The first three tables turn the bases at codon positions 1, 2 and 3 into
+    the bit fields of a codon number from 0 to 63 (both letter cases); any
+    other byte sets bit 6. The fourth turns a codon number into its amino
+    acid, a number with bit 6 set into 'x', and a codon that the table lacks
+    into a zero byte. ``None`` when an amino acid is not one ASCII character
+    other than the zero byte.
+    """
+    final = bytearray(b'x' * 256)
+    for number in range(64):
+        codon = 'ACGT'[number >> 4] + 'ACGT'[(number >> 2) & 3] + 'ACGT'[number & 3]
+        aa = table.get(codon)
+        if aa is None:
+            final[number] = 0
+        elif isinstance(aa, str) and len(aa) == 1 and 0 < ord(aa) < 128:
+            final[number] = ord(aa)
+        else:
+            return None
+    positions = []
+    for shift in (4, 2, 0):
+        position = bytearray([0x40] * 256)
+        for index, base in enumerate('ACGT'):
+            position[ord(base)] = position[ord(base.lower())] = index << shift
+        positions.append(bytes(position))
+    return positions[0], positions[1], positions[2], bytes(final)
+
+
 def _translate_ascii(sequence: str, code: GeneCode) -> Optional[Tuple[str, Optional[str]]]:
     """``translate_sequence`` for ASCII input; ``None`` when a codon is missing."""
+    cached = code.__dict__.get('_codon_bytes')
+    if cached is None or cached[0] is not code.ncbieaa:
+        cached = code.__dict__['_codon_bytes'] = (code.ncbieaa, _codon_byte_tables(code.ncbieaa))
+    tables = cached[1]
+    if tables is not None:
+        # Whole-sequence path. The bases of each codon position are turned
+        # into bit fields; OR of the three byte strings, taken as integers,
+        # gives one codon number per byte, which the last table translates.
+        raw = sequence.encode('ascii')
+        count = len(raw) // 3
+        idx = count * 3
+        numbers = (int.from_bytes(raw[0:idx:3].translate(tables[0]), 'little')
+                   | int.from_bytes(raw[1:idx:3].translate(tables[1]), 'little')
+                   | int.from_bytes(raw[2:idx:3].translate(tables[2]), 'little'))
+        protein = numbers.to_bytes(count, 'little').translate(tables[3])
+        if b'\0' in protein:
+            return None
+        return protein.decode('ascii'), (sequence[idx:] if idx < len(sequence) else None)
     cache = code.__dict__.get('_codon_cache')
     if cache is None or cache._table is not code.ncbieaa:
         cache = code.__dict__['_codon_cache'] = _CodonCache(code.ncbieaa)
