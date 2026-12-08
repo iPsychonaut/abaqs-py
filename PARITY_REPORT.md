@@ -14,7 +14,8 @@ Updated 2026-12-08: second optimisation round after a profile of Mycoli1
 (section 12); the order dependence of upstream also appears on an enlarged
 Neurospora input (section 6); Target B repeated on the six genomes with
 the code of the second round: passes; timing of that code on the six
-genomes recorded (section 12).
+genomes recorded (section 12); third optimisation round after a second
+profile of Mycoli1, measured in the development container only (section 12).
 
 ## 1. Status
 
@@ -42,6 +43,11 @@ to 2.89 times faster than at the baseline. It now takes 0.42 to 1.24 times
 the Java time and 0.07 to 0.43 times the Java peak memory: less time than
 Java on Hanuv1, Aalte1, Altalt1 and Neucr2, the same within the spread on
 Sclci1, more on Mycoli1 (1.24 times).
+A third round (commit `b2d5c99`), guided by a second profile of Mycoli1,
+makes abaqs-py about 1.1 times faster again on three inputs in the
+development container and changes no output there. It has not yet been
+timed on the six JGI genomes, and Target B has not yet been repeated on
+them with that commit.
 Default behaviour was not changed for any improvement. Every option that can
 change a result relative to upstream is off by default (`--busco-auto-run`,
 `--fix-busco-counts`, `--fix-internal-stops`, `--fix-zero-cds`,
@@ -674,7 +680,7 @@ for an upstream report. Others:
 python3 -m pytest tests -q
 ```
 
-338 tests pass, none is skipped. No Java needed.
+341 tests pass, none is skipped. No Java needed.
 
 Line coverage of `abaqs/` (section 12):
 
@@ -796,7 +802,12 @@ python3 -m pytest tests/test_published_tables.py -q
    code and its timing is recorded (run by Ian at `5a501bc`). Open part:
    abaqs-py is still slower than Java on Mycoli1 (1.24 times). Reading
    the scaffolds FASTA and building gene records, 13 % and 10 % of the
-   Mycoli1 profile, are unchanged; Mycoli1 was not profiled again.
+   Mycoli1 profile, were unchanged by that round. Ian profiled Mycoli1
+   again at `5a501bc`; a third round (`b2d5c99`) followed and is measured
+   in the development container only. Open part: repeat Target B
+   (`run_parity.sh`) and the timing (`run_phase6.sh`, `STEPS=metrics`) on
+   the six JGI genomes at `b2d5c99`. Until then nothing is claimed for
+   those genomes beyond the figures at `5a501bc`.
 7. Closed 2026-12-07: `pyproject.toml` declared `biopython>=1.79`, which
    no module of `abaqs/` imports. The dependency was removed at Ian's
    request (section 12, Install footprint).
@@ -1142,7 +1153,7 @@ own requirements (README, Installation).
 
 ### Test coverage
 
-338 tests. Line coverage of `abaqs/`: 89 % (2,165 statements, 231 not run).
+341 tests. Line coverage of `abaqs/`: 89 % (2,205 statements, 233 not run).
 Before the optimisation tests were added it was 77 % with 301 tests; the
 new tests run the command line in process on every golden argument set.
 
@@ -1150,8 +1161,8 @@ new tests run the command line in process on every golden argument set.
 |---|---|---|---|
 | `abaqs/cli.py` | 67 | 5 | 93 % |
 | `abaqs/features.py` | 198 | 16 | 92 % |
-| `abaqs/scoring.py` | 1,107 | 158 | 86 % |
-| `abaqs/sequence.py` | 790 | 49 | 94 % |
+| `abaqs/scoring.py` | 1,117 | 157 | 86 % |
+| `abaqs/sequence.py` | 820 | 52 | 94 % |
 | `abaqs/__main__.py` | 3 | 3 | 0 % |
 
 `abaqs/__main__.py` and `abaqs.cli.run` are run by the tests only in child
@@ -1442,7 +1453,7 @@ records (10 %) are therefore unchanged.
 
 Checks:
 
-- 338 tests pass. Eight new tests compare each rewritten helper with a
+- 338 tests passed at that commit. Eight new tests compare each rewritten helper with a
   copy of the code it replaced: 40,000 random GFF and GTF lines through
   both parsers, 3,000 random record trees through both writers, attribute
   parsing, strand and type lookup, segments, track features, and the two
@@ -1538,3 +1549,110 @@ What the numbers show:
 - Not examined: where the remaining time on Mycoli1 goes after this
   round. The parts of the profile that this round left unchanged are
   reading the scaffolds FASTA and building gene records.
+
+### Optimisation, third round
+
+Done on 2026-12-08, commit `b2d5c99`. Measured in the development
+container only. The six JGI genomes have not been run with this commit:
+neither Target B nor the timing. Nothing in this subsection is a claim
+about them.
+
+Profile of Mycoli1, run by Ian on 2026-12-08 with `cProfile` at `5a501bc`
+(the code of the second round), Python 3.14.3: 77.6 s under the profiler
+(36.5 s without it), 173 million calls.
+
+| Part | Time under the profiler (s) | Share |
+|---|---|---|
+| Reading the GFF3 file (1,412,146 lines) | 21.6 | 28 % |
+| Reading the scaffolds FASTA | 13.6 | 18 % |
+| Writing the filtered annotation and its FASTA section | 11.8 | 15 % |
+| The two passes (isoform detection 9.4 s) | 10.8 | 14 % |
+| Building gene records | 9.9 | 13 % |
+| Translation | 5.2 | 7 % |
+| Cloning the annotation for the filtered copy | 3.6 | 5 % |
+
+As before, every candidate was timed without the profiler on the two
+public genomes and the large input, and kept only when it was faster.
+
+Changes kept, none of which alters a result:
+
+1. Translation works on the whole sequence. Three byte tables turn the
+   bases at codon positions 1, 2 and 3 into the bit fields of a codon
+   number; the three byte strings are combined as integers with OR, and a
+   fourth table turns each codon number into its amino acid, or into 'x'
+   when a base is not A, C, G or T. A codon that the table lacks, a table
+   with an amino acid that is not one ASCII character, and non-ASCII input
+   go through the previous code. 20,000 sequences of 1,500 bases: 0.46 s
+   before, 0.08 s after.
+2. The FASTA reader takes batches of whole lines. A batch without `>` and
+   `;` holds sequence lines only and is joined with one replace; any
+   other batch goes through the line-by-line code. 376 Mb: 1.12 to 1.25 s
+   before, 0.77 to 0.81 s after, with no rise in peak memory.
+
+Tried, timed and dropped:
+
+| Candidate | Real time, before against after | Outcome |
+|---|---|---|
+| FASTA reader that cuts large blocks into whole records | 1.03 to 1.21 s against 1.43 to 1.52 s on 376 Mb | slower; peak 389 to 480 MiB. Second design of this kind that lost to the line reader |
+| Ordinary-line case of the GFF3 parser written into the parse loop | 3.08 to 3.40 s against 2.92 to 3.22 s on 895,136 lines | ranges overlap; not worth a second copy of the parsing rules |
+
+Reading the scaffolds FASTA is 18 % of the Mycoli1 profile and 4 % of the
+real time of the large input in the container (0.8 s of 17.9 s). The
+profiler charges its own cost per call to a loop that makes two small
+calls per line. How much of that stage is reading from disk on the
+machine of the JGI runs was not examined.
+
+Real time by stage on the large input after this round, one run in one
+process (17.9 s): the two passes 5.0 s (isoform detection 4.1 s), reading
+the GFF3 file 3.5 s, writing the filtered annotation 2.8 s, building gene
+records 2.6 s, translation 1.5 s (2.9 s before), reading the FASTA 0.8 s,
+cloning 0.8 s, reading the domains table 0.7 s. No single part dominates;
+what remains is work on the record tree, one Python object per GFF line.
+
+Checks:
+
+- 341 tests pass. Three new tests: translation of random ASCII
+  sequences with all 27 genetic codes and of every triplet over eleven
+  characters against the codon-by-codon code; tables with an amino acid
+  outside ASCII; and 450 random FASTA files (plain and gzip, both line
+  ends, `>` and `;` headers, text before the first header, illegal
+  headers) through the new and the old reader at three batch sizes. Of 13
+  deliberate defects put into the new code one at a time, 12 were caught;
+  the thirteenth does not change any result (text before the first header
+  is dropped either way).
+- Neurospora and Drosophila: the result table, the filtered annotation,
+  `bins.tsv`, `computations.tsv` and the log are byte-identical to the
+  output of `cffac69`, the code before any optimisation.
+- All three inputs: the four output files of `8f873cf` (second round) and
+  `b2d5c99` are identical.
+- Neurospora against the pinned jar: result table, `bins.tsv` and
+  `computations.tsv` byte-identical.
+- Not done: `run_parity.sh` on the six JGI genomes at `b2d5c99`.
+
+Result, development container, `python -m abaqs` and `java -jar` as child
+processes, 5 runs each, median of all 5, Java in the same session:
+
+| Input | abaqs-py before, `8f873cf` (s) | abaqs-py after, `b2d5c99` (s) | Before to after | Java (s) | abaqs-py to Java after | abaqs-py peak before (MiB) | abaqs-py peak after (MiB) | Java peak (MiB) |
+|---|---|---|---|---|---|---|---|---|
+| Neurospora | 2.11 | 1.91 | 1.10 | 3.59 | 0.53 | 240 | 240 | 1,210 |
+| Drosophila | 8.78 | 7.80 | 1.13 | 17.96 | 0.43 | 916 | 916 | 2,547 |
+| Large input | 18.39 | 16.52 | 1.11 | 25.68 | 0.64 | 1,960 | 1,961 | 3,617 |
+
+Ranges of the 5 runs (s): Neurospora 2.04 to 2.27 before, 1.82 to 2.01
+after, Java 3.37 to 4.19; Drosophila 8.55 to 9.12, 7.69 to 8.04, Java
+17.74 to 18.79; large input 18.30 to 18.78, 15.81 to 16.64, Java 24.61 to
+25.73. The ranges of before and after do not overlap on any input.
+
+What the numbers show:
+
+- In the container abaqs-py is 1.10 to 1.13 times faster than after the
+  second round. Peak memory is unchanged.
+- The Java times of this session are higher than those of the second
+  round (large input 25.68 s against 23.39 s; a repeat with nothing else
+  running gave 26.45 s). The jar did not change. The ratios to Java in
+  the two container tables are therefore not comparable with each other
+  to better than about 10 %.
+- The first two rounds gained less on the machine of the JGI runs than
+  in the container. A gain of about 1.1 times, if it carries over at all,
+  does not close the distance to Java on Mycoli1 (1.24 times at
+  `5a501bc`).
