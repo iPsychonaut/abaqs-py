@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "abaqs"
-version = "1.0.0"
+dynamic = ["version"]
 description = "Accuracy-Based Annotation Quality Score: Python 3 port of the MycoCosm/JGI Java tool"
 readme = "README.md"
 requires-python = ">=3.9"
@@ -23,6 +23,9 @@ abaqs = "abaqs.cli:run"
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["abaqs*"]
+
+[tool.setuptools.dynamic]
+version = {attr = "abaqs.__version__"}
 
 [tool.setuptools.package-data]
 "abaqs.data" = ["*.txt", "*.prt", "*.gz"]
