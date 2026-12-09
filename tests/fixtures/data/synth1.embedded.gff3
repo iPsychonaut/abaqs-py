@@ -1,0 +1,1278 @@
+##gff-version 3
+# synthetic fixture for abaqs-py parity tests
+#
+##sequence-region scaffold_1 1 36000
+##sequence-region scaffold_2 1 24000
+##sequence-region scaffold_3 1 2500
+##sequence-region scaffold_4 1 1200
+scaffold_1	synthetic	gene	201	563	0	+	.	ID=gene_1;Name=jgi.p|Synth1|101;portal_id=Synth1;proteinId=101;transcriptId=1101;note=complete%2C single exon%2C regular domain
+scaffold_1	synthetic	mRNA	201	563	.	+	.	ID=mRNA_1;Name=jgi.p|Synth1|101;Parent=gene_1;proteinId=101;track=FilteredModels1;transcriptId=1101
+scaffold_1	synthetic	exon	201	563	.	+	.	ID=exon_1_1;Parent=mRNA_1
+scaffold_1	synthetic	CDS	201	563	.	+	0	ID=CDS_1;Parent=mRNA_1
+scaffold_1	synthetic	gene	714	1531	0	-	.	ID=gene_2;Name=jgi.p|Synth1|102;portal_id=Synth1;proteinId=102;transcriptId=1102;note=complete%2C 3 exons%2C UTRs%2C minus strand
+scaffold_1	synthetic	mRNA	714	1531	.	-	.	ID=mRNA_2;Name=jgi.p|Synth1|102;Parent=gene_2;proteinId=102;track=FilteredModels1;transcriptId=1102
+scaffold_1	synthetic	exon	1350	1531	.	-	.	ID=exon_2_1;Parent=mRNA_2
+scaffold_1	synthetic	CDS	1350	1491	.	-	0	ID=CDS_2;Parent=mRNA_2
+scaffold_1	synthetic	exon	921	1289	.	-	.	ID=exon_2_2;Parent=mRNA_2
+scaffold_1	synthetic	CDS	921	1289	.	-	2	ID=CDS_2;Parent=mRNA_2
+scaffold_1	synthetic	exon	714	860	.	-	.	ID=exon_2_3;Parent=mRNA_2
+scaffold_1	synthetic	CDS	769	860	.	-	2	ID=CDS_2;Parent=mRNA_2
+scaffold_1	synthetic	gene	1682	2014	0	+	.	ID=gene_3;Name=jgi.p|Synth1|103;portal_id=Synth1;proteinId=103;transcriptId=1103;note=complete%2C 2 exons%2C no domains%2C unmasked
+scaffold_1	synthetic	mRNA	1682	2014	.	+	.	ID=mRNA_3;Name=jgi.p|Synth1|103;Parent=gene_3;proteinId=103;track=FilteredModels1;transcriptId=1103
+scaffold_1	synthetic	exon	1682	1842	.	+	.	ID=exon_3_1;Parent=mRNA_3
+scaffold_1	synthetic	CDS	1682	1842	.	+	0	ID=CDS_3;Parent=mRNA_3
+scaffold_1	synthetic	exon	1903	2014	.	+	.	ID=exon_3_2;Parent=mRNA_3
+scaffold_1	synthetic	CDS	1903	2014	.	+	1	ID=CDS_3;Parent=mRNA_3
+scaffold_1	synthetic	gene	2165	2614	0	-	.	ID=gene_4;Name=jgi.p|Synth1|104;portal_id=Synth1;proteinId=104;transcriptId=1104;note=no domains%2C CDS 50% masked: TE by no-domain rule
+scaffold_1	synthetic	mRNA	2165	2614	.	-	.	ID=mRNA_4;Name=jgi.p|Synth1|104;Parent=gene_4;proteinId=104;track=FilteredModels1;transcriptId=1104
+scaffold_1	synthetic	exon	2165	2614	.	-	.	ID=exon_4_1;Parent=mRNA_4
+scaffold_1	synthetic	CDS	2165	2614	.	-	0	ID=CDS_4;Parent=mRNA_4
+scaffold_1	synthetic	gene	2765	3064	0	+	.	ID=gene_5;Name=jgi.p|Synth1|105;portal_id=Synth1;proteinId=105;transcriptId=1105;note=no domains%2C CDS exactly 20% masked: not TE (strict >)
+scaffold_1	synthetic	mRNA	2765	3064	.	+	.	ID=mRNA_5;Name=jgi.p|Synth1|105;Parent=gene_5;proteinId=105;track=FilteredModels1;transcriptId=1105
+scaffold_1	synthetic	exon	2765	3064	.	+	.	ID=exon_5_1;Parent=mRNA_5
+scaffold_1	synthetic	CDS	2765	3064	.	+	0	ID=CDS_5;Parent=mRNA_5
+scaffold_1	synthetic	gene	3215	3694	0	+	.	ID=gene_6;Name=jgi.p|Synth1|106;portal_id=Synth1;proteinId=106;transcriptId=1106;note=TE domain plus regular domain%2C unmasked: TE
+scaffold_1	synthetic	mRNA	3215	3694	.	+	.	ID=mRNA_6;Name=jgi.p|Synth1|106;Parent=gene_6;proteinId=106;track=FilteredModels1;transcriptId=1106
+scaffold_1	synthetic	exon	3215	3239	.	+	.	ID=exon_6_1;Parent=mRNA_6
+scaffold_1	synthetic	CDS	3215	3239	.	+	0	ID=CDS_6;Parent=mRNA_6
+scaffold_1	synthetic	exon	3300	3694	.	+	.	ID=exon_6_2;Parent=mRNA_6
+scaffold_1	synthetic	CDS	3300	3694	.	+	2	ID=CDS_6;Parent=mRNA_6
+scaffold_1	synthetic	gene	3845	4204	0	-	.	ID=gene_7;Name=jgi.p|Synth1|107;portal_id=Synth1;proteinId=107;transcriptId=1107;note=suspected domain only%2C 95% masked: TE
+scaffold_1	synthetic	mRNA	3845	4204	.	-	.	ID=mRNA_7;Name=jgi.p|Synth1|107;Parent=gene_7;proteinId=107;track=FilteredModels1;transcriptId=1107
+scaffold_1	synthetic	exon	3845	4204	.	-	.	ID=exon_7_1;Parent=mRNA_7
+scaffold_1	synthetic	CDS	3845	4204	.	-	0	ID=CDS_7;Parent=mRNA_7
+scaffold_1	synthetic	gene	4355	4684	0	+	.	ID=gene_8;Name=jgi.p|Synth1|108;portal_id=Synth1;proteinId=108;transcriptId=1108;note=suspected domain only%2C 50% masked: not TE
+scaffold_1	synthetic	mRNA	4355	4684	.	+	.	ID=mRNA_8;Name=jgi.p|Synth1|108;Parent=gene_8;proteinId=108;track=FilteredModels1;transcriptId=1108
+scaffold_1	synthetic	exon	4355	4684	.	+	.	ID=exon_8_1;Parent=mRNA_8
+scaffold_1	synthetic	CDS	4355	4684	.	+	0	ID=CDS_8;Parent=mRNA_8
+scaffold_1	synthetic	gene	4835	5224	0	+	.	ID=gene_9;Name=jgi.p|Synth1|109;portal_id=Synth1;proteinId=109;transcriptId=1109;note=suspected plus regular domain%2C fully masked: not TE
+scaffold_1	synthetic	mRNA	4835	5224	.	+	.	ID=mRNA_9;Name=jgi.p|Synth1|109;Parent=gene_9;proteinId=109;track=FilteredModels1;transcriptId=1109
+scaffold_1	synthetic	exon	4835	5224	.	+	.	ID=exon_9_1;Parent=mRNA_9
+scaffold_1	synthetic	CDS	4835	5224	.	+	0	ID=CDS_9;Parent=mRNA_9
+scaffold_1	synthetic	gene	5375	5644	0	-	.	ID=gene_10;Name=jgi.p|Synth1|110;portal_id=Synth1;proteinId=110;transcriptId=1110;note=regular domain only%2C fully masked: not TE
+scaffold_1	synthetic	mRNA	5375	5644	.	-	.	ID=mRNA_10;Name=jgi.p|Synth1|110;Parent=gene_10;proteinId=110;track=FilteredModels1;transcriptId=1110
+scaffold_1	synthetic	exon	5375	5644	.	-	.	ID=exon_10_1;Parent=mRNA_10
+scaffold_1	synthetic	CDS	5375	5644	.	-	0	ID=CDS_10;Parent=mRNA_10
+scaffold_1	synthetic	gene	5795	6094	0	+	.	ID=gene_11;Name=jgi.p|Synth1|111;portal_id=Synth1;proteinId=111;transcriptId=1111;note=suspected only%2C exactly 90% masked: not TE (strict >)
+scaffold_1	synthetic	mRNA	5795	6094	.	+	.	ID=mRNA_11;Name=jgi.p|Synth1|111;Parent=gene_11;proteinId=111;track=FilteredModels1;transcriptId=1111
+scaffold_1	synthetic	exon	5795	6094	.	+	.	ID=exon_11_1;Parent=mRNA_11
+scaffold_1	synthetic	CDS	5795	6094	.	+	0	ID=CDS_11;Parent=mRNA_11
+scaffold_1	synthetic	gene	6245	6484	0	+	.	ID=gene_12;Name=jgi.p|Synth1|112;portal_id=Synth1;proteinId=112;transcriptId=1112;note=two suspected domains%2C fully masked: TE
+scaffold_1	synthetic	mRNA	6245	6484	.	+	.	ID=mRNA_12;Name=jgi.p|Synth1|112;Parent=gene_12;proteinId=112;track=FilteredModels1;transcriptId=1112
+scaffold_1	synthetic	exon	6245	6484	.	+	.	ID=exon_12_1;Parent=mRNA_12
+scaffold_1	synthetic	CDS	6245	6484	.	+	0	ID=CDS_12;Parent=mRNA_12
+scaffold_1	synthetic	gene	6635	6889	0	-	.	ID=gene_13;Name=jgi.p|Synth1|113;portal_id=Synth1;proteinId=113;transcriptId=1113;note=TE domain plus suspected domain%2C unmasked: TE
+scaffold_1	synthetic	mRNA	6635	6889	.	-	.	ID=mRNA_13;Name=jgi.p|Synth1|113;Parent=gene_13;proteinId=113;track=FilteredModels1;transcriptId=1113
+scaffold_1	synthetic	exon	6635	6889	.	-	.	ID=exon_13_1;Parent=mRNA_13
+scaffold_1	synthetic	CDS	6635	6889	.	-	0	ID=CDS_13;Parent=mRNA_13
+scaffold_1	synthetic	gene	7040	7324	0	+	.	ID=gene_14;Name=jgi.p|Synth1|114;portal_id=Synth1;proteinId=114;transcriptId=1114;note=no start codon: incomplete
+scaffold_1	synthetic	mRNA	7040	7324	.	+	.	ID=mRNA_14;Name=jgi.p|Synth1|114;Parent=gene_14;proteinId=114;track=FilteredModels1;transcriptId=1114
+scaffold_1	synthetic	exon	7040	7324	.	+	.	ID=exon_14_1;Parent=mRNA_14
+scaffold_1	synthetic	CDS	7040	7324	.	+	0	ID=CDS_14;Parent=mRNA_14
+scaffold_1	synthetic	gene	7475	7849	0	-	.	ID=gene_15;Name=jgi.p|Synth1|115;portal_id=Synth1;proteinId=115;transcriptId=1115;note=no stop codon: incomplete
+scaffold_1	synthetic	mRNA	7475	7849	.	-	.	ID=mRNA_15;Name=jgi.p|Synth1|115;Parent=gene_15;proteinId=115;track=FilteredModels1;transcriptId=1115
+scaffold_1	synthetic	exon	7674	7849	.	-	.	ID=exon_15_1;Parent=mRNA_15
+scaffold_1	synthetic	CDS	7674	7849	.	-	0	ID=CDS_15;Parent=mRNA_15
+scaffold_1	synthetic	exon	7475	7613	.	-	.	ID=exon_15_2;Parent=mRNA_15
+scaffold_1	synthetic	CDS	7475	7613	.	-	1	ID=CDS_15;Parent=mRNA_15
+scaffold_1	synthetic	gene	8000	8344	0	+	.	ID=gene_16;Name=jgi.p|Synth1|116;portal_id=Synth1;proteinId=116;transcriptId=1116;note=internal stop codon: complete in Java (loop never fires)
+scaffold_1	synthetic	mRNA	8000	8344	.	+	.	ID=mRNA_16;Name=jgi.p|Synth1|116;Parent=gene_16;proteinId=116;track=FilteredModels1;transcriptId=1116
+scaffold_1	synthetic	exon	8000	8344	.	+	.	ID=exon_16_1;Parent=mRNA_16
+scaffold_1	synthetic	CDS	8000	8344	.	+	0	ID=CDS_16;Parent=mRNA_16
+scaffold_1	synthetic	gene	8495	8719	0	+	.	ID=gene_17;Name=jgi.p|Synth1|117;portal_id=Synth1;proteinId=117;transcriptId=1117;note=no ATG but start_codon feature: complete
+scaffold_1	synthetic	mRNA	8495	8719	.	+	.	ID=mRNA_17;Name=jgi.p|Synth1|117;Parent=gene_17;proteinId=117;track=FilteredModels1;transcriptId=1117
+scaffold_1	synthetic	exon	8495	8719	.	+	.	ID=exon_17_1;Parent=mRNA_17
+scaffold_1	synthetic	CDS	8495	8719	.	+	0	ID=CDS_17;Parent=mRNA_17
+scaffold_1	synthetic	start_codon	8495	8497	.	+	0	ID=start_17;Parent=mRNA_17
+scaffold_1	synthetic	gene	8870	9133	0	-	.	ID=gene_18;Name=jgi.p|Synth1|118;portal_id=Synth1;proteinId=118;transcriptId=1118;note=no stop in CDS but stop_codon feature: complete
+scaffold_1	synthetic	mRNA	8870	9133	.	-	.	ID=mRNA_18;Name=jgi.p|Synth1|118;Parent=gene_18;proteinId=118;track=FilteredModels1;transcriptId=1118
+scaffold_1	synthetic	exon	8870	9133	.	-	.	ID=exon_18_1;Parent=mRNA_18
+scaffold_1	synthetic	CDS	8870	9133	.	-	0	ID=CDS_18;Parent=mRNA_18
+scaffold_1	synthetic	stop_codon	8870	8872	.	-	0	ID=stop_18;Parent=mRNA_18
+scaffold_1	synthetic	gene	9284	9555	0	+	.	ID=gene_19;Name=jgi.p|Synth1|119;portal_id=Synth1;proteinId=119;transcriptId=1119;note=phase 2 on first CDS then ATG: complete only with phase handling
+scaffold_1	synthetic	mRNA	9284	9555	.	+	.	ID=mRNA_19;Name=jgi.p|Synth1|119;Parent=gene_19;proteinId=119;track=FilteredModels1;transcriptId=1119
+scaffold_1	synthetic	exon	9284	9481	.	+	.	ID=exon_19_1;Parent=mRNA_19
+scaffold_1	synthetic	CDS	9284	9481	.	+	2	ID=CDS_19;Parent=mRNA_19
+scaffold_1	synthetic	exon	9542	9555	.	+	.	ID=exon_19_2;Parent=mRNA_19
+scaffold_1	synthetic	CDS	9542	9555	.	+	2	ID=CDS_19;Parent=mRNA_19
+scaffold_1	synthetic	gene	9706	10123	0	-	.	ID=gene_20;Name=jgi.p|Synth1|120;portal_id=Synth1;proteinId=120;transcriptId=1120;note=phase 1 on first CDS%2C minus strand%2C 3 exons%2C no ATG: incomplete
+scaffold_1	synthetic	mRNA	9706	10123	.	-	.	ID=mRNA_20;Name=jgi.p|Synth1|120;Parent=gene_20;proteinId=120;track=FilteredModels1;transcriptId=1120
+scaffold_1	synthetic	exon	10007	10123	.	-	.	ID=exon_20_1;Parent=mRNA_20
+scaffold_1	synthetic	CDS	10007	10123	.	-	1	ID=CDS_20;Parent=mRNA_20
+scaffold_1	synthetic	exon	9907	9946	.	-	.	ID=exon_20_2;Parent=mRNA_20
+scaffold_1	synthetic	CDS	9907	9946	.	-	1	ID=CDS_20;Parent=mRNA_20
+scaffold_1	synthetic	exon	9706	9846	.	-	.	ID=exon_20_3;Parent=mRNA_20
+scaffold_1	synthetic	CDS	9706	9846	.	-	0	ID=CDS_20;Parent=mRNA_20
+scaffold_1	synthetic	gene	10274	10453	0	+	.	ID=gene_21;Name=jgi.p|Synth1|121;portal_id=Synth1;proteinId=121;transcriptId=1121;note=no start and no stop: incomplete
+scaffold_1	synthetic	mRNA	10274	10453	.	+	.	ID=mRNA_21;Name=jgi.p|Synth1|121;Parent=gene_21;proteinId=121;track=FilteredModels1;transcriptId=1121
+scaffold_1	synthetic	exon	10274	10453	.	+	.	ID=exon_21_1;Parent=mRNA_21
+scaffold_1	synthetic	CDS	10274	10453	.	+	0	ID=CDS_21;Parent=mRNA_21
+scaffold_1	synthetic	gene	10604	10801	0	+	.	ID=gene_22;Name=jgi.p|Synth1|122;portal_id=Synth1;proteinId=122;transcriptId=1122;note=N bases inside CDS: x residues
+scaffold_1	synthetic	mRNA	10604	10801	.	+	.	ID=mRNA_22;Name=jgi.p|Synth1|122;Parent=gene_22;proteinId=122;track=FilteredModels1;transcriptId=1122
+scaffold_1	synthetic	exon	10604	10801	.	+	.	ID=exon_22_1;Parent=mRNA_22
+scaffold_1	synthetic	CDS	10604	10801	.	+	0	ID=CDS_22;Parent=mRNA_22
+scaffold_1	synthetic	gene	10952	11791	0	+	.	ID=gene_23;Name=jgi.p|Synth1|123;portal_id=Synth1;proteinId=123;transcriptId=1123;note=multi-mRNA gene%2C isoform a (longest)%2C 3 exons
+scaffold_1	synthetic	mRNA	10952	11791	.	+	.	ID=mRNA_23a;Name=jgi.p|Synth1|123;Parent=gene_23;proteinId=123;track=FilteredModels1;transcriptId=1123
+scaffold_1	synthetic	exon	10952	11056	.	+	.	ID=exon_23a_1;Parent=mRNA_23a
+scaffold_1	synthetic	CDS	10952	11056	.	+	0	ID=CDS_23a;Parent=mRNA_23a
+scaffold_1	synthetic	exon	11117	11309	.	+	.	ID=exon_23a_2;Parent=mRNA_23a
+scaffold_1	synthetic	CDS	11117	11309	.	+	0	ID=CDS_23a;Parent=mRNA_23a
+scaffold_1	synthetic	exon	11370	11791	.	+	.	ID=exon_23a_3;Parent=mRNA_23a
+scaffold_1	synthetic	CDS	11370	11791	.	+	2	ID=CDS_23a;Parent=mRNA_23a
+scaffold_1	synthetic	mRNA	10952	11791	.	+	.	ID=mRNA_23b;Name=jgi.p|Synth1|124;Parent=gene_23;proteinId=124;track=FilteredModels1;transcriptId=1124
+scaffold_1	synthetic	exon	10952	11056	.	+	.	ID=exon_23b_1;Parent=mRNA_23b
+scaffold_1	synthetic	CDS	10952	11056	.	+	0	ID=CDS_23b;Parent=mRNA_23b
+scaffold_1	synthetic	exon	11370	11791	.	+	.	ID=exon_23b_2;Parent=mRNA_23b
+scaffold_1	synthetic	CDS	11370	11791	.	+	0	ID=CDS_23b;Parent=mRNA_23b
+scaffold_1	synthetic	gene	11942	12451	0	-	.	ID=gene_24;Name=jgi.p|Synth1|125;portal_id=Synth1;proteinId=125;transcriptId=1125;note=multi-mRNA gene%2C tie: isoform a
+scaffold_1	synthetic	mRNA	11942	12451	.	-	.	ID=mRNA_24a;Name=jgi.p|Synth1|125;Parent=gene_24;proteinId=125;track=FilteredModels1;transcriptId=1125
+scaffold_1	synthetic	exon	12404	12451	.	-	.	ID=exon_24a_1;Parent=mRNA_24a
+scaffold_1	synthetic	CDS	12404	12451	.	-	0	ID=CDS_24a;Parent=mRNA_24a
+scaffold_1	synthetic	exon	11942	12343	.	-	.	ID=exon_24a_2;Parent=mRNA_24a
+scaffold_1	synthetic	CDS	11942	12343	.	-	0	ID=CDS_24a;Parent=mRNA_24a
+scaffold_1	synthetic	mRNA	11942	12451	.	-	.	ID=mRNA_24b;Name=jgi.p|Synth1|126;Parent=gene_24;proteinId=126;track=FilteredModels1;transcriptId=1126
+scaffold_1	synthetic	exon	12398	12451	.	-	.	ID=exon_24b_1;Parent=mRNA_24b
+scaffold_1	synthetic	CDS	12398	12451	.	-	0	ID=CDS_24b;Parent=mRNA_24b
+scaffold_1	synthetic	exon	11942	12337	.	-	.	ID=exon_24b_2;Parent=mRNA_24b
+scaffold_1	synthetic	CDS	11942	12337	.	-	0	ID=CDS_24b;Parent=mRNA_24b
+scaffold_1	synthetic	gene	12602	13153	0	+	.	ID=gene_25;Name=jgi.p|Synth1|127;portal_id=Synth1;proteinId=127;transcriptId=1127;note=multi-mRNA gene%2C mRNAs do not overlap: a
+scaffold_1	synthetic	mRNA	12602	12811	.	+	.	ID=mRNA_25a;Name=jgi.p|Synth1|127;Parent=gene_25;proteinId=127;track=FilteredModels1;transcriptId=1127
+scaffold_1	synthetic	exon	12602	12811	.	+	.	ID=exon_25a_1;Parent=mRNA_25a
+scaffold_1	synthetic	CDS	12602	12811	.	+	0	ID=CDS_25a;Parent=mRNA_25a
+scaffold_1	synthetic	mRNA	12962	13153	.	+	.	ID=mRNA_25b;Name=jgi.p|Synth1|128;Parent=gene_25;proteinId=128;track=FilteredModels1;transcriptId=1128
+scaffold_1	synthetic	exon	12962	13153	.	+	.	ID=exon_25b_1;Parent=mRNA_25b
+scaffold_1	synthetic	CDS	12962	13153	.	+	0	ID=CDS_25b;Parent=mRNA_25b
+scaffold_1	synthetic	gene	13304	13903	0	+	.	ID=gene_26;Name=jgi.p|Synth1|129;portal_id=Synth1;proteinId=129;transcriptId=1129;note=three isoforms: a (longest)
+scaffold_1	synthetic	mRNA	13304	13903	.	+	.	ID=mRNA_26a;Name=jgi.p|Synth1|129;Parent=gene_26;proteinId=129;track=FilteredModels1;transcriptId=1129
+scaffold_1	synthetic	exon	13304	13324	.	+	.	ID=exon_26a_1;Parent=mRNA_26a
+scaffold_1	synthetic	CDS	13304	13324	.	+	0	ID=CDS_26a;Parent=mRNA_26a
+scaffold_1	synthetic	exon	13385	13903	.	+	.	ID=exon_26a_2;Parent=mRNA_26a
+scaffold_1	synthetic	CDS	13385	13903	.	+	0	ID=CDS_26a;Parent=mRNA_26a
+scaffold_1	synthetic	mRNA	13304	13603	.	+	.	ID=mRNA_26b;Name=jgi.p|Synth1|130;Parent=gene_26;proteinId=130;track=FilteredModels1;transcriptId=1130
+scaffold_1	synthetic	exon	13304	13603	.	+	.	ID=exon_26b_1;Parent=mRNA_26b
+scaffold_1	synthetic	CDS	13304	13603	.	+	0	ID=CDS_26b;Parent=mRNA_26b
+scaffold_1	synthetic	mRNA	13334	13753	.	+	.	ID=mRNA_26c;Name=jgi.p|Synth1|131;Parent=gene_26;proteinId=131;track=FilteredModels1;transcriptId=1131
+scaffold_1	synthetic	exon	13334	13753	.	+	.	ID=exon_26c_1;Parent=mRNA_26c
+scaffold_1	synthetic	CDS	13334	13753	.	+	0	ID=CDS_26c;Parent=mRNA_26c
+scaffold_1	synthetic	gene	14054	14653	0	+	.	ID=gene_27;Name=jgi.p|Synth1|132;portal_id=Synth1;proteinId=132;transcriptId=1132;note=overlap pair%2C longer member
+scaffold_1	synthetic	mRNA	14054	14653	.	+	.	ID=mRNA_27;Name=jgi.p|Synth1|132;Parent=gene_27;proteinId=132;track=FilteredModels1;transcriptId=1132
+scaffold_1	synthetic	exon	14054	14653	.	+	.	ID=exon_27_1;Parent=mRNA_27
+scaffold_1	synthetic	CDS	14054	14653	.	+	0	ID=CDS_27;Parent=mRNA_27
+scaffold_1	synthetic	gene	14114	14563	0	+	.	ID=gene_28;Name=jgi.p|Synth1|133;portal_id=Synth1;proteinId=133;transcriptId=1133;note=overlap pair%2C shorter member (150 aa)%2C overlap > 0.25
+scaffold_1	synthetic	mRNA	14114	14563	.	+	.	ID=mRNA_28;Name=jgi.p|Synth1|133;Parent=gene_28;proteinId=133;track=FilteredModels1;transcriptId=1133
+scaffold_1	synthetic	exon	14114	14563	.	+	.	ID=exon_28_1;Parent=mRNA_28
+scaffold_1	synthetic	CDS	14114	14563	.	+	0	ID=CDS_28;Parent=mRNA_28
+scaffold_1	synthetic	gene	14804	15283	0	-	.	ID=gene_29;Name=jgi.p|Synth1|134;portal_id=Synth1;proteinId=134;transcriptId=1134;note=overlap tie pair%2C member 1
+scaffold_1	synthetic	mRNA	14804	15283	.	-	.	ID=mRNA_29;Name=jgi.p|Synth1|134;Parent=gene_29;proteinId=134;track=FilteredModels1;transcriptId=1134
+scaffold_1	synthetic	exon	14804	15283	.	-	.	ID=exon_29_1;Parent=mRNA_29
+scaffold_1	synthetic	CDS	14804	15283	.	-	0	ID=CDS_29;Parent=mRNA_29
+scaffold_1	synthetic	gene	14834	15313	0	-	.	ID=gene_30;Name=jgi.p|Synth1|135;portal_id=Synth1;proteinId=135;transcriptId=1135;note=overlap tie pair%2C member 2%2C same protein length
+scaffold_1	synthetic	mRNA	14834	15313	.	-	.	ID=mRNA_30;Name=jgi.p|Synth1|135;Parent=gene_30;proteinId=135;track=FilteredModels1;transcriptId=1135
+scaffold_1	synthetic	exon	14834	15313	.	-	.	ID=exon_30_1;Parent=mRNA_30
+scaffold_1	synthetic	CDS	14834	15313	.	-	0	ID=CDS_30;Parent=mRNA_30
+scaffold_1	synthetic	gene	15434	15883	0	+	.	ID=gene_31;Name=jgi.p|Synth1|136;portal_id=Synth1;proteinId=136;transcriptId=1136;note=small overlap pair%2C member 1
+scaffold_1	synthetic	mRNA	15434	15883	.	+	.	ID=mRNA_31;Name=jgi.p|Synth1|136;Parent=gene_31;proteinId=136;track=FilteredModels1;transcriptId=1136
+scaffold_1	synthetic	exon	15434	15883	.	+	.	ID=exon_31_1;Parent=mRNA_31
+scaffold_1	synthetic	CDS	15434	15883	.	+	0	ID=CDS_31;Parent=mRNA_31
+scaffold_1	synthetic	gene	15824	16273	0	+	.	ID=gene_32;Name=jgi.p|Synth1|137;portal_id=Synth1;proteinId=137;transcriptId=1137;note=small overlap pair%2C member 2%2C overlap < 0.25: not isoforms
+scaffold_1	synthetic	mRNA	15824	16273	.	+	.	ID=mRNA_32;Name=jgi.p|Synth1|137;Parent=gene_32;proteinId=137;track=FilteredModels1;transcriptId=1137
+scaffold_1	synthetic	exon	15824	16273	.	+	.	ID=exon_32_1;Parent=mRNA_32
+scaffold_1	synthetic	CDS	15824	16273	.	+	0	ID=CDS_32;Parent=mRNA_32
+scaffold_1	synthetic	gene	16534	16953	0	+	.	ID=gene_33;Name=jgi.p|Synth1|138;portal_id=Synth1;proteinId=138;transcriptId=1138;note=opposite strand overlap%2C plus member
+scaffold_1	synthetic	mRNA	16534	16953	.	+	.	ID=mRNA_33;Name=jgi.p|Synth1|138;Parent=gene_33;proteinId=138;track=FilteredModels1;transcriptId=1138
+scaffold_1	synthetic	exon	16534	16953	.	+	.	ID=exon_33_1;Parent=mRNA_33
+scaffold_1	synthetic	CDS	16534	16953	.	+	0	ID=CDS_33;Parent=mRNA_33
+scaffold_1	synthetic	gene	16537	16950	0	-	.	ID=gene_34;Name=jgi.p|Synth1|139;portal_id=Synth1;proteinId=139;transcriptId=1139;note=opposite strand overlap%2C minus member: not isoforms
+scaffold_1	synthetic	mRNA	16537	16950	.	-	.	ID=mRNA_34;Name=jgi.p|Synth1|139;Parent=gene_34;proteinId=139;track=FilteredModels1;transcriptId=1139
+scaffold_1	synthetic	exon	16537	16950	.	-	.	ID=exon_34_1;Parent=mRNA_34
+scaffold_1	synthetic	CDS	16537	16950	.	-	0	ID=CDS_34;Parent=mRNA_34
+scaffold_1	synthetic	gene	17104	18105	0	-	.	ID=gene_35;Name=jgi.p|Synth1|140;portal_id=Synth1;proteinId=140;transcriptId=1140;note=chain%2C member 1 (1002 nt)
+scaffold_1	synthetic	mRNA	17104	18105	.	-	.	ID=mRNA_35;Name=jgi.p|Synth1|140;Parent=gene_35;proteinId=140;track=FilteredModels1;transcriptId=1140
+scaffold_1	synthetic	exon	17104	18105	.	-	.	ID=exon_35_1;Parent=mRNA_35
+scaffold_1	synthetic	CDS	17104	18105	.	-	0	ID=CDS_35;Parent=mRNA_35
+scaffold_1	synthetic	gene	17704	18504	0	-	.	ID=gene_36;Name=jgi.p|Synth1|141;portal_id=Synth1;proteinId=141;transcriptId=1141;note=chain%2C member 2 (801 nt)
+scaffold_1	synthetic	mRNA	17704	18504	.	-	.	ID=mRNA_36;Name=jgi.p|Synth1|141;Parent=gene_36;proteinId=141;track=FilteredModels1;transcriptId=1141
+scaffold_1	synthetic	exon	17704	18504	.	-	.	ID=exon_36_1;Parent=mRNA_36
+scaffold_1	synthetic	CDS	17704	18504	.	-	0	ID=CDS_36;Parent=mRNA_36
+scaffold_1	synthetic	gene	18105	18803	0	-	.	ID=gene_37;Name=jgi.p|Synth1|142;portal_id=Synth1;proteinId=142;transcriptId=1142;note=chain%2C member 3 (699 nt)
+scaffold_1	synthetic	mRNA	18105	18803	.	-	.	ID=mRNA_37;Name=jgi.p|Synth1|142;Parent=gene_37;proteinId=142;track=FilteredModels1;transcriptId=1142
+scaffold_1	synthetic	exon	18105	18803	.	-	.	ID=exon_37_1;Parent=mRNA_37
+scaffold_1	synthetic	CDS	18105	18803	.	-	0	ID=CDS_37;Parent=mRNA_37
+scaffold_1	synthetic	gene	19156	20055	0	+	.	ID=gene_38;Name=jgi.p|Synth1|143;portal_id=Synth1;proteinId=143;transcriptId=1143;note=low-overlap third party cluster: A (900 nt)
+scaffold_1	synthetic	mRNA	19156	20055	.	+	.	ID=mRNA_38;Name=jgi.p|Synth1|143;Parent=gene_38;proteinId=143;track=FilteredModels1;transcriptId=1143
+scaffold_1	synthetic	exon	19156	20055	.	+	.	ID=exon_38_1;Parent=mRNA_38
+scaffold_1	synthetic	CDS	19156	20055	.	+	0	ID=CDS_38;Parent=mRNA_38
+scaffold_1	synthetic	gene	19186	20025	0	+	.	ID=gene_39;Name=jgi.p|Synth1|144;portal_id=Synth1;proteinId=144;transcriptId=1144;note=third party cluster: B%2C inside A
+scaffold_1	synthetic	mRNA	19186	20025	.	+	.	ID=mRNA_39;Name=jgi.p|Synth1|144;Parent=gene_39;proteinId=144;track=FilteredModels1;transcriptId=1144
+scaffold_1	synthetic	exon	19186	20025	.	+	.	ID=exon_39_1;Parent=mRNA_39
+scaffold_1	synthetic	CDS	19186	20025	.	+	0	ID=CDS_39;Parent=mRNA_39
+scaffold_1	synthetic	gene	19966	20865	0	+	.	ID=gene_40;Name=jgi.p|Synth1|145;portal_id=Synth1;proteinId=145;transcriptId=1145;note=third party cluster: C%2C overlaps A by 90 nt
+scaffold_1	synthetic	mRNA	19966	20865	.	+	.	ID=mRNA_40;Name=jgi.p|Synth1|145;Parent=gene_40;proteinId=145;track=FilteredModels1;transcriptId=1145
+scaffold_1	synthetic	exon	19966	20865	.	+	.	ID=exon_40_1;Parent=mRNA_40
+scaffold_1	synthetic	CDS	19966	20865	.	+	0	ID=CDS_40;Parent=mRNA_40
+scaffold_1	synthetic	gene	21206	21865	0	+	.	ID=gene_41;Name=jgi.p|Synth1|146;portal_id=Synth1;proteinId=146;transcriptId=1146;note=TE and longest of an overlap group
+scaffold_1	synthetic	mRNA	21206	21865	.	+	.	ID=mRNA_41;Name=jgi.p|Synth1|146;Parent=gene_41;proteinId=146;track=FilteredModels1;transcriptId=1146
+scaffold_1	synthetic	exon	21206	21865	.	+	.	ID=exon_41_1;Parent=mRNA_41
+scaffold_1	synthetic	CDS	21206	21865	.	+	0	ID=CDS_41;Parent=mRNA_41
+scaffold_1	synthetic	gene	21296	21685	0	+	.	ID=gene_42;Name=jgi.p|Synth1|147;portal_id=Synth1;proteinId=147;transcriptId=1147;note=non-TE%2C shorter member of a group whose longest is a TE
+scaffold_1	synthetic	mRNA	21296	21685	.	+	.	ID=mRNA_42;Name=jgi.p|Synth1|147;Parent=gene_42;proteinId=147;track=FilteredModels1;transcriptId=1147
+scaffold_1	synthetic	exon	21296	21685	.	+	.	ID=exon_42_1;Parent=mRNA_42
+scaffold_1	synthetic	CDS	21296	21685	.	+	0	ID=CDS_42;Parent=mRNA_42
+scaffold_1	synthetic	gene	22016	22645	0	-	.	ID=gene_43;Name=jgi.p|Synth1|148;portal_id=Synth1;proteinId=148;transcriptId=1148;note=non-TE longest of an overlap group
+scaffold_1	synthetic	mRNA	22016	22645	.	-	.	ID=mRNA_43;Name=jgi.p|Synth1|148;Parent=gene_43;proteinId=148;track=FilteredModels1;transcriptId=1148
+scaffold_1	synthetic	exon	22016	22645	.	-	.	ID=exon_43_1;Parent=mRNA_43
+scaffold_1	synthetic	CDS	22016	22645	.	-	0	ID=CDS_43;Parent=mRNA_43
+scaffold_1	synthetic	gene	22076	22435	0	-	.	ID=gene_44;Name=jgi.p|Synth1|149;portal_id=Synth1;proteinId=149;transcriptId=1149;note=TE%2C shorter member of an overlap group
+scaffold_1	synthetic	mRNA	22076	22435	.	-	.	ID=mRNA_44;Name=jgi.p|Synth1|149;Parent=gene_44;proteinId=149;track=FilteredModels1;transcriptId=1149
+scaffold_1	synthetic	exon	22076	22435	.	-	.	ID=exon_44_1;Parent=mRNA_44
+scaffold_1	synthetic	CDS	22076	22435	.	-	0	ID=CDS_44;Parent=mRNA_44
+scaffold_2	synthetic	gene	201	530	0	+	.	ID=gene_45;Name=jgi.p|Synth1|150;portal_id=Synth1;proteinId=150;transcriptId=1150;note=plain model on scaffold_2 plus strand
+scaffold_2	synthetic	mRNA	201	530	.	+	.	ID=mRNA_45;Name=jgi.p|Synth1|150;Parent=gene_45;proteinId=150;track=FilteredModels1;transcriptId=1150
+scaffold_2	synthetic	exon	201	530	.	+	.	ID=exon_45_1;Parent=mRNA_45
+scaffold_2	synthetic	CDS	201	530	.	+	0	ID=CDS_45;Parent=mRNA_45
+scaffold_2	synthetic	gene	681	1115	0	-	.	ID=gene_48;Name=jgi.p|Synth1|151;portal_id=Synth1;proteinId=151;transcriptId=1151;note=plain model on scaffold_2 minus strand
+scaffold_2	synthetic	mRNA	681	1115	.	-	.	ID=mRNA_48;Name=jgi.p|Synth1|151;Parent=gene_48;proteinId=151;track=FilteredModels1;transcriptId=1151
+scaffold_2	synthetic	exon	828	1115	.	-	.	ID=exon_48_1;Parent=mRNA_48
+scaffold_2	synthetic	CDS	828	1115	.	-	0	ID=CDS_48;Parent=mRNA_48
+scaffold_2	synthetic	exon	681	767	.	-	.	ID=exon_48_2;Parent=mRNA_48
+scaffold_2	synthetic	CDS	681	767	.	-	0	ID=CDS_48;Parent=mRNA_48
+scaffold_2	synthetic	gene	1266	2645	0	+	.	ID=gene_51;Name=jgi.p|Synth1|152;portal_id=Synth1;proteinId=152;transcriptId=1152;note=long protein%2C 4 exons
+scaffold_2	synthetic	mRNA	1266	2645	.	+	.	ID=mRNA_51;Name=jgi.p|Synth1|152;Parent=gene_51;proteinId=152;track=FilteredModels1;transcriptId=1152
+scaffold_2	synthetic	exon	1266	1820	.	+	.	ID=exon_51_1;Parent=mRNA_51
+scaffold_2	synthetic	CDS	1266	1820	.	+	0	ID=CDS_51;Parent=mRNA_51
+scaffold_2	synthetic	exon	1881	2184	.	+	.	ID=exon_51_2;Parent=mRNA_51
+scaffold_2	synthetic	CDS	1881	2184	.	+	0	ID=CDS_51;Parent=mRNA_51
+scaffold_2	synthetic	exon	2245	2541	.	+	.	ID=exon_51_3;Parent=mRNA_51
+scaffold_2	synthetic	CDS	2245	2541	.	+	2	ID=CDS_51;Parent=mRNA_51
+scaffold_2	synthetic	exon	2602	2645	.	+	.	ID=exon_51_4;Parent=mRNA_51
+scaffold_2	synthetic	CDS	2602	2645	.	+	2	ID=CDS_51;Parent=mRNA_51
+scaffold_2	synthetic	gene	2796	2894	0	-	.	ID=gene_52;Name=jgi.p|Synth1|153;portal_id=Synth1;proteinId=153;transcriptId=1153;note=short protein
+scaffold_2	synthetic	mRNA	2796	2894	.	-	.	ID=mRNA_52;Name=jgi.p|Synth1|153;Parent=gene_52;proteinId=153;track=FilteredModels1;transcriptId=1153
+scaffold_2	synthetic	exon	2796	2894	.	-	.	ID=exon_52_1;Parent=mRNA_52
+scaffold_2	synthetic	CDS	2796	2894	.	-	0	ID=CDS_52;Parent=mRNA_52
+scaffold_2	synthetic	gene	3045	3794	0	+	.	ID=gene_53;Name=jgi.p|Synth1|154;portal_id=Synth1;proteinId=154;transcriptId=1154;note=complete%2C lower-case domain id in table
+scaffold_2	synthetic	mRNA	3045	3794	.	+	.	ID=mRNA_53;Name=jgi.p|Synth1|154;Parent=gene_53;proteinId=154;track=FilteredModels1;transcriptId=1154
+scaffold_2	synthetic	exon	3045	3794	.	+	.	ID=exon_53_1;Parent=mRNA_53
+scaffold_2	synthetic	CDS	3045	3794	.	+	0	ID=CDS_53;Parent=mRNA_53
+scaffold_2	synthetic	gene	3945	4304	0	+	.	ID=gene_60;Name=jgi.p|Synth1|155;portal_id=Synth1;proteinId=155;transcriptId=1155;note=tie pair 60/61%2C member 1
+scaffold_2	synthetic	mRNA	3945	4304	.	+	.	ID=mRNA_60;Name=jgi.p|Synth1|155;Parent=gene_60;proteinId=155;track=FilteredModels1;transcriptId=1155
+scaffold_2	synthetic	exon	3945	4304	.	+	.	ID=exon_60_1;Parent=mRNA_60
+scaffold_2	synthetic	CDS	3945	4304	.	+	0	ID=CDS_60;Parent=mRNA_60
+scaffold_2	synthetic	gene	3960	4319	0	+	.	ID=gene_61;Name=jgi.p|Synth1|156;portal_id=Synth1;proteinId=156;transcriptId=1156;note=tie pair 60/61%2C member 2%2C same protein length
+scaffold_2	synthetic	mRNA	3960	4319	.	+	.	ID=mRNA_61;Name=jgi.p|Synth1|156;Parent=gene_61;proteinId=156;track=FilteredModels1;transcriptId=1156
+scaffold_2	synthetic	exon	3960	4319	.	+	.	ID=exon_61_1;Parent=mRNA_61
+scaffold_2	synthetic	CDS	3960	4319	.	+	0	ID=CDS_61;Parent=mRNA_61
+scaffold_2	synthetic	gene	4655	5020	0	-	.	ID=gene_62;Name=jgi.p|Synth1|157;portal_id=Synth1;proteinId=157;transcriptId=1157;note=tie pair 62/63%2C member 1
+scaffold_2	synthetic	mRNA	4655	5020	.	-	.	ID=mRNA_62;Name=jgi.p|Synth1|157;Parent=gene_62;proteinId=157;track=FilteredModels1;transcriptId=1157
+scaffold_2	synthetic	exon	4655	5020	.	-	.	ID=exon_62_1;Parent=mRNA_62
+scaffold_2	synthetic	CDS	4655	5020	.	-	0	ID=CDS_62;Parent=mRNA_62
+scaffold_2	synthetic	gene	4670	5035	0	-	.	ID=gene_63;Name=jgi.p|Synth1|158;portal_id=Synth1;proteinId=158;transcriptId=1158;note=tie pair 62/63%2C member 2%2C same protein length
+scaffold_2	synthetic	mRNA	4670	5035	.	-	.	ID=mRNA_63;Name=jgi.p|Synth1|158;Parent=gene_63;proteinId=158;track=FilteredModels1;transcriptId=1158
+scaffold_2	synthetic	exon	4670	5035	.	-	.	ID=exon_63_1;Parent=mRNA_63
+scaffold_2	synthetic	CDS	4670	5035	.	-	0	ID=CDS_63;Parent=mRNA_63
+scaffold_2	synthetic	gene	5371	5742	0	+	.	ID=gene_64;Name=jgi.p|Synth1|159;portal_id=Synth1;proteinId=159;transcriptId=1159;note=tie pair 64/65%2C member 1
+scaffold_2	synthetic	mRNA	5371	5742	.	+	.	ID=mRNA_64;Name=jgi.p|Synth1|159;Parent=gene_64;proteinId=159;track=FilteredModels1;transcriptId=1159
+scaffold_2	synthetic	exon	5371	5742	.	+	.	ID=exon_64_1;Parent=mRNA_64
+scaffold_2	synthetic	CDS	5371	5742	.	+	0	ID=CDS_64;Parent=mRNA_64
+scaffold_2	synthetic	gene	5386	5757	0	+	.	ID=gene_65;Name=jgi.p|Synth1|160;portal_id=Synth1;proteinId=160;transcriptId=1160;note=tie pair 64/65%2C member 2%2C same protein length
+scaffold_2	synthetic	mRNA	5386	5757	.	+	.	ID=mRNA_65;Name=jgi.p|Synth1|160;Parent=gene_65;proteinId=160;track=FilteredModels1;transcriptId=1160
+scaffold_2	synthetic	exon	5386	5757	.	+	.	ID=exon_65_1;Parent=mRNA_65
+scaffold_2	synthetic	CDS	5386	5757	.	+	0	ID=CDS_65;Parent=mRNA_65
+scaffold_2	synthetic	gene	6093	6470	0	-	.	ID=gene_66;Name=jgi.p|Synth1|161;portal_id=Synth1;proteinId=161;transcriptId=1161;note=tie pair 66/67%2C member 1
+scaffold_2	synthetic	mRNA	6093	6470	.	-	.	ID=mRNA_66;Name=jgi.p|Synth1|161;Parent=gene_66;proteinId=161;track=FilteredModels1;transcriptId=1161
+scaffold_2	synthetic	exon	6093	6470	.	-	.	ID=exon_66_1;Parent=mRNA_66
+scaffold_2	synthetic	CDS	6093	6470	.	-	0	ID=CDS_66;Parent=mRNA_66
+scaffold_2	synthetic	gene	6108	6485	0	-	.	ID=gene_67;Name=jgi.p|Synth1|162;portal_id=Synth1;proteinId=162;transcriptId=1162;note=tie pair 66/67%2C member 2%2C same protein length
+scaffold_2	synthetic	mRNA	6108	6485	.	-	.	ID=mRNA_67;Name=jgi.p|Synth1|162;Parent=gene_67;proteinId=162;track=FilteredModels1;transcriptId=1162
+scaffold_2	synthetic	exon	6108	6485	.	-	.	ID=exon_67_1;Parent=mRNA_67
+scaffold_2	synthetic	CDS	6108	6485	.	-	0	ID=CDS_67;Parent=mRNA_67
+scaffold_2	synthetic	gene	6821	7204	0	+	.	ID=gene_68;Name=jgi.p|Synth1|163;portal_id=Synth1;proteinId=163;transcriptId=1163;note=tie pair 68/69%2C member 1
+scaffold_2	synthetic	mRNA	6821	7204	.	+	.	ID=mRNA_68;Name=jgi.p|Synth1|163;Parent=gene_68;proteinId=163;track=FilteredModels1;transcriptId=1163
+scaffold_2	synthetic	exon	6821	7204	.	+	.	ID=exon_68_1;Parent=mRNA_68
+scaffold_2	synthetic	CDS	6821	7204	.	+	0	ID=CDS_68;Parent=mRNA_68
+scaffold_2	synthetic	gene	6836	7219	0	+	.	ID=gene_69;Name=jgi.p|Synth1|164;portal_id=Synth1;proteinId=164;transcriptId=1164;note=tie pair 68/69%2C member 2%2C same protein length
+scaffold_2	synthetic	mRNA	6836	7219	.	+	.	ID=mRNA_69;Name=jgi.p|Synth1|164;Parent=gene_69;proteinId=164;track=FilteredModels1;transcriptId=1164
+scaffold_2	synthetic	exon	6836	7219	.	+	.	ID=exon_69_1;Parent=mRNA_69
+scaffold_2	synthetic	CDS	6836	7219	.	+	0	ID=CDS_69;Parent=mRNA_69
+scaffold_2	synthetic	gene	7555	7944	0	-	.	ID=gene_70;Name=jgi.p|Synth1|165;portal_id=Synth1;proteinId=165;transcriptId=1165;note=tie pair 70/71%2C member 1
+scaffold_2	synthetic	mRNA	7555	7944	.	-	.	ID=mRNA_70;Name=jgi.p|Synth1|165;Parent=gene_70;proteinId=165;track=FilteredModels1;transcriptId=1165
+scaffold_2	synthetic	exon	7555	7944	.	-	.	ID=exon_70_1;Parent=mRNA_70
+scaffold_2	synthetic	CDS	7555	7944	.	-	0	ID=CDS_70;Parent=mRNA_70
+scaffold_2	synthetic	gene	7570	7959	0	-	.	ID=gene_71;Name=jgi.p|Synth1|166;portal_id=Synth1;proteinId=166;transcriptId=1166;note=tie pair 70/71%2C member 2%2C same protein length
+scaffold_2	synthetic	mRNA	7570	7959	.	-	.	ID=mRNA_71;Name=jgi.p|Synth1|166;Parent=gene_71;proteinId=166;track=FilteredModels1;transcriptId=1166
+scaffold_2	synthetic	exon	7570	7959	.	-	.	ID=exon_71_1;Parent=mRNA_71
+scaffold_2	synthetic	CDS	7570	7959	.	-	0	ID=CDS_71;Parent=mRNA_71
+scaffold_2	synthetic	gene	8295	8690	0	+	.	ID=gene_72;Name=jgi.p|Synth1|167;portal_id=Synth1;proteinId=167;transcriptId=1167;note=tie pair 72/73%2C member 1
+scaffold_2	synthetic	mRNA	8295	8690	.	+	.	ID=mRNA_72;Name=jgi.p|Synth1|167;Parent=gene_72;proteinId=167;track=FilteredModels1;transcriptId=1167
+scaffold_2	synthetic	exon	8295	8690	.	+	.	ID=exon_72_1;Parent=mRNA_72
+scaffold_2	synthetic	CDS	8295	8690	.	+	0	ID=CDS_72;Parent=mRNA_72
+scaffold_2	synthetic	gene	8310	8705	0	+	.	ID=gene_73;Name=jgi.p|Synth1|168;portal_id=Synth1;proteinId=168;transcriptId=1168;note=tie pair 72/73%2C member 2%2C same protein length
+scaffold_2	synthetic	mRNA	8310	8705	.	+	.	ID=mRNA_73;Name=jgi.p|Synth1|168;Parent=gene_73;proteinId=168;track=FilteredModels1;transcriptId=1168
+scaffold_2	synthetic	exon	8310	8705	.	+	.	ID=exon_73_1;Parent=mRNA_73
+scaffold_2	synthetic	CDS	8310	8705	.	+	0	ID=CDS_73;Parent=mRNA_73
+scaffold_2	synthetic	gene	9041	9442	0	-	.	ID=gene_74;Name=jgi.p|Synth1|169;portal_id=Synth1;proteinId=169;transcriptId=1169;note=tie pair 74/75%2C member 1
+scaffold_2	synthetic	mRNA	9041	9442	.	-	.	ID=mRNA_74;Name=jgi.p|Synth1|169;Parent=gene_74;proteinId=169;track=FilteredModels1;transcriptId=1169
+scaffold_2	synthetic	exon	9041	9442	.	-	.	ID=exon_74_1;Parent=mRNA_74
+scaffold_2	synthetic	CDS	9041	9442	.	-	0	ID=CDS_74;Parent=mRNA_74
+scaffold_2	synthetic	gene	9056	9457	0	-	.	ID=gene_75;Name=jgi.p|Synth1|170;portal_id=Synth1;proteinId=170;transcriptId=1170;note=tie pair 74/75%2C member 2%2C same protein length
+scaffold_2	synthetic	mRNA	9056	9457	.	-	.	ID=mRNA_75;Name=jgi.p|Synth1|170;Parent=gene_75;proteinId=170;track=FilteredModels1;transcriptId=1170
+scaffold_2	synthetic	exon	9056	9457	.	-	.	ID=exon_75_1;Parent=mRNA_75
+scaffold_2	synthetic	CDS	9056	9457	.	-	0	ID=CDS_75;Parent=mRNA_75
+scaffold_2	synthetic	gene	9793	10170	0	+	.	ID=gene_76;Name=jgi.p|Synth1|171;portal_id=Synth1;proteinId=171;transcriptId=1171;note=three-way tie: a
+scaffold_2	synthetic	mRNA	9793	10152	.	+	.	ID=mRNA_76a;Name=jgi.p|Synth1|171;Parent=gene_76;proteinId=171;track=FilteredModels1;transcriptId=1171
+scaffold_2	synthetic	exon	9793	10152	.	+	.	ID=exon_76a_1;Parent=mRNA_76a
+scaffold_2	synthetic	CDS	9793	10152	.	+	0	ID=CDS_76a;Parent=mRNA_76a
+scaffold_2	synthetic	mRNA	9802	10161	.	+	.	ID=mRNA_76b;Name=jgi.p|Synth1|172;Parent=gene_76;proteinId=172;track=FilteredModels1;transcriptId=1172
+scaffold_2	synthetic	exon	9802	10161	.	+	.	ID=exon_76b_1;Parent=mRNA_76b
+scaffold_2	synthetic	CDS	9802	10161	.	+	0	ID=CDS_76b;Parent=mRNA_76b
+scaffold_2	synthetic	mRNA	9811	10170	.	+	.	ID=mRNA_76c;Name=jgi.p|Synth1|173;Parent=gene_76;proteinId=173;track=FilteredModels1;transcriptId=1173
+scaffold_2	synthetic	exon	9811	10170	.	+	.	ID=exon_76c_1;Parent=mRNA_76c
+scaffold_2	synthetic	CDS	9811	10170	.	+	0	ID=CDS_76c;Parent=mRNA_76c
+scaffold_2	synthetic	gene	10603	11112	0	-	.	ID=gene_49;Name=jgi.p|Synth1|174;portal_id=Synth1;proteinId=174;transcriptId=1174;note=end-of-strand overlap pair%2C no CDS-less mRNA on this strand: 1
+scaffold_2	synthetic	mRNA	10603	11112	.	-	.	ID=mRNA_49;Name=jgi.p|Synth1|174;Parent=gene_49;proteinId=174;track=FilteredModels1;transcriptId=1174
+scaffold_2	synthetic	exon	10603	11112	.	-	.	ID=exon_49_1;Parent=mRNA_49
+scaffold_2	synthetic	CDS	10603	11112	.	-	0	ID=CDS_49;Parent=mRNA_49
+scaffold_2	synthetic	gene	10648	11067	0	-	.	ID=gene_50;Name=jgi.p|Synth1|175;portal_id=Synth1;proteinId=175;transcriptId=1175;note=end-of-strand overlap pair%2C no CDS-less mRNA on this strand: 2
+scaffold_2	synthetic	mRNA	10648	11067	.	-	.	ID=mRNA_50;Name=jgi.p|Synth1|175;Parent=gene_50;proteinId=175;track=FilteredModels1;transcriptId=1175
+scaffold_2	synthetic	exon	10648	11067	.	-	.	ID=exon_50_1;Parent=mRNA_50
+scaffold_2	synthetic	CDS	10648	11067	.	-	0	ID=CDS_50;Parent=mRNA_50
+scaffold_2	synthetic	gene	11863	12372	0	+	.	ID=gene_46;Name=jgi.p|Synth1|176;portal_id=Synth1;proteinId=176;transcriptId=1176;note=end-of-strand overlap pair on a strand with a CDS-less mRNA: 1
+scaffold_2	synthetic	mRNA	11863	12372	.	+	.	ID=mRNA_46;Name=jgi.p|Synth1|176;Parent=gene_46;proteinId=176;track=FilteredModels1;transcriptId=1176
+scaffold_2	synthetic	exon	11863	12372	.	+	.	ID=exon_46_1;Parent=mRNA_46
+scaffold_2	synthetic	CDS	11863	12372	.	+	0	ID=CDS_46;Parent=mRNA_46
+scaffold_2	synthetic	gene	11908	12327	0	+	.	ID=gene_47;Name=jgi.p|Synth1|177;portal_id=Synth1;proteinId=177;transcriptId=1177;note=end-of-strand overlap pair on a strand with a CDS-less mRNA: 2
+scaffold_2	synthetic	mRNA	11908	12327	.	+	.	ID=mRNA_47;Name=jgi.p|Synth1|177;Parent=gene_47;proteinId=177;track=FilteredModels1;transcriptId=1177
+scaffold_2	synthetic	exon	11908	12327	.	+	.	ID=exon_47_1;Parent=mRNA_47
+scaffold_2	synthetic	CDS	11908	12327	.	+	0	ID=CDS_47;Parent=mRNA_47
+scaffold_2	synthetic	gene	13123	13522	.	+	.	ID=gene_54;note=mRNA without CDS on the plus strand
+scaffold_2	synthetic	mRNA	13123	13522	.	+	.	ID=mRNA_54;Parent=gene_54
+scaffold_2	synthetic	exon	13123	13522	.	+	.	ID=exon_54_1;Parent=mRNA_54
+scaffold_2	synthetic	gene	13723	13795	.	-	.	ID=gene_55;note=tRNA gene
+scaffold_2	synthetic	tRNA	13723	13795	.	-	.	ID=tRNA_55;Parent=gene_55
+scaffold_2	synthetic	exon	13723	13795	.	-	.	ID=exon_55_1;Parent=tRNA_55
+scaffold_2	synthetic	gene	14023	14222	.	+	.	ID=gene_56;note=bare gene record without children
+scaffold_2	synthetic	gene	14423	14622	.	-	.	ID=gene_57;note=gene whose mRNA has no children
+scaffold_2	synthetic	mRNA	14423	14622	.	-	.	ID=mRNA_57;Parent=gene_57
+scaffold_2	synthetic	repeat_region	14823	15122	.	+	.	ID=repeat_1;note=top-level record that is not a gene
+scaffold_2	synthetic	exon	15323	15422	.	+	.	ID=orphan_exon_1;Parent=missing_parent;note=parent id not present
+scaffold_3	synthetic	gene	201	680	0	+	.	ID=gene_58;Name=jgi.p|Synth1|178;portal_id=Synth1;proteinId=178;transcriptId=1178;note=only model on scaffold_3%2C TE: scaffold drops after filtering
+scaffold_3	synthetic	mRNA	201	680	.	+	.	ID=mRNA_58;Name=jgi.p|Synth1|178;Parent=gene_58;proteinId=178;track=FilteredModels1;transcriptId=1178
+scaffold_3	synthetic	exon	201	680	.	+	.	ID=exon_58_1;Parent=mRNA_58
+scaffold_3	synthetic	CDS	201	680	.	+	0	ID=CDS_58;Parent=mRNA_58
+##FASTA
+>scaffold_1
+ATAATTCAAGCATTTTGCGAACGGCTATTAAGTCAAGTTACCAAGCCTGTCCTCTCACCGTCAAGGGGAA
+ACCCTTGCCTTAAACCTGCGCTTGGAGCTTCAACAATATTGACTAGGTAGAGGCACCATTTCTTAGATCT
+ATTTCGTTAAAAAGGTCCCTGTGTTCTCGATAATTTCAATTGATCTCGAGTCCCAGCAGGATGGCAGCAC
+ACTACAGTCGCAGAGCGACTGGTGATTGCGAAGGAGCCAAAGATTCTCGCAAGGTTCCCGGTTCCGAAAA
+TGGCCTTAGTCCAGACATTTATAATCCCCATAGGAGAGAGTTGGTTAGAAGTTGGACTGAGTGTGCGCTC
+GGCACAGCAATCCCGCACCAATGCCGTCAGGGTACCTCGGACCACGCCGGCAAGGATACCGCCCTGTGCA
+GCGTCACGTGCTACCGATGCAGTGCTAGGAGCGTCGGATATAGATCTCGCCCGTGGCCACGCTTGAAGCC
+CCCCCTGTCATTCGGCGCACCTTATCTCCAACTCACAAACTACGATGGGTTCGTACTAAGAGGGCACCAA
+TGAATGCCAAACACTAAAATGGATCACAGCTATGAGCAATTTGAGGGTATTGGAATACGTCATAATCTCA
+TATGAAGATTTTATATCCACTTTTCTTAGCTCGCCCGAATATACCTGACAGGTTGCACCGTTGAGTGCTG
+CACGCCCATATATTAGATGCCAGGGGCGTTACAACCCGTAGGTGCGCACATCTTCGAATTAGTGAAGTTT
+ATGGCAGACTATGCAGAGTTATGCAGCTCGCAAAGGGACAGGTATCAAAACGTTGATCTGCTAAGATCGA
+GGCGGGGGGAGAAAAACAGCTGGATCTAAGTGGCCCAGTCACTCACGGCGCTGAGTCCCGCTCGGTAAGA
+AGCTAGGGGTCGTTGTATTCTTTCCAAAGGTACTGTGCGAACTTCGAGAGGGTGCGAAACACGCACGCAG
+GTCGCACTTGACGAGCGCGTCTGTAAATTATATGAACGGTCTGAGTTCTTTGCCGCCCGGCCAGAGCAAA
+AGCGCGCAGTACCGCGCGGGAGATCTTAAGGCCGAAAACCCGTTTAGCCAGTGGCAACGGGTTGTCGTAG
+AACGCCGCGACTAGCTTCCTACGGGCTGCTAGGTCGTAATCTCCAACGGCAGGCGTAGTGCTATCATGTC
+CGCGGGAGCCTCCGCCTCGATACGCATGGGTTCGGGGGTCCTTGATCTTGGAGTCGGGAATACCTCGCTC
+GTCTGTAGGATTACGAGGGCGCAATGAAAGATATAACTCGTTCTACTTAAGCTTCTATCCGAAATTATGA
+TCATATAATTGCATCGCTGATAACTGAGGGGGTCTACCAAGGGGATGGCTACTAAGAACCTGTACCGCTT
+TAAACCTACCGAGTTCTTGCTGGGCCCACGAACTCCGAGTTAAACCACGCGATACTAACGGCTCAGCTTT
+TATGGCTCCGGCGGACGTCATTTGCCTTATATGAACTGACCTAAACATTGACAATACTGGCTCCACCGCG
+GAGCAAAACGTCAGATCGCCACGGGGGGCCTGACACGTTACTAAGCATCTTGTATTCTTGAATAGTGTCT
+TCCTGAATCCTACCTAATGTGCCCTACGAGACTGTTGCCGTACGAGGAATTTAGACGTGATTCATAGCAA
+AATGATCGCGCATATCTCCGTAGTGTTGCAGCGTCAAAAGATAGGTCCTAAGTTGGTATTACCTCCACGC
+AATTCAGGCATACTGGTGTCGCATGTCACCATCGACAATTGTAGCGCTGCTTCTATCACAGTGTGTTACT
+TATCCACGTTGAGCAAAGAGCTCGTTCAACCTGAGTAACACAATTAAGCGTATAACGGAACCAGGAAGAC
+TTGAATCTCCGCAGTAACTAGTTCCCCGAATAGTGAAGTCCCGATTAAGCTACGGTCGGGTTCACGCCCG
+TCGCCTGCATATAGCCTGTTAGGATTGGCTGCGCCTTGCTGCATCCAGGGTTGAGATTTCGCCCCACAAG
+AGATTGTTGTTATGCCTGGGGTAACTTCCAAAGTAGTTCGAATCCCATTAATTTACATATTGTCTGTGTT
+GCGGTCAGAAGAGGTATAGCGAGTGATGCGCCTGAGCCGACCTAGGCTACCTATCCTTATTTTTctaact
+gagataacgaatataatgcagaataactacatggcctgggagtcgataaggtacattggtggagcgccta
+gtgacacaaaacgggcgaccattacgtgcatccaggctacccaaacacagctcgctatagtaggacaagg
+gtcgttgggcaatatggcgggctgttgacacacccaaggattctctagcctcataatattcatgtgcggc
+gtacggacgACCGTTTTCGATGCGGCGGAGATCATCTATCGGACCGTATCGAGTACCCGTCGGACTTCGG
+CTAACTGCTCTCGGAAATGTTGGGATGTGGACATAACAACTATAACTGCCCGTTGAGGGGTCGCATAGCT
+CGGTTGAGACGGAGCGATCACAATCGCGAAACCGCCGGACACGTAGGATTCCAGCGCTGGTGATTAAAAC
+ATCGTCGGCCAAACCCTGGAACATAGTTCGTTTATCCCGGGTCAAGCTTTTATTTCGTGATAGGACCTTC
+GCCGTGAAATCTGTGGAGCGGCTTGCGACTGACAGGAACCGTTCATCACGACGAAAGCGCGTGTAATGAC
+AAAGGCTTATCAGAGCCACAATGGTTGTGCTCAGatggtacataccctccaacgcactcgtcataagcaa
+cagttgggtagtctgcaaaccattGTGACCCGTCCCAGTAGGGTTTGGTCTAACACATTCGATGATGAGG
+GGAATTCGGATCGCTCTTGCCACCTACGGGCCTGGTATGGGCTTTTGATATCGCAGGTTATTGCGCAACC
+GGTAGCGACCTTTGGGTGTTATCGGGTAGAATTTCGCAAGTCCAAATTAAACGACTCCCTCTCGGGGTTT
+CCTAGTGCTTGGCGCACTTACGTGCTCCTAGTCACAGATTACGGGAGCGGATAGGAAAAATGGATTCAAT
+GAAATTTAGACAATGAAAAGTAGCCCCGTATGACCCCCAGCATGCCCATGAGGACTAAGCTGACAACCCG
+GCTATCCAGCCCAAGCCCCTAAAAACGCGGTCTCTGCATTAACGTTCAACCAGTTCACCAATGAATGTTT
+GGAGGCAATTGCGTGGGGCAGACTGCCTTGAAAGACGGGCCCAGGATGATTTTACGCGATCATTCTCACT
+GTGGGTTTTCTAACAAAAGGCCACCGCCTAAGCGACGGCCCGGAACCTTGTTGGCCAAGAAACCCGGATA
+CTGTCATTTAGTGAATTATTTGGAGGCAATACAGTCTCTATCACAGCCAGCGCAGTATGCTCGACCAATA
+GGTTGCAACATCAGGGGTCAGATCGCCCTATTATTCTTCAGTTGGGCAGACCGGCCAGAGTCTCCTGTAT
+GCACGACATACGATATTCGTTATTACACCGGAAGGACTGCACAAGCTACTGGCCCTTATGAAGGTTCCAA
+CGCCCTATCAAGTCACACAGTCCCGAAACGCTGGGCTGTATTTTTGTTCCTAGAAACACTAACCGTGCTG
+TTAGCATACCACTTAACGGAACGCGAATCCTCTATATCACAGGAGAAGTACTGAGGACCGTGTCGCAGCT
+CTTGAAGGTGAATACGTGAGGCCCCACAAGGTCTGAAAGCTTGTGCCGCTAAAGTGGGTGCCAGATAAAT
+TATGATCATCCCGCTGGTCATGATGGCTATCATGGTTGGCGTCAAGCTCATAATACTCTCGCTGctattg
+atcacgagtccacggaggatcttcgggtgcaatccctaaacgtacgaatgactcgtacactgttggcgct
+gggcagtccgccacaattaatgcgcgcgaacttcgtatacgtagagtgcggcgcctggacaacggacagt
+cagttcttgggaagaggggtactcgctggagggagtcgaaatgccaatgcccaactcgtcccagcttcaa
+ggtctttatgaaacgtgtgccgttaacgctatgcgttatattcgagatccatggccacacactcacccac
+aagtcctcaggcaggagtgatgtgggtcctcctgttacgtggataaggaacaaaaaGGCCCATTGGGAGG
+GCATTCCTAGCAGACAGTTCGCCGTCCCATACGGGAGTGCTCATGTGCTCTATTCACTCCCTCGCGACTA
+GTTCTTCAAACCAGCGATAAAGGACCTGCTATATAGCAAGGACTATAGAATATGTTGTAGAGACCGGCCA
+ATACGAGATACAGGatgtatggacacaaaattgccctgaggcagattacattacagactaagcttgtctg
+tcaatggtactccgggcgcgcactagaacgggagaaaaaagcgccacgggccgaggctcaggaattccaa
+gcggggatttcgactagcgggcagtacaggcggatccccTGGCAACAGACTTATCCTCGCGACGGAGAAC
+CGGGCAATACGGCTCGGGTTCGGGGCAACGAAGTTCTACAGAGATCCCGTTACACCCAGCCACCAATAAC
+TCGCTGCGATAATCCCAGGAAACCGAGGGAGTCACCAGAAGATCTCATAGATTATACCTATTGATAGCCC
+ATCGAACTTCGGAGAATGGTAGTGGCAGAGTCCTTCGGATACCTAGGTCATTAGGTCAGCTACATGGACA
+CGCCGCCCCAGTACTGCCTAAATTCGCACAGCATGTCTTGATCGTATGCCTGAGGCTGCAATGTACTTCC
+ACGAatgacctgtaggaattactctgagccaattgttctaacagagagcagagtttcatccgttagtaga
+agatgggaaaagcgtcgggggctattttggcggcctccacgacgaagaactagtcataagtggttttcag
+gtgaatgctcgcatacggactttacgcaatccgggcttagacccgtgatacgagctccgccaggtggggt
+gatccagcagttcatagtccgatgttctcttagttgcttgccacgtgcggatccgaaagcaaaaagctgt
+tccatatcgattcaggatgggcgtggtctcacttcgaatgtaagcagaagccggcggttgtctcccattt
+tagacgcgtcacttgtcactggatgggactccgccggtggataaAACGCTTACGCTTTATCCACTACGGT
+CGGCGTGTGCTCAAGACTTGACGGAGCAAAGTGAGGCTGCGGATTGGTAACTAGCGCGCGTTCAAGCTGG
+GAAAATCCTTTTGATCGGGATCGCAGCGGACGTTCATTTTCACCCGCACACGCGtcagaggaagtcgtta
+gaatgatagactgagccacttccgtggtactgcttccatccacacttgcctacgtggcctctctcctcca
+cactgagttcatccacatggcaccagtgttcgaccctggcccagataccgcaagctgccacgcctatgat
+cgtagaaaacaccaatccgaggactctgttagaaaagacacgacgtgcaggtgctcgtccaaccgttatt
+ctcggttttaaccgattcaccctagaattggagcgatactgcatGTGTATCCTTCCTCAAACCGTATTGT
+TTCGATAGTTTTCACGAATTAACATAACTGCCGGTCTAGGCCACGACTCAGGCAACCTTGACGTAAGATC
+TGCGACGCTTCTCTTTCAATATTAAGCGAGTATAGACACTGGGCGCGCAAATAAatggtggacattctag
+ctcttaagggtggtagagatagtcacactagtgttacttactctacctgctggagcgtagtgtcagtttc
+caatcacatccttggagggtctcatgctgttctcacacacataactcggccggagagcagacctcgcact
+cgagtgacaacttctgttcccaatcgacggaaactcactaataaagcaaaagggcgacatcggcccggtt
+gtagcgactcgattcgacaggtgtgcccggattgcctcagtcatGTCAGGTCTACAACCGCACCTTTATG
+TTAGTACGATACGCCTCCGAGTCGCTATCGTACAGCCTTTCACATATCTAGGGAGGTACACAACTTCCGC
+AGCTGTAATCAGCGACCGACGAAAGGATGCGCGCCTACGAAAAGGGAGGTGACAAAGCATCGGCGTGGGC
+TCCTCGTTTGAGTGatggacttcgtcagcgccataaagcgagcgctgagattactcacgcctctttccct
+tcgcactcgtgatgttccacgtctatctgagctcgatggtactaccttgctcttcttgccatttaatact
+ggcaatgaactgaggaaagaaaacaccctacttcaggcgggatccgcgcgaagaacgcacaataacttag
+gctctcaaccgcgcatagagattaggagagtatgcatttcatagTACGCAACATAATCAATTGAGACGTT
+GCAGGTCGGCCTCCCAGGAGGTGGAGCAAAGGACGGCCCACTACCACCACACGGTCTTGATTAGGACTAC
+GATAGAGGAATTAAAGCGGACTCGTGGTTCTGCCTACAATGGGGTTTTATGTTGCTAGCTTGCTACCCTC
+CTACCCGATATAATCGATCTAACTCGCGGGGTTACCCGATTTACATTAACTCGACTCAATAAGGCTTCTT
+GTAGGCCCGTAACAGCATGCAGACGGAGGTGCCACCCCCACAGACAGGAACCACCCCTATCTTTACGATT
+AACGGGGCCCCACGATCGGAGCTGTAATGCAGGTTGCGCTCTCACGCAGAATATAATGCGTGCCCCAGGG
+ACAGCTCGTCTAACGGGTAAGGCGAACATGACGTTATCCCTCTGATACGTCTGGCAGGAGCCCCGGGGTG
+CCATTGTGTCTCGTTACTAACTTCGTTCCCGATCGACAGCGTGCCTATTCTTATTGTAAGGCTTCTGCCG
+TGATTCCGCTCGTTTACAGTTTGGAAGGATGGTTGTACTAACCCATGTATCCATTCGCTTTATAGTCTCA
+CAGTGTACCCGGGGGTTGGGTTAGCATCAAAATCACCGAGCTATCAGGACAGCTCCTTTCCAGTGGTTCC
+TGCGATTCAGTATGTAGATCGTAACTACCATTCATTTCTCCTCTACGTTTATTCGCCGTATACGGTACCT
+CGGGTCTTAGGGCCTATTGTGAATTCCACTTTGTCTCGGATAGAAACAGGCCTTGTTAAATCACTTTACG
+TCCAACTCGCGATCAGTACTCGCACGATACCCGGGAATTACTGACCCTTAGTTAGCGAAAACGTTTGGTT
+TACGTGCCATAGGAAGACCGTGCCTAGCCCTCCGGATCTGATGAGTCACGTCCCAATCTTCAGTGAAGGG
+AACCCTATCGACTAGCATTCATTAGATTCTAATTCGGGCTTGTCTACAATATTTGCACGCCTCTAGAATG
+GTCGAAGCATGTTGCGCTCCGGCACCGATTTCGGACACGGAGGGAGACTCGGACCCGCCCCCGGTTCCCC
+GCCTCAGACGATGTAGTTGTAGCTCCGTCGGGATCGTGAACAGAGCAGAGCGACGTTATGAAGACCAAAG
+CCCAATGCAAAACTATCGCAGTCACATCACTAGCCACCAACTCCGACTAAGCGAGACTCGGCAGCGCTGA
+GTGACTTGGTGGTCACCTGTCCGACCGGCGAGACAGGCCAGCTGTGTAGAGGTATTCAGGGGATTGGGTG
+GCGATTTTAGTAACGCTTGCCGGCGTTGTTGGAGTGACCTCAGTTTCAACAACAGGGTGGATACGTGATA
+TCTCGTCATTCTGACGGAGGGAAATTGATCAGTAAGCACATTTCTTAGGTGGGCCTTGAAAGAGGGGCCA
+CTGGCCCTTGCTGTTAACTACCCACTGAAACGCCATAATGAACGCGCTAAACAGGATACAAGCCAAAATG
+GCATGACGTGCCACCCTAAATGTACAGGCAGAGCCATACTAGCGTGGCTCGGCGTGTAGGTAGAGTACGG
+TTCGTCAGTAACTGCCGATGGGAAGTAATAGCTCCTCCACACGCAATTGCTAGACTGGCGCTCGGTGCAC
+ATGTTACGGCATCCACCAGGAAACCCACCACTAACCCCGCCCAAGACTCATAATACGAACAAGCTGTTCA
+CGAAGATAAGAGTCAGTCATGTACGTCTGAGGAGGCAGTGTGGCCATCAACTGAGCCCAACCGAAGCTCA
+CAACCCATCCCTGGTGCATTGACGATCAAATGGGATAGCTTGACGCCTTGGACCCCTAGACATTTGCCCG
+CAAGGACACTTTAGGGACCATATCTCTTTGACAAAGGATGCCTCGAACAAAGCCTCCGGTCTACGGCAAT
+ACTATGAGCACCGCTATCGCAGTTAGCCGTAGGTACTGCCACATATGTCACAGGGCTCGTAGTATGAGGT
+ATTGGCTCGGATCAAGCAAATCCTAATAGTTTCTACGAAGGCGCCGGTGACCCAGATGAAATAATAACAA
+TCCCTCTTACTGCGGCGCTATTGCGCTATCCATATACAGACGACTTCGTATATCATGTGGGCTCACTAGC
+TAACTGTAACGGTGGGGTCATAATATCACCATTGTGTTTGTGTCAGCGGGGAAACGATTCTCTCAACACG
+CTAACAGCAAAGGTACTCGGAGCGAGCCGCATATCTTGATCCTGATCTAAGGCAATTAATCTAGTGCTAT
+AGTGAATCGACACTTCAGAAAACTCGTGGTGAGTCGCTGTTGCTCCAGAAGAAGCCTACATTCGAATGCG
+ATGTAGATAATGTAAGCATTGATGCGTGAGAGCCGTATACTACACGCAATCTTCTTATGTGCGTGTCTGA
+AAGTAATGATTTACCATATGAGGGCGCGCAATTGGAGGCCGTATTAAAAAGATTGTTTACATTATCGTGG
+TTCTGGTTCTGGAGCACGACCGATGTGATTCGAATTCGTTCCTGCTCTAAGTATGACCTCCCTGAAGCTT
+CAAACGCCGTCACGAGAGCAGCCAAACCTTTGGGCGTAGAAATGTCCGGGACATTTTGAGCAGATTCTTG
+CTCTGCCAACGAACACGGCGATGCGTCTTCCATAGGGCTCATGAGTAGATATGCTGGTAATGAATCTACA
+CCTGTTCGTATAAAATCGTTTGAACCTGTACAGGTCTGTCAGCATGAGCTGCGTACCAGATGATCAATTC
+ATCTCATCGTAACTATAAGAAGCGGTGTCAGGACGCAGATGACCTATGAGTTTAGGTAAGCGGCGTGTCA
+AGCCACTATTGCGAGGACTGCGCGTGGTTACGTGGAACTTACGCTGCCCCCCCGATAAATATAGTGGACG
+GCTGTCTATAGGATGTGTCCACCGTGCCTCCGAGTCCAGCAATACTCGCAGCCCTGACAGACAAGATTAC
+GAGACTGTCATAACATTTAGACATCGATTGGCATTGTCGACATTCTCTTTACGAGATTGAGGACCTCAGA
+TCCATCTTTCACGCGTAAATCCGACATTTATATGATGGTCGCCGGCCCTGGTAACATGAGGAAGCTCTCA
+GCATCAGCGTGTTGTGCCCCCACGACGACTGCGCTCAACACAGTCATCGCTTGGATGAGTAAGTGTCGAA
+ATAGATCTCTTGTCGTCTCGAGGCAGCCAACTTATGTAGTAATGCTCACGGGTGCCAGAGGTCGGCATAG
+GGCAGGCTTCGTATACGACCGGAGTCATACGTTACTCCACAGGACTGGTAAGGCGCATCGCCGACTTTGT
+CACACGGATGCAATGAAATGAGGCTGTGATTCACGGAGACCTGTGTGGCCGTCGCACCGGCGCCGACGAG
+TGGTAATTGCTAAATAATTATATTTCCCTAATAATCCTTGACGCCTTTGGGGCGACACTCTGCATTACAG
+TAGAGGATAAGAATAGTGCGAGTATAAGCTGCGGTTGCATTATATGGAGAATGTCATGTTTCATTCAGCC
+CAACTGAACAAAGGCAGCTAAAACAAGAAGTCTGTAAACTAAGCGTCTGGTAATACTTCCTAACTGTCAC
+GCTGCCTTTACAGATGGTGGGGTCAAGCACAAACGGCCCTCGCAAGTGAGCTCGCGATCTGACAAAACAC
+GGGTATAAATACTCCTTCAATGCAGATGCAGGGTCACGCAGATTCCTAGTATCGCGCGCCATTAGTCCCT
+TCATCGAGGATAGGAGTACCCGTACCACAGTAGTAGCTGCGTTAGGGGCAATATATCTTAACTCACAATC
+CGCAACGAGTGTCCATCGTAGCCGCGACCGGCCCAAAGAGTTTGTTCGGACTCTGCGGCTGGGACGCCTG
+GACTGGTCGATAGCGTTCGAATGCCTCTCTGGTGCAAGGAGTCTTCTTAACCGTCTAAGGGACAGCACAC
+GGCAAGGAAGCAAGGTGTATACCCCGCGTTCTACATCTAAGGGGGCTGTTTAGTTAGAGTAGCCGAGATG
+CTTCAGTGCGCCTGTTGATCGTCTCACCCATATATTGGCGTCTTGCTCATGAGGAGAGATACTCGTCCTA
+TGAACAAATCCCGAAGTCAGCCTCGTTCGCGATATGAAGAGCAGCGAGGTACAGGTGGCTTTAGTCGTGC
+GAGAAAGGCAAGGAAGTGGCGGCAATGAGNNNANTGTCAGCAGCCTTACTCAGGACTCGCTCTGTATTTT
+TTGTCGTCTTAAAAAAAGTACGCTGCTTGTCCGGTGGCTCCACCTGGGCGCGGACTGGGTCTTTGTTGGT
+TCGATACCGCCTCTCACCTAGCGCTTGGGTGTATGTTCATGGGTCAATTCGGTTTAACGCCCGACATTCC
+CGATCATGACCTCATTTTACCGTTTTAAGCGTAACCATGACTGATTCACGCCTCTGGACAGTTTCGGAGT
+ATTTAACGCCCTGGAGTTCTAAAGAACTAGCATGTTCACAACAAGGGTGGTGCGCACCTCGTACGGTATT
+CCAGGCACAACGGTGACGACAAACAACTTTCGCGGCGTCCTACTGGTTGTCGAAGGGTATTCTACTGCGT
+TGACATCGTATATACTATTAGTCTGTTTACGAGAAGTAATGCGATAGAACGAGAAGACTGAGAGTGAACT
+GGAAGCGCTTGGGCTCGGAGTGGGACGCCTACAAAGTAGTCGTCGCGCAGAAATAACAAGTAAAGAAACA
+CCGCCCCTCAATCAACCCGGCCAGCGGGCCCTTTTAGCTATTTATGGAGGAGATCGCCATTGCCGTCTAT
+GGAGATTATGCTGTGCCCTGGAACCCCGGTCTCCCAAGGATCTTAAACGGCTGCTCCTGATTTCGGACGG
+AATCGGCGTTGGGTCAAAACAGCTCCGTATACCGGGCCTTCTGGACGACGGAGCGAAGGTAAAACCACCG
+AGGATCCTTCGTTTACCGCTGGCTCACTGGGTGGCTGAATTATCCAGCGCTCTCAGCGGCGCGTCAAGCG
+ACACCCTTGTTTTCCGGCCTCCGTTCGATCCAACTTGGAATTCCCGCATTTTTCGGAGGATAAGGCGTCG
+TCCATTCAAAGGCTTTCTAGTGCATTGTGCGCCGTCGAATCTTAGTGAAGCCACGGTGCCAAGAGCAAGA
+CTGATAAAAGCGCCCCTTTCACGTGAGTTAACTAAGCATCTGGAAAAGCGGCTTAAGACTTACGACGCCA
+TATTTACGTGCAAACCGCATGATCTCTGGAAATTACATCAGTGCCCACGCACAGCTAACGGAGGTGCAGC
+TTGGAAGTCTTCAGACTCGCAATTGCAGTAGATCCCCGTGGCAGTAAATAGCCATGAGGGTTACCTTACC
+CTCAGACGAGTCGTTTAGGATGCTCCTGTGATTCGCCATGCAATGAGGAACCGACGGAACCCCTACCTAC
+TGTGTACAGCTTTGGGTCTGTAAGTTACTAGGAAGAGATAGTTAAGTCTGAGACACCAACACCCGGCGAT
+CCGTGGAACGTTCGACAGTTCGAGAATCAAAGCCTACACCGTCATCCCACCGCGGTTGGCTGTAGCAGAC
+GAACTCACTATGAGAATGTGCTCGGATTAGACCGGAGCTAGCTACGCTGAAATTGAAACTTTCGTTAAGA
+AAGATCCACTTCAGGCAGTGGTGCGGACTCAATCTTAGAGGCTGCCCGTATGCTGGTGCATGCAGATCCG
+GCGCCCCCCAAACTAAGCCTGGGGGGTGCAAGGCGGGGGGACACAGAACCCTGAGGGGGGCTGCGGATGA
+GGGATAGAGCGTGCTTATGGTCGAGCACCACCGGCTCAGAGCTCGCTGCAAAAAGTCAAGACTACTAAAT
+CCGGGGAGTTCGACGACGGAATGAAGGGCGCGTGGATTACCTTACGTCCGGCAAGCTTCGGCTATTTGGA
+TGTATTTTTTAGACCTTAGGTCACTAAGGTTTATGCAGGGATCAGCCAGGCAATATTGCATTGGCACTCG
+CGCGGTGCTAAGCTTGTGAGAGCATTGAGTAATCGCATGCAATCAACATGAGGGTGACCAGTGAGACAAA
+CCTAGCAACATTGTTTCGCCCACCGGTAGTCGACCCAACTAGGGGCCGGCATTGCATTGCAAAAAACAAT
+GATGATCTGCACGTACACGTTTGTTGGTACCCAGCGCCTACAATGCAAGGACAATGCCGTGGAGCTTGTG
+TGTTTTACAGAACGGGGCCGTGCGGCCACGCGGCGTATTCTCAACTGGATTCGGGATCCAGCGCGAGGTG
+CAGCGAGCCACGGATCTCCGTTGGTGGGGATTCAGGATATTACCCCGACAGCTAACGCGAGCTATCAGTA
+ACTAAGTCTTGCGTAGTCGGTCCGACGTCCAGCACGCAATATCCGCACGTTGTCTTCTGTCCCAACACAT
+GGCCGTGAGCCAAACCCGTCCGACCGAACTGGAACCTCCGCTGAGTTTTTATGCAACTCAGGTCACAAAG
+CGCGTTGTATTATGGCACTCCACCATCCTCGCCATTGCTGGGGAGCGCACCTTAAGGTTTTCGATGTCCC
+ACGTGGATGCATACTCCGAAGATTTGGAGTCGACCTACGACGGGTTAAGTCGATCCATTCACCGTTACTC
+GGTCTTGTCGTAGGGCGTCGCTCTGCTGACGCTTCTTTCGTATACTGGTCGGCCCAAAGGTGACGACTGG
+TCCCGGCAGCCAGAACCCGTAGATGGGATTAATCGACGGTCTACTCTGGGGGAGAAATCCCATCACAGGT
+CGATATCAAGAAGGAGGGACTTTGATGTCAGTGATTGAATGCCGGATAGACTTCAAGGCTTAAAATTCGG
+GCCATGCATTCGAATGGCCCACCGCGGTGCTCGCGGAATAAACGCCACACCACGTCGGAGCCTCTGGTGA
+GACGAGTTGAACACGTCTTGTACCCCTCCTGCGTTATTACATTGGACGGGAGAACGGGACTCTCGTTACG
+GGTCCCGTTTGTGTTATGCGGTTCAGGCGATGCTGGTAACGTTGTCTTGTTACGCCGAGAATCCGAGCGT
+CCAGGTTTCCTACGTGTAGCTTTTGATGTACGGCCATTGCGAGCGATCTGCGAGCGACATGGCCATTCGA
+CGCTTAGGCATACGGAGCTCAGGTGTCTAGCCCCAAAACGGCATGACTATTATTTTAGTTGGGGGGCAAG
+TCCAGAGAGCTTTGTTCGCTATACCAGGGCTGTTAGATGGGCGCGGGATATAGCTTTCCGGTCTACTGTG
+CCTATTGCAAACCCAGGTTCGTTGGGTGGAATATCTCAGAAAAATTTAATTTCGTTCTCAGCCCACCACT
+GGGCGTCGACTCGGAATTCTTTTGGTAACGCACACGTAGACCTTTATTCAGTAGATACGCCGTGTAAACC
+TCATAGTTGGCGCATCAGTCCCTCTTCAGAGGAGAAGTTTTAACCACATCCTACACAATACACCTAGATC
+ACATCCCTACGTCTCGTCACTTAAGTTCAGTCATGAGCTCATGGTGCAGTCGGTAGATCGCGCCAGTTCC
+CACACCGTACTAAATTTCTTTCGCCTTTAGAAACCCTACTCGAAGGTGTCAGCATGAGCACCACCTGCTT
+TCATTCTCGCACGGCGACGCGCGTGGCCCTTTTTTCCACCGCTTACACGAAAACCACCAGGTATCTCACT
+CCAGGGGGGAGATACTTCGTACGATGGGATGCCTCGGTCACCCGATGTCAAAACGCGTACTACTGGGGGC
+GGATCTTAGCGCTCAGAAACCAAGCCGTCCTAAGTCCAGAGGCTGGCTTATCGGGAGTTGGGGGATCCAA
+CGCATCCCGTGGCGTTGCCGAATCTTGGTATCCAAGGAGCCAATTCGAGATCCAAGAAGTCATCAATGCG
+TGGGTGCAATACCGCACTTTCCCGGTCTCTGTACACGTATATACCACGCTCCGACCTGGGCCACTAGAGC
+TGGCTCATGACCGACGCAGTCTGCGGAGCCAGGAACGCCTACCTGGCTGCCGGCTCTTAACTCCTAATGA
+GTCGAACCTTGAGCTTCTTCTTGTGGCCCTGAAGAGGTACCGCCACTACTCTCCATGTGGAAATTCGCGC
+GGAGGAATTCTTCCAGGCAAGCAGGATCCGCGGCTTGATTCCGATTCCTTCTCGAGACGCGCAAAGTCCA
+GTGTTGCGAGCATAGACAGTTGACTCCCCTGCCGTAAGACGTTGACCCGTAACCCATATATGGTAAACGG
+GATACACTACCTGGGTCGCCTCCAGCATATTGCGGAGCTGATTTGGGTATTTTCTGCCTTAGCACGCTAT
+GGGGCCCGCTGGTCAGTGGGGAAGTGAAATCTCCTAGGAGCTTGATGGGTGGGGCGAACACTTGAGCGGT
+TGCGGCGACTTGCGGCTAAATGTGACCGGTATAGCGTTCCTCCCGATCGTTCTGGACCAGTCCAGAATTT
+CGCCTTCCAAGATTTGGTGCCGTCCGAAAGACGAGTATACAAGCGGTTTCCGCGGATTGACAACATGCTC
+CCACGACAATCCCAGCCCACAATTGCACACTCGAGTTAATGGGGCCTTACTCACACCACACGTGAGGTAG
+CCATATATTCCCAGAAACCATGTCCCGCTTGCGAAATAGCGTCTCCGTAATCCTCGAAAACTCAAGGGCC
+CGGATGTCGACCTAATCCGCCCAAATAGAAAGAAGTCGATGATCCCGCGCGCGATGCCTTTAGATACCTT
+CAGTTCCGCGTTGCGTGGAATCCGCGTTGTGATGTCCGCTCCTCGGAAAACGGACGGTACTAGCACTGGA
+TAAGAACCCCACGGGGAGTCCATAGCGCGGGGACTCTTTGTCAGTCTTAAGGTGTTGTGAGCGTGTAATC
+CGGTGGCGCGGGAGTCACGTCCGTATTCGGGTGCTAGGGCCTAGACTCATGAAGGCAGGGGTGGTATAAT
+TGCCTCGCCGACGTAATCGGTCAGTGAGAGAAAATGTACGCAGATCTTAATCGGTATTATAGCAGTAACC
+CATTGGTTAGTCCGCCGTACCCTGCGTGGCGCTTATCGAATGCGTATTCCCGGTCAGTCTACGGTCTGGG
+TAGACATCTGATCGATCTTCGGCTGTCGCCCGTACTACGGCGCCATCCAACAGCTAAGCATCGTTACATC
+CAGACAAGGAGTCGGGACCATTTGATAAACGGTAACGAAAAATGTTGTCGGAAGAACTTGTGGGAGCCAA
+TCTACAGGAGCTTGCACCATAGAACTACAGAACCAGACTTCTTCATAGGCGCTATTGACGATTGGAACAT
+TCAGCCTTGGTCTATACGCTCCCGGCCGAAGGTCACAGACCTATTGCGATGTTTGACGTATGCTGTCGAA
+AGGGGTTTTCACCTACGAAAGTCCCACCTATGTGTTGCTCCCGATGAACTGAACCGGGTCTAATTCCTCC
+CTCAAGTATGATCGTTACGACGTCATATCGATACCCGTCCTTGGTTCATAAAGCCGATCTTAAACTGCGG
+GATCCAGTCGCAGGCAGATAGCTACTTTATAACTGTCTGACAGCGCTTCGCGGATAGGCAATGGATATTG
+TGGGTGGCCTCCCCCGATCTATCAAAGGTGCCCCGGTGAGCTAGAACTGCTGCATGCTTTGTCTTTGGTC
+ATATGAGAATCTGGGAGAGGCTAGACTTAAACGCTTTTGTGCGTGTTAAGGTCCCATCGTGGGCGCCCTG
+ACCCCTTGCACTAAACGCGGCCTCATGATAGACAGCTGAGTCCATTTTTAAGAGAAACGGGGCCATGCCG
+TCCAAGAAGGTCTAACCGTACAATCATATCCTAGAGAAGGAGATAAGAGCTTGCGGCATACTGTGATACA
+AAAAGGAGGGGACCCCAAAGAGCGACGCGCATGACCTCTGGCACATCAACTCGCACTGATATTCTCACAC
+TATTCATCAACCGGACACATCCGTACACCAGAGCTCGCCGTGTAACTGGATCGCTGGAACTTGGCCGGGT
+TATTGTAGGAATGGTCCGTTCAAGGCTGAAGAGCTCCCCTACACAGGCTAAGTATGCCACAGCTGCTCTC
+ACTCGCGCCTACTATGCCACTAGCACACTTGTGCTTCTTCTCGAGATTAACCCAGTTAAATAAGTATATA
+ACAAATGCAGAAATAAACGTGCGCCCGACAGGCGTCGTATCTCTCCGCGACTTTGGAACGTCGCGGGTTC
+GTAATCTTTCCCAGAATTCCGCCCCAGATTCTGCTACACCTGATCTTGTTGCAGTTGGTTTCAAATGGGC
+CCCCAGTTGCTGGGGCAGAGATTACATTGCTCTCCGGGCCGGGGAATGGGTTCCAACTTGTTGCTGCGCA
+TGTCAACTTGCACTGTACCGTCGAGAGATCTGGAACTTTCGTCGGACACATCCGATCTGGGATAGCTACG
+ACTTAGCCTTGTCCGTTCAGATCCGCGACGTGGAGCAGCAACCGGCAGAGTTAAATTTTGCAATAACTTT
+CCCGTATAAATAATCGCGCGTAGATTGGGAGAGCTAGGGTTCCGTTATAGACCTGAGATACCGCGAGCAA
+GAGAACGCGAAGGTAGGGAGCGCCCACATGCAGCCCATAACTCTAGCTAACCACACGATACGATCTATCT
+CGTTGTACAGAAAGTAAGCCCTGCTGTAGATTTATTTGACTTGCGTCAGCAGTTCTGCTGGAATCACAGT
+CCACGTCGTGAATCTTCACGGGGAGACGGGAGTTGGCATTTGACACGTTGTCGCGCTGTTCGTCGTTACG
+TCGGATACATGAGTACGCTTTGAGCCGGTTGTACCGTCGTGAAACGGCATTATTCTTGTCTCGCACTCGC
+CTATATATGACGAAATGCCGCGATAATACCTTATGTATCAGCCGCAGCCTTAACCGCGGGATCTCGTAAA
+GAAAAGTGCGTAACAATATGGGTTGCGTTTGTCGGGTACCTTCTGTGATGACGGTTATGACTTCCAGCAG
+TTTGCCGCGATCCGAGTGAACGTCAACCCAAGGTAACCAACCCCTGGAAGTACTGGTGCTGCAATTGAAG
+ATGAAAGCAGAAACCCGGTCACGTCTGGGACAATATGGAAGGTCGTAATCGTATACACGCGGTGGCTCTG
+CAGTGTATCCATGACCCCCAATTCCTAGAAGATCCAATCCCAAATTGCAGTGCCTAGTTGAACAGCACCT
+CGTCCGCCCAACCCGGCCTAGCTTTGCAGCAGTTCTACTCGATGCATATACGCCTATCGTATATCTCGTC
+TTACGTAAGTTGTTATCCAGTACCCGATGCAGAAGGCAAACATAGAACCGGTGGAGATTTACAATCCAGT
+GGGCGAAGGCTGCAGAGCTGTTAAAAAGGTCTCGGAGCTCTTCGTATCTAGCTATTTGGTTCGATAGCGA
+AAAATTGTTAAAAAGTGGTGAAATTTCTATCTGGTACCCACATGGTCGTTGTGGGTGTACTGTCCAAACA
+ATGCAACGCAACTCACATACTTGCTCGAGATTAGCCGGGGAGACATGAGAAGTGGTACACTTATGCGTAA
+TATGCTGCGATGGGCAGTCAGAGATGCCAGGCAAGAGCTTGTCCGCGGCATCGCAGTTTCCGGGAGTGTT
+GCGATAATATCGCGCCAGATAATCTGGTCGAACTCCAGATGTCATTTGTGGCCACGTGTCGTAGCCATGT
+GAGCTGTTATCTCATCAAAGGGCCCTAGTGCAAATCACGTTTGGTAGTGCGAGCAAATCGTGTCCAGCAG
+AGTAGAGCCTTTGGGTGCTATCGGTATGGCCGGTATGCAACGTGTGGCGTTCTATTACTTTGACCCCTGT
+CCATGGACTCCCCACCCGCGAGGACGCGCCGTATTATGCTAGCGCTGTTCTATGGTAACTAAGAGAGGGT
+TGCTCGCTTGCAAGATACCCCAGTTAGGCTAACATTCACCGGTCACACTCGAAAAGTTCCGGCCGCTGCC
+TCCATGGTACTTCTCAGGCGTATAGCAGGATATATCTTGTAAAAGTGGGGTGTGGGGACCCTTGCAATCT
+CAGCGGGCTCCTTTTTCTAGTGGGCTCTGCGTCGTATGGTATGCTTTAATGAATCGACCCATTGCGCTTT
+GGAAGCTGCGGCCCTACAAGGACTACACGCTTTATATGATGCCAGACTTAGTAACGCTATCAGTCGGAGG
+AAAGCGGGTGAATTTAAAAATCCTATCAGCACATTATCCGTGCTGTTGCACGTACACAACTGATACATGC
+CAATGGCCATTAATCTTATCTTTGGAAGGTCTGAGGTGTTGAAAGCGGTAAATCAATCGCTTCTCGTGTT
+TGCCTCTACTCCCATAAACCACACGTCAACTTGCATCGATACGCCTACTCGTAAGGTGTCCTTCCTCTTA
+TACGTTTGACTAAATAAACTGGTGCGTCGCCTGTTGCGCTTAGAGAGGCGCCAATAAAGGCGTTCTTGAT
+AGTCCCAACTGAAACGTTGACATATATGCACTTCTATCGGATCCTCCTTATCATTCGACCTGTCCGAAGA
+GACACATACCAGCTACTGTTTGGTACGAAAAACGCCGTTTATGTTGTGGGTAGCGGGGGTGCCATAACGA
+GTCGGCGTTAAATTCAGCTCTTACCTACGCCCTATAACGAGGGTTTCGAGCCGTCTGAGCAGCTCGGTCG
+ACTCATGGTGACGGGATGCCGTTCCCGCTCATTGACTTGCATCCCATGATTATCGGCCCCTGCGATATCT
+GTCAGGTTCATAGTCAGGTTAGCCAAAAAGCACAATGGTCATGGCATGGTGTCGGGAATAGCCACGTTGC
+TCCAATACGAGCGGGGGGGCTTTCAGACACGGGATCATATCTTAGCCCCAGCATCGGAACAACTGGCGAT
+CGACGTAGGGGTACTCCCGACGCACTTGTCGTTCGGGTGAGCACGTCAGAGAAGTGCTTCGGCCGGACAT
+CTTCAACTATCACCAATCCGCCCTTCCATAAGTCATTGTGTACTGGTATTTGGAATTCCCCGAGGGTTCC
+GGGTGGATTGAGGCCGATAGCAGGCCTTGTATATGTATTGTCACCAACACAGCCGACCTCAGTCCTCATA
+GATGCTCTACAGCGATGGTCTGCTGGTGCTGCCTGGAATCAGGCCTCTCCAAAGTCATATGATCGACCGT
+GCTTTTGTAAAACAGTCCTTCGTGTAGACGGACTATCAACCTGGAACGATGTGTTGTTGCAACAGGTGTA
+CGGTTTCACTTCATTGTTGAGGCGCTGTTCTAGACTAAGTACTGCCCTTGGATACGCAACAAGAGCTCCT
+CTCTTATCGAGGCGGAGTTGGACGGTTAGACCTATCCCTGGTCATAACGATTGCCCCAACGCGTCGACTC
+TCTTCGGACCACTCACCGCGAGCCTCGACAACATTAATGGTAACAAGGGATCTATAGAGAAGTCCATCCT
+CTCTCAAATAGTGATCTTTGCGCGTCCGCCGCGTACCAATATAAGGAGCTGTTGTCACAACCCCAGATTG
+ATTGTAATATTCGTCAGTCGCCATGATGAACTACTGGTGATATCTGTCACAACCCTCTTTCACGTTGAAC
+AGCCTCGTGCGATCTTCGTGATAAAGCTCAACTAAACACCTCTAAAAAGGGTCCCAATTTACTGTAGTTA
+AGACACAAGGCCGTTGCCTTATGCGCCATTCGGGCGGATGCACACAGTAGACGCACGACACGTTTATGGG
+GTTAGGCTCCCGAGAGTTAGGGCAGCGAGATAGAGTGGGCGGCCTGTTATTCCGATAATGGACAAACATT
+CGCTATGCAAATCACCACCCTGCACCCTGTACCCCGAGGGGCAATATTCTCAGCAGCGGATCGGCCCATG
+ATCAAGTTCCCAACCCTTCAGTCGGAGGCAAAAGCGAACTGTCGTGAGCGGACCTTGCTGTCTTGGGCTT
+GCCTTAGCGACCGGTTCGAGAATGTACATGCGGCCTATAGGGATTCATACTTTCATTCTCCCCGTAGAGG
+CTTACAGTACGCGCACCTCAGCCACACTCGCCACAAGTCAGGTCTAACATGTACTCTTTTGGGATGGGTA
+GCCACCGCATGAAAACCTTATTGTAACCGGGTATACGTGCCACGTACTGATATAAACAGATGCGGCCTCA
+GTCCACAGCGACTTAGCGTTACATGTGAACGTGCATGGGAAGTGACCCTAAATATTATAGGTTCCTAGGG
+GTTTTAAGCTGGAACAGTCCCAGATATGAGGTGCACCGACGGAACATTAGGCATTCACTGTTTCAGACCA
+TAGCCATCACGCTGGATGACGGGTGGCACATATGGGACCGTTCACAGTTTGCTTTTCAAAGAGATCCGAA
+TATGGGTCCGTAGCTGGTGTTGGTTATTAGTTTATAGACCCGACTCCGGATAATGCTTTATGAGTAATGA
+TAGGTAACCGATGAAATGAAAAGCTCGAGTCCGTATCGCATCTCTTGTACCTGTTCGTACTGTCGGACAG
+CCAATTCCTCTTAGAAGCGGGCGTTATACTTATACGAGGACACGCTTAGTGGGGCTAGGCCCGCATGTTT
+CCGTGGCTCACTGATTGCAACCGGGCTAAAAAAAGGAGAGTTCTGCATTTCCCTAAGGATTTTCCACTTT
+CCATGGGGCTTTAACGTTGTTGATAAGACATGAAAGCGTGCTCTGGGGTTAACTTAGCTGTCAGCATGTT
+CGTCGTAGGGCATACTCCCACTTACCGTGGACGAGATCATGGGTAAACCAGATGAGGTCGACGCGATGAA
+ACCATGCCTACGCGCGTTCTTCTCGAATACTCACGAGGGAGATAGAGAGGTGTATCTTTATAGCAAGTAC
+AGAAATACACACCCAGAGGTACTTAGACAGGAATCTCACTGGATTCTGCAGAAGCTACATGCATTTATCG
+CGGGGAGCTGTTGGTACCTTCTAAGAGAATCACGCTGCGCATATCCGTGTCTACAACCTCTCCGAGTAAA
+CTCATTCAATTTTCCTCCGGTTTTTGACTTTAATTCATATCCACGGTACTACCAGGACTGGCGTTATCAT
+GAGCATACTCGTGAATCGAGCGAAAAGAGCTGCGCTTCAGAGACGAGTCCAGCCATAAGCGATCCAGACT
+CTGTGGGAAAGGTCCCATTGTGCGGGTCCCCTACATACTTCCACTCGCGTTACATCTTCCATCGTTGTGC
+GAGTCGCTGCTGCCTCTCCTTATCAATAATCCGATCATGCAGTTCGCTTCCAAACACAGCTAAATTGGTG
+TGGCGAGGGCGCAACGTAGTCCGGTCCTTCTCAGGCCGGATTACATGCTCCGTTGCTCCACGTAGGAGCG
+GCCGAATATGCGACCGCATTCGGACTGGTAGCCCACACTCGTGTCTTACCGAATTCGGAGTATTTACTCC
+AACGCATGTTGGGTCGCGACCATAACGTTGGATGGCATGGGAGTATCGCGTTCAGCCATCTCCTATTGAG
+CCAGAAAAGTGTCGATCCGCACCTCCGTACCGGCGAGTTCCATAGAAGATACACCTGTTAAGATGACTGA
+GTTTGTTCTAAGAGAGTCAGCCTTTACTTTGTTGTTTAGCGTGCCACTCGGTCACGCGATTGCGATCCCA
+GCGGCGGAATGTTGAGCGCCCACAGGGACACTTCGATCCTGACGGGATCGGCCTCAGAATCTATAACCGC
+TTGGTCCCATATACCTTTTGGGATAGGTTTGATGGCTCCGGGTAAGAGCGCGCCGTCGGCCAAGGTCCAA
+GCTCGCGGTATGTCTTGCCGACTGGCTCGGGCGGCGGCATATGAGCATTGTACGTAGCGTCCGTCCTTAA
+AAATCCATCCTAAGATTCGTATAGTCGTCGCGAAGCGATTCGACGAAAGGATTTCTCTTAGCCGCCATTG
+CAAATGCAATGCTTTATCGCGTCTAGCCGTTGCGCAGACAGCGGTAGGCTCCAAGATCCCAGGACGCGCC
+GAAAGGTGCAAGCCGTGGTTGTTTGTGATCTCTGGTACCTCTATACTAAGGGCCAAGGCTTTTGCAGGAA
+AGTAGCCTTGGCTTACTCGTAGTTGTCGCCGTTCAAATCCCCTTTCTATCAACGCTTGCCAACCCGAAAC
+ACAGACTGAATTAAGCGTGGCAATGCTGTGGTCTAAGCTCAATGCAGCTGTCTCCTCGCCGGGTAAAGAA
+AGGGTGCGTATATCCGAGACCGGTGTGTTCTTCATCAGTGCTTCTGGGCGATGCGACCCAATAGACGCTT
+TGTTACGCATCCGTACCTTAGCCCTGGAAAGTGCAGTTATACTTATCTCCAACAGGTGCGTTAAAAGCTT
+CAGCTCACCTGTTAACTTTATATTGATCGGGTAAAGCGACGGAGACCGAAGTTCGCTTATCATCGCCGTG
+TCGAACGTCCTTGTTGGCCTTCCTTAAACCTTCCCATGGGAAAGGTTCACACCCGCAGGTCTCACGTATG
+AGATCACAATTGTCACAAGGCTGAAACGGGCTAGGTCGTTAAGCAGATATGATTGACAGCCCCGACGTCA
+TGCAATCCGCGCACGATAACATTATGATACTTTTGGCATGTTTGACAGGGCATAGCGCCTCAGTGCCATC
+ACCGCACATTTAACGTCAACTTACCATACTAAAGAGTATCGCCGGTGGAGAGTTTAAAGAATTTGCCAGT
+CGAACGAGTAAACACGAACGCCCATTAGTCCGATCTCTGGAGACCCTTGCTGGTCGCTCCGTGTTCCATG
+ACTTCTCAGTAATAGTCCGTGACTGTCTAACCAACCTGAAGTAACTCCCTGACCTTTGCGTATGGACCCG
+AGACTGTCAAGTCAGCTGTGCCCGATCCGCTCTTCTAAGTAGCATACTCTAATGTATCGCTCTAAAGACT
+TTAATCAAGCAGGGATATAGATACAGGGGAGTGGTTGTATATGAGTGGTACTAGTATTTAAAGGCAGGCG
+TCGAAGATGGGGATCCTGTGTGACTCGGGGTGTATAAACTAGATGGTAAGTTGCCAGGGCCACTCCTAAC
+CATCTCACTTGTGGACAACAAGCCGGCCTCTGGATGCGAAGGGCCTTGCTACGGGTACTGAAGGAGCGCA
+CCGCAGCCCTCGGGTCTACGATAGTGAGGTGGTCCGTCCGTGCGCTCGATGATTGGAGCTCGCGTCGCCC
+GATGAGATGTGAACAACTGCGTGCTAGTACCTGATCGCCTCTCCGAGTAACGATCAAGCCTATGCGTACA
+TGTTAAATTTGACAAATGACGCCGACTATGAAGTAAAACCGCTATACTCACCCTTGGGTGGATCCTTCTG
+GCTTAGTGAATGCATTTCAGCAGCAACTGGTCCTGGCGCCACGAAGACAAATGGTAGATGGCGATTTTCA
+GACCTTCCGCCCCATTAAGGTATACCTCCATTCCATCAGCGGTACCAAATTCGATGATATGTGCTAGAAT
+ACGAACGGGTCAATCGCTTGCGCTGCCAACCCTTATCCCTTCTACATCCATGTATACGCTACACTGGTGT
+CCAAGCGCGGGGGGGTCGTGACTTCCACCTCAAAGATCGACGCAGATACCGCAAGGGGCTCTCATATACT
+ACGTGTTATCCCAAGAGGTTCTAAGTGCACCAGGTTCGCACAATTCGTACTACCAGATCGGCAGGACCTT
+TCGATTAGAGCTAGACATACCTTCGATCGCTAGTGGCCCACCTTGCATGCTGCTTGGCCTGAGGACAGTT
+CAAGTGTGACGCTTACTAGTCGCCCTGCCTCGCGCGGGATAATACACGAGCGTACCGATGACTAGGGAGG
+GTTTTCGGATAGAGCGGGATCGGGCAGGGAGACTCGTTTACCATACTGATCATATCCGCCACGAGCCGGC
+GCTTAGGGGGTCTGCCGAACTGTTTGGTTATGATGGTGTTACGCCCTCTAAATGCAAGGCCCCGACAAAG
+TCCTTATTGAATAACTAGAGGGTAGTTTAAGAACGCGCCAAGACACCTAATAATATTAGAGGAGTAGTCT
+ACTCTCAGAAACGAAGCTGAGGGGCAAGTTTCTTAAGTAACCCTTAACCTATGATGAGCCGTCAACGGAA
+CCTCGTAACCCACCCAGGGCGATCCGGTTCACTTCTTGGGACGATAATTCCCACCATGATTGCGGCTGTT
+CCAGATCTGAGCCTGGATGCCTCTACAAAAGTCCCTCGCATGTGACATCAGCGGCCATACGTTACTCTGC
+CGCTTATCTCAGTACTATCGCTAAGCACGGGTTCCGGAGGGTTGGTGTGCAAACGTGCGAGTAGTCTTGC
+ACAGGCGATAGACAAGAATCGTGTCGTCGGCTCATAGTGAAATACACGGCCGGCTTAAGCTCACTGTGAT
+ATACAGGGCGAGCTGACTTCTCATACGATGTCGCAGAAGCTGCCCGCGGGTCGTACGTGGTGCTTCCCTG
+TGGACAGCGGCTATCATCAACATCCGTCAAGTCGACGCTAGTCAGCACGCGGCCCTTTATGGTGGCATAT
+GCGCGGGTCTGTCTCTCTGAGAGTGAAATCCGGGTCCGGGTAATACAGTACCGTAAATGGATACGACGGG
+TACTTTTATTGACTGCGTTTAAGAGTTCTAATCTCCAACAAGTCCACCTTAGTTGTCACTGTGGGTGGGT
+AAGTGTTTGCAGACTACATTTCATCATTCGGTGGGTCGCGGCGTTCCCGCAAGACGGTCACGAATGCGAT
+TCTCTAGAGAGCCAGCAGCGTGCTGGTATTGGACGCCTCTACCTGAAACTTACCAATCTTTGTCTCACTA
+GTCCGACCTTCCTGCACGTCGCCGCTAGCCATTACAGGAACTGAGGTTCAGCAAATTGTACCGGGCCCCT
+GCTGCCCACAGCAGCAGCAGGGTACAGCATTTTGTCAGGTACGTCTAAAGCCCTCACATGACTTTCTGGT
+GCATGGAGGCGACCTTCAAGTTAACTGTGAGGTGAGTCGCCCAAGACCCTCCCCCGTCGTGGAACGTCAT
+AATTCGATTTGGTAGGCCCGATGGAATAGCCGTCAAATCGTCAGCCAAAAGATGTAAGTAGACACTATTT
+AAGTAGGCTGTGTTTCCCGCCGACCGGAACTACGTGGCCTACGTAGTCATTCACATCTACGACTTTCATC
+TAAGGACGTTTCGGCTTCCTCGATCTGAGAGAAGACGGCCCTAGTCTACTGTTTTCACGCCTACGTTGAT
+ACACAAGAAAGTTGTGAGCTCTTAGGTCGCTTTAGTAAAGGGAAAGGCCAATCACCTACGCCGCGAAAAA
+TACATCACCGTACCGGCATAGATATCCCTTAGTCCAACTGAAACCTTTGCTCCAACTGCTATGCCATTTC
+CCCGTTGTGAGTCCATGTACCACCAGTATTTCGGAGGTTTACCTCAACGCCTGCAGTCTTCAACGTTCGT
+TGTACCCTCACGGGTTCCGAGGAACTAGAAGGTGGCGGTGTATTCAAACAAGACGACCGCATCGAGTCGA
+TCTTTCTGTGGGGATTCCTCGCTTAGTGGACCTCGTTGGCACTGCCCCCCACTCGAGTAAGGCTGGTATC
+AGGCTAGTACTTACTCGCCATGGTGCTTCGGGAGGCCGAGGGATACAGCAGCGTGAGGAGCTCAACCCCA
+GCGATGGTCCTGCTAACCTAAATGTTGTCCGGTAACAGGCCCGCAGGCTATAGATGTGGCAGCCTCTAAT
+GCATGAAACAGATCGAAGTCGTTGACGTTGCCCCAGCAACGCTCCCCTAGGTTGGGTCGACTGCTGAGTT
+TCATACATCCCGCTGGGTCAGACGCGGGTTAAGAACTGCTAACTGCATGAGGTGCCGACTTTGCATCTCT
+GACTCCCCTCTCTTATACGGAAGGCGTGGTGTCAGGGGGGATTCATATATACCAAGTGTGCGCCGTATAC
+TTTGCAAGCCGCCACAGGTCATCCCAATGACTAAATAACTTTTTGACCCTTCCCTAATATATGGGCGTTA
+GACACGTAAACACACGTTGTCCTTATTGAATCTTCGTCGGTTCGTACATACAGCGGCATGCTAAGATTGA
+CTGCAATTACAGCGGTCGTTAAGCCGGATCATCGCTCGGCCGAAGATTCAGTAAAGTAAGTCGACCTATC
+AATTTTTGACTAATTATGTGAGAAGTAGTGAGCCATCCACCGGATGACCCGGGTTAATTCATTGGCGAGG
+AGCGAAGGGGCACGAAGGTGACATCTATCAGTTGTGGGGGAAGTAGGGTGATGGTGCGTACGGCGAGCCT
+GTATGTAGGCGAAGTGAGCCAACGTCATCGTAAGCCCATTACTGTGCTCCGTTCCTCTTCAAATGATACT
+TGATACCATACCGTTCGGCCGTGTCAGGGTGAAGAACGCACTTGCTGACATTCTTACTGGGGTTGCTTAT
+TATAATTGTCTACACGACTCAGGGGCCTGTCCAGCCATCCTAATCCAGTTTCCTAGTATTGCTTACTGGG
+GGCGCTAACGGGAGACAGCTTTATAATAGGGGCCATTCATCTGGGTGTTCGTTATAACGCTCATCACAGA
+CTTGTAGTCACTCGTAGCTATCTTCTCGTCTGGGCACACACTGGGCCGCTAACTTAAGACGGCTTTTATC
+TTGGTTCGAAAGAGTAATGAGTGCCGTACTTTCCCAGCTACTCAGAGGCATTATGCGGTTTTGGCACTAA
+TGGTGCTAGGGGTGTGGGTGTCCGACAACGAGGCCTTTGTTAACTCGGATTTTAGCAACGCGGTATACGT
+AATACTCGGAGGCTAGCGGTTACATGGACTCACATCATAGCCATTCTATAAACTAGGGCGACGATCCCTT
+CGAAGATATCAACAATTACTCTCCTTGACTGCCCGCATCCATCGAGATCTTCTGCAAAGTGTGGACGTCT
+AGTCGAATACAGTGAGAATTTGTAGTCCGTAACAACCTGTATCAATCTTTCGTTTGTACTTAAGGATCAT
+CCTGCGAGTATATCATCATTCGATGCTCGTACTGATGCAACTGCCTGAGAGACATTAGCATGGCCGCGCG
+CATTAGGGTGGCTGAAGCCCCTGACATTGAAATACGTTCCCCACAATCTTCTGTCAAGATTGGTCACCAG
+TGCCGGACTTACACGCTGTCAGCTTTGGATAATGGGCCGAGACTCATCCCCAACTTGGATAATGCATAGT
+CTGTCCTCTAAGAACGCGTCTGCCGAGCAATGGATAGCGTGCGACCTGATTGCACGCCGCTAAATCCCCT
+GCAGGTGGTACGCTCGTCCCTTCTGGACCTCAGGGCGCCTAGCGTATCGGTACCAGCTCCTAGGCCTTGC
+CATGCTGTTGCCAACGCCTTTCGAGTCCCATGTTAGCGTTATTCAGACCAAAGACCGGGACGTATACATA
+ATCATCATGTGTAGCGTAGGATAGTCCTGATTGCGACCTTCGCGGTCTGAGCCGGTAAACCAGACTTGTA
+CGGTCACACAGGAAGGTGCTGTACATCCCCTCTGATTCCTGGGTGAACGATCCGCCGCCAACCTTCCCTG
+CGATGATTTAAGTACAGGAAAAGAGTCGTGTTTAGCCACCAAAACGTAAGAGAAGAGTTGTATGTCCTTA
+ACTGAGCCTTTTTTCGGCTTGCATTAAACTCCTACGTGGGAAGTCTAATTGGTCCTTGATAGGCGGGAAC
+TTCTACGTGATTACAACCGCTTTAAACGGATATTTCCGAGTCTCGAGACTGTATGACAATTCGGGCTAAT
+CTCCCGTACTCATCGCGACGCGGGACATAGTTGTTAATTACACTCACTCAAGTTATGAACTGACTTGTTT
+TGAGAATGGGGGGTCGAGAGGAGGCCGACAGCTTGAACATAGCCCCCCACTCCTAGCTCGACCACAACTA
+AAGATGGCCCTGGTTGAAGCGGCGGTTAGACCTCGCCCAATGAGTGCTACCCGTCGGAACATTTGAGCTC
+TTTTACGGTGCCTCAACGTCTGCATGATCTGGTTCGCGCACTGTTCCCTCTTTACATTACCCACCTTGCC
+GACCATGCCGGGGAATCTCCCGAAGTTTTGTCCTACAAAATAGTGCTACGATAAGGGCGAAATATAGGTA
+TTTTCTAAGGTAAGGACTCACTTACGCAAACATCAATCTCCGGTATTGGGTAATATTTCAAGCCAGGTAA
+TTCTCTAGTTGTACCTCAGCCGATCAATACTCTTCGGGTCCTCTCCAGTGGCTATTCACGGTAGTGGTAT
+CATGGGTGTGCATCGACTAAGCATACAGACCGTTGCTAAGCCCGTTTACTCTCAAACCGAACAATGTATG
+CGACGGGCGAGTCAAGCGCCTCCCAGGGCCATGGTTTCGCCACTGGCCATGGCACAAACCGGCGACCTCG
+GTGTGTTCAGCGCGAGGACAATGCCCTTTCAGCCGCTGGAAAAAAATTGAATTCGCGGCGCGATGATTAT
+ACCAGTTTACGAGCGCTATCAAGGCTATGGTTACGTCACAATCTTCCTCCCTCTTAACAGAATGCCTTCG
+CCCCGGTCTGCTAGGGTCATGGCAGGGCCAAACCTTTCATTTTTGCGAATGAATCGAGGTGCAGGGCCCA
+TGACCTCGATAAGACTAAGCGATACCAAATGAGCGGCGTATTAATCGGCGCGGATGACAATCCTACGGCC
+TGCCCCGTGCCTCGCATGGAGTCATAGGACAACGATCCAGTCCGTAGACCAGCGATGACCAGTGCAAGAC
+CCTCGCGGGTATGTAATAACAAGAAAGCGGCGGTTCTGGAACTGAACTAATTGTTTGCTCTCCCCGCTGG
+AACGTTCCGACTTAGCCATAGTGGTGAGGGAAGTAAGGGGTCCTGTTTCACGGCGGCTGTCAAAACATAT
+GCCTTGTATCGTTTCAGTGACCTGGCCGAACTGAATGAATCCTGGGTTGGCGGGGCGGACATGAGGCCCT
+TTGCGGTTGTCAAATGACCCGCAGCACCATATAGAACAATGTTCGCTTTTTGCAATAACTGCGCGCGTAA
+CACCGTAACTCAATATCTGCTGTCCGACTAAGAACCCATACGCTCGATGGTACCGCTAAAGAGTTTCGGT
+GTTTCGAGGGATATAAACGGGGGCACTCGGCCTCAACTTAGAATGTACACTATAGCGATGTACCCGCCCT
+CCGGAGCTTGTCACCATTGCTCTTGGGCTTGGCGAATCAACGCCAGGGTCCCCGTGAATGGGACGAATAA
+CCGCGACACCTCTCGGACTCCATGATGCGTGGGGCCATAATGACGTCCATTTTAACATGTAGCACCGAAT
+CGTTAGCTCAGGGTAATGGTCTAGAGCAGACGCCCTGGGTCGACACATGACGTTTAAGAGACGCCCCAAT
+TTACAGTGCAGTCAGCTGCTTAGTGGGACTGAGGGCATAGACACATAGCGTGGCAGGTTAGTTTCTACGG
+TGTCAATGCACTGGCTAGGTGCCTGGTTCAACGGACGCTCACGAGGGGCCGCCAGATCCTATACGTAGCG
+CGGAGCGGCAATAAAGCCAGTTTCCTACAGGTGCCGGTTGAGAAATTCCGCTGGTGAACCCTACGATGGT
+CTGATGTAGCGTTTGTTAGTTGATCGGTGAAGGTATCGGTCTCCACATGGTCCCGGACAACTAGTGGACA
+AAGATCAACACATTAGGAAACCTCAGGCGTGCGTGTAAGAGAACTGGTTTTGTTGGCGTTGAGGCTTTTA
+GCCGACGTAGACGAGCAATGGTTCTTGAAAGTTCTACGGACTATAAATTCACCCCCACGGGTATTGGTCG
+TCGACATTCAGCGTAGTAGTAGATATTCTACTTGGCGTAAGTAGGTGATCTGGTTCATCCGAATTACGCA
+AAAGTGAGTTTTGCCCTTCGTGGTGGCGTTGGGCCTTAGGTTAGACCCCTGTATGTAGCACACCCTGGCA
+GATGATTCGGGATGGTTCGTGACCCCTGAAGCCTTTTCGTGTTGTACAGCAATCCGTATTCGCTAGAAAG
+TGTCGACCAATCATCAGTTTAATAGAAGCGTACATAATCTGCCCCAAGCGTACAGTTCTGGGTTAGCAAT
+TCTTCAAAATAGCACTTAGCCCGGCAACTCGCAAGGCCTATCTGGTGGGAGACCACTCGGTGCACTCGTA
+GCGGGATGAAATTGCTCAATTAGGACGTCCTCCTATTGCATTACATGCGGAATGGGCAACGATTTAGCGC
+GAATCGTAGATGCAGGTGCACGGACTACCTTAGCAGCTGGGTACTCACCCCATACCTAAGGTGTAAGCAC
+TCCTCGCTCGAAGCTATATGACCTTAAAATAAGTTTCGCTCTCGGTTACCCGGAGAACCCTTCTTTAGGC
+TGAGTGGCGCTGCTCATCCCGGGACCCATTTCTTGTTAAGCGACAAGGTGAGCGCCCTATCTATGGTCAT
+AGAGTATCTAAGGTTTACCATTAAATGCAAAGACCTTGCCATCCTTACATTACGATCCTGTGAAGGTATA
+GACTGTCACACGGCTCAATTGGCCATGATGGTCAATCTAAGGTCAGTTTAAACCCGGCTTATTAGACGTG
+GTGAAGTCCATATTATGACAACGCTGGTCTTCGATAGTATTACCTAAAAGTTGTGGGAGGACCTCACCTT
+ATCGCGTGAGCGGATGTAGATCCGAATTTAAGTGTATCGGGGGGCTGTTCGATAATAATCAACTTTAGAG
+CATCTACCACCACGTCCACACTACAACGCTTCTGCCCTAAACATACTATGGATAGAACCATGGCAATTGT
+TGACGCTATCTAGATTTTCTAACTATAGGCGGCAGGATATCCGTAGAAGAAGGGGGACAATTGATGAAGT
+ATCCTAGATCAGATGCGGCCAACCAAGAAAAGCTTGGGGTGGCGAAAAACTAAAAATTCTGATTGTTAAA
+GGACACCGTTAATAGTCCTTGGGACCTTGCAGACTGCGATGTTGGATATAAAACTCCGTTGGAGGCGGGG
+GAGCCCTAAAATGAATACTAGTAAAGCATTGCATGAAGATCGACAGTCATCAATACTATAGCTAATTATG
+TACGAATGCCCAATAAAACTAAACGTTGTGAGCGCCCCGCTTGACTAAGCTTCCCTAGTCGCCGCCCCGC
+CAGGCAGGTGAAGCAGCCGGTTTGCACACAACTAGAATCTCCCTGCTCAGCACCGCTGCGCAGAAGCGAT
+ATAGTTACCACGTTGGGGGGGTCGTGCCTGCGCATACCCACCCAGTGAGTATTCTAAGTTCACTAGAATG
+ACGAACTGTGTCTGGTGGGAACAAGGACGCTGAAGTATTGTAGAGTGTGGTATAGTCCAACCCTTCGGAG
+TCGGGAGCCCGGTGTCAGTTACCTACCTAGGCGAGCCTCGGCACGTTGACACGACACTATATGGTGGGGG
+GCCCGGCGCCATCCAGCCGGCTTTGCGTTAATGTCTTTGCTTAAACTATGTTGGTGGAAAATATTTTGTG
+ACACAGAGGGTAATCCCTGGCGGCCATGTATAGTCCGACATTTATGTAATGTGACTTCGTTCATTGCAGT
+ATATAAATATTTTGAGCCCAGATAGCCGAAAGCGACTACTCGGGGTGAGCAAAACCTCTAGTCCACCCCT
+CTGGCGACATATTAACTCCGCTCCAAAACACGAACACAGATTCACTTCCTGAGGGCCGTTATGTCAAATG
+TGAGAAGGCTATCATATCGCGCAACTGCAGTGACCAAATGACGCCACTCCTCCCCCGGCGTGGAGCGCGA
+TTGGAATCCTGCGGTTAAAGGTGCCTACTCCTCGCGGCTACGATCAAGCCCAAATCACCAAATCACTGCT
+TGACGGGAGCGGTGGTGATTCCAAACGGAATCCATGTTCCTGCTCCCCCGACGACCTTTCGAATTAATCA
+TGGTAAGTGCGGAATTCCTCGCTGTTTATGTGCCGCGTATCCGTAGGTCCCAACAGCAATCCTTTCGTGT
+GCATATCTAGCGGATAATCGTGTTCGAGACAACCCCGGGCAGCCTAAGCAATGGATCACATATTCTTTTG
+CATGCGCGCTTTTCCTGCACGATTGTCGTTGGTCTGTTTATGGTTACTCCTATAAGAGTGAAGCCTCAAG
+GATCGCGGTTCGGCTAGTAACATGACCTGTGGCATCGCGAATTCGATGCAACTGTCCGCCCATGATTAAC
+GTGCAACCCATCTGAACATTGTATCTGGGCATAGATTTGTAGAACCCCTTCGCGAGACTTTCTTCTTTGA
+AGAAAGTCTATGTGGATAAGACCAAATCGCGCTACGGCTAGTCAGCCCACACTAACACCGCTCGCATCAC
+GCGGTTAATGCCACCTGGTCTAAGAGCGACGTGCTGGTGGAAGTGTCAGGTATGTTCTGCTCGTTCGCAA
+TGGCCAAAGCGCGACGTAACGCATTGCATAATTTTGGACTAAGCCGAATTGCCTCTTATAGCAGACCGAC
+TTAGTTTCTCTGGGTGGTAGGTGGTGCCGTTGGATGGCCCGCGGCGGACTGGCAGGGATAAAGTCTTTCG
+TGGGTCGATTGCCCCGCTGAAACAGTCCGCATCCTAAAAATCCATGTTCTCATACAAGAAGTATTAGGGG
+TTAGTATTGTGAACGGTTCGTCCGTGCGAGCTCCCAGCCAGACGGCGTCCGCGGCTCCACTGTTATCTGT
+AATCACTCACGCCATCTGGTGTGAAGACCTCCTGGAAAGTGGGAGTCTAGCATTTCGCTTTTAATCACGT
+CTGCGACCGCACTTGTTTTTTGAGTATGATGTTCCACCTGTATCCGACCTCGTCATATATGAATAGTTCG
+TTGCTTTGTCTATGTCGTAAGGTCCTCGAATACTAGTATTCTGGAATTCCGACCGATGACCTGCCCACCT
+TCTTCTCTAGGCTCCTTTAGTATAGCTCGCCAATTGTAACATCTGATTGTGGAACATTATACAAGTAGCA
+GCATCGCCCGTAGTTCCCCGTCACTGGCTTAATCTGCCCGCGATCTGCTAAGGGCACGCTCTCGAACTTC
+AGCGCTCAACTCGGGCGAGGGAGTTCTTCAATGATTACGGGAATAAATCGACACGCGCTTAACAGCAGAC
+TTGTCGAAGACCACGCTAACCTGGGCGAGCTATGGTAGCATCACTGGTCGGTACGCGAGTGGACACCAAT
+TGCAGTAATTAATTGAGTCTCGCAACCCGCCATGCGCCGAGCAATCTAGGTTGTATGTACTTATGGACGT
+ATTTCGTGTAAATAAGCAGCGACGCGGCAGTTTAGCGAAGGGCGAACTCAGCGCCACGTACTCGACCAAG
+CTGTACGAGCGCCCTGATAAAGCTGCTTACTAGGACACCACCGATCGAGCCCCAATATGGATTAACAATT
+ACAAGTGCTCAATGTGAGTGTTAAGATGGCTTTACTTTACTGGAAAATCCGACAGGAAGTCGCGCGAATG
+GGTTGGCGAGGAACGTTGAAGCGAGTTCGTGCGCTACTTTTCCGTTACGTGGGTTGCGCTCCCATGTGCA
+GAGGCCTACTCGTCCGTAGTCACCCGCTTGATCTTTTTGCTGGAACCAGGATGAACGTCACGGTATCGGG
+ACAACTTATCATCACTTCGTCTAGCTGCTCACCCGTTGCGTGTCGGGGGGGGCCGCCACCAGACTTGTGT
+TGACGCGCCGCATAAGGCAATAGTGATCCTAATCTTCTGCCGTTCGCCTGATCGCTCTAAGATCACTAAT
+GACTTGAAGCAAAGGGTATAGGTGATTAATCACTATCGGCTGGCCACACACTCTGCTGAGCACATCTAGC
+CGGTTATAAGTGAGCGAGTCCTGTATTACAACTGTCCCGACATATCAGGAGGGCCGGAACGGGCAGGCGC
+TCCGTGCCCTCCTTCAAGCACCGCGCGGGTAATGAAAATCCACCCTGGTCGCAAGCCACATTACACCCGG
+TCGGGGTCAGTCAATGTACAAGCGGCTGCAAAGCTTTTTCTGGAGTCATAGTACAGTTTGACCTGGAAAA
+AGAGTTTTGGCTCAAAAGGGGGAACGGTCAACCGGAACGGGCGATAATAGAGACAGGGCTCTTTGGGGTG
+TATTATAGCGTCCCGTATGGTTCATGCGCCATCCCATCTCACCGCGCGTGGAAGAGGCACCTTGTCCTTC
+CCTCTTTAGAGGCAGCGCCATTCATACTGCACGTTCGTTAGTTCGTTCTTCAGGCCACACAGCCTACGGC
+TCTAGTTATACAGGCCTGCCCAACACTAGCTGAAATTGTCGCCGTACAGGGTGACCTGACCTTCTGTAGA
+ACGCGGCGTATGAGTACTAAGTCATTAGTAAGCGGCGGAAGTCATCTTTTACGGATGTGCTTTGACCATC
+CAAGATCCCAGAACAGATCTTTGGATTGCCGGGTTCTGGTGGGATCGCCATCTGGTGGGCCACGGGGCAT
+TCGCGCCCGACCGCGCCCGATTCGTTCGTGAGTAGTCATTGGCCCAGATACGTTCGATGCAGAATGGCAC
+TCGACTAGAGACTGAACGGACCCAGTTTACAAGGCTAACCTTCTGACGGCCCATCCGTATCTGACCTATG
+TTACTGAGACGTGCTACTACGCCGATCGCCTTCCGCCATTAACTATCTTCTAGCCTCGTGAGACGTCTTT
+TTCGAAAGGCACAAAGCCTGATATGCGAGGGCCCTTCCATCCGCAGAGTTGACGGGGGGAGCTACCAAGG
+TGCGAAGTACCGTCTCGGGGCGTGGTTAACGACGTGTTTGCTCTCGGGCGGGTCTGTGGATATCTTTTAA
+AAACCCGTAAGTACGGCTGCCTCCACGGGACAGAGGAGAAACCCAATTCCGTCCGGACTACAGGTTCCTG
+CAGCATTTCTGCAACATGGTTGTATCTCTAAAGTTACCAGGGCGGCGTTGAGTGCTAAAGTCGACATGTG
+TCTGTAGGGACAACAAATTTTATTGTAGTACCTTCCCATCTGAACTAAAGAGGGATGACGCAAGTCCCTG
+GTGTGTGGGATCCCTTCGTTGTAGATACGAGCGCAAAACCGTACAAATCTAGCACCTGGCACTACAGTTG
+TCCGTCCGTGAGGTGAGATAGACTCACGTGGAATCGACTAGTCCAAGTTGGTAAGACCACGTGCTCACGT
+GCGACTCGATTTACTGTGCATGAGCAGCCAAAGTAGCAACACCTAGTTGACTGCCCTACGGGACCCCATT
+TTTGCACGTCATTGTAGACGTCCCAGCGGCACGCTTACAATTTAATTCCCATGTATCTTTCCAATGTCTT
+ACCAGATGGGGGATTGGTGCCCTTGCTAGTCGCCAGTCGGGGGCTGCTCAAAGGGACGCTCGCCCATTTG
+ATATGTAACTTTCACATCTAGAGGTTTAAGAAAGCAAGGTTTGAATTTATGAATAACTCCGGAGTTCTAG
+TCCAGAGCCCACTTAGACATTGGCTAGGGACACTGGGCATACGAGTTAGGCTCCTATGATTTTTAGTATA
+GTTCGCAGACATAGGCTCTGGGGATCGAAGGGGCAGAAGTTGCATGACAAAAGCATAAGAATGAGCATTG
+CCAGGCCGTCCAAATGATATTTCTAAGTTAGGCCAGTATAACGGAGTCTCGTGTGAGTTCATCCGGTATG
+CATTTTCTTGGCCCACCAGG
+>scaffold_2
+TTCGATGGGAGTTGCAATATAACTCCTACCCAGTACCTTCTCGGCCAAAAAGCCGGAAAAGAGATGGTTA
+GAAAGAGGCGCTATCGTAGTCTGCAATCATCTTGCGCGACCTTGCTATCCCACATCCTTGGCTCTGTCGT
+CTGCATACTCGTGGTATCGGAGTTTGCTAGGACTTTTGCTATCAGGGCGGCCAGTCTCGCATGGCGCTTT
+TACAGAGGACAGAACCGATTCGAGGTGAATCATCTACTTTCGTGTCACTTCATCAACAGTTAAAGGAATC
+CAGGAGCGATCTCGTGCTGACAATATTACTTCCGGGTACAACACTTGGACCGTGGCTGCAAGACGCCAAG
+CCCGTCCCTTCCGAATCGGGTAGTGGCCGCTGGGTCGACTGGGACAGTGGCGTCGGCAGGTGTTCCGGTT
+TGGAATCATCACGTCATTCTCGCTGTAACGGTACGTCGCTTCCGGCATCATTCATAAGGCCGCCAACGGT
+GGGCTGTCAGTATCGACCGACGGGCAATAGTGTAAGCTAAATACTCTATTCGGGGTAACTTGCCAAAAAC
+CTCCCCTGTATCCCTAACCTAGACTCATCTGTTCTCAATGCCCTGTACAGGAGAATATGTCTCCGGGAGT
+GTCTATTGGATCGGCGCGGCAGCGACTTGCGTATGTACCACCTAACACCGTTATGAGGTCAGATTCGAAG
+TATGATCATTGTCAGACCAGGCTCTTGCTCGTCCTGCTCGGTAAAAAATACCTCCTTGCAAACCCCCGCC
+GTCACTACTGCAAACCGTGGCGAAATCAATCAAACGAGCCATGTCTAATTGACATAGTTTGCCCGTCGCA
+ATCCCACGGGTCAACAACCAGGATCGTAAATAGGCGATATACCCCCGCAGGCCTGCGAGTGTTTCCGAAT
+CACACGTCGGCCGTAGGTATCTACATTCGTCGGCCGTGGAGGCCTGGACCCGAGCTAAATCAGGTGCCGA
+ACAAATGGGTCTATGGTCGGGGAGGTGACTTTTTTGCCGACTGACGCGCGCTACGTGGCAACCCGGAGGC
+GGGAATAAACGGGTACTAGAGCAACCCAATAGCCAGCAACGAGCTAAACCAAACACTGCAGCCATGTATT
+GGGGATGATAACTGCTTATCCGAAAGACTGTCGAGTCTCTTAGACCGCTTGGAAATCGATTTGCCGTCTG
+AGTTCCGTTGTGGGGTTTGTTAATAGTTCGCTAGTAACGACCCTAACTTAACCCGTTTATGTGGGCGAGC
+ACCTGATGGTGTTATTATTAGTTGTGCGTACGACACTCACGCTGCGTAAATCAGTGCATGTTGTAAGCCT
+TAAGTGGGTTTTGCCGAATCCGCCGGGGATTGCATGTGATTCAACGAGCTACTTGAGGATAGCGCTGTAC
+TATATCGGTTTACGTTCATTATTGGGTGCCCGCCCTTTCTTATATAGCTCTTACAGTATCCGGTCAGGAC
+GGTCTGGAACATGCAGACCTTTTAGTATTGGTCCGCAGACAATATCTCCTAGGGAAGCCACCCTAGTGGC
+GTCACTGGGAATATGCCTGCTAGGTCCTGGCCGGCGCCCTACTTCGACCCTCTGCAACTTTTTATCTGAC
+GTGGGCAGGGTCAGCCTCCGTAAAACTTGTGGCACGGTCCTCTTGGACTGCGCCGTCTCCTTTGTTAAGT
+TACCCACGTTATTTCCGTGTAGTATAGAGGTCGTTGCCAGAAGGAGGATCTGGCTGCTCCAGTGTGCATC
+TGAGTACCGAATAGGGAGGCAGCCCAGACATTCCTGGGGCTGGCGGGCAACTCATGCCTGTACGTCCACT
+ACTGTTTGGTGGCCCTTAGGTTGCCTATCAAACCCAGTAGAATCTTTGCTTACTACGCAAATAGGCCAGT
+CGGGATGCGTAGCACCCGACGAGGCCATTTTGTCTACGGCGGGAATTCTTCTTGGCGCCACTGTTATCTA
+TACGGTGCCGGGTAGTGAGAAGAACCTCGGACTGATTATTCTCTCTACAGTTGTTTGCCCACGACTCCCT
+TGTCCGCGACCCCAGGTGACTGTCGAAGTGGGGGGCCGCAACAACTGTTCTGCAGTAAGGACTCAGATTG
+TTCAAAAGCATGTATTCTGCTACATCGATTATCGTTGCAACCAAGGCTGCCCAGGAAAGCTGAATGCGCC
+AAGCTCTAGCCGCATAGACATTTAGTAGATTTGGCGGTGAACCTTGCATACGGCTGGGAGCTTAAGCAAA
+TTTTCCACAAAGTGGCACAAGTATATTGAGCCCGGCGGATCGAACAGTTCAGGAACCTTCTCTCTATCTG
+TTGTTACGTTGCTGGTCGACGCTGCACGCAGTTCGACCAAACGTGATCAACAGGATTCCAGTCCCAGACA
+GAAGACTTGCCGTTCCCACCGGCCTTGGCCAAGAAAAGGTTCTATTTGCGCACTAATTTCAGCTTTCCCA
+TACCGAAGAACTCTTGGGAACTTTAAAGTCACGCTCGAGAAACCGAAGCAAAGATGGGTTCACACGAAGC
+GACGCTTAGTACAATCGCACAGCGATATAAATAAGGGAAGCGTCTTCTCAGGAGGCGCTGCTAAGCAATT
+CCAGCTCCCGTTCTGCCTCGCTCCAAATTGGCTAAGTTCCAATAAGAGGCGATAGCCCCCTCAAGCCTGA
+CAGACAGTCGGCAACAGACAACACGCTGTTTTCAACCCCAAATTTAGCTCCTGAACGAACGGTTGCTCTG
+CGGGATTGAACCCTTGCGAGTCTCTCCGCAGCATTTTTTGCTCATCACCCCATCATCCATGAACGTTAAG
+AGCATCTCAGCCGCCCTGAAAGTGTAAGGTCTGTTGCAAAGTACACCAAGTAATGCACGCTTGCAGAGTG
+ATGGTCTATCAGACGCTCCGTCATTTTAATGAACGAGTGTTTCTGGCCGCAGCACTCCCATTGCCAACAC
+TGGACTCCTATCTCTTATCCGCCGCCAAGAACCCTGGGGTGAAAGAAAGCAAGTCATTGTCTTACAGCAA
+TTCACAAGGACCTATGTCAGTTAAGTGCGGATCTATGCCCAGACTCCTAGGGTATGTCGAAAATAGTTGG
+GACCTGACGCGAGACGTTACTTTTCCATGCCCGTGGAGTTTGCGGCCGAAGAACGCTATTCATGAGAAAG
+ATAACCACTGGTGGCGGTTTCATCTATCGTACCTGGATATTGCAAGGCACTATCGGTTCTTTAATCTCGG
+TTGCTTGTGGCTATCGCCGCGCACGCGAACTCCCAATGTAAAACACCGTGGTCTTAGCTCTGTTACTGGT
+TGTTCACCGGACCCTGGTGGTATCTCTCGAGGCCACTCTCCCGGTACCGAAACAGTCCGCCTGTGCAGGA
+GTGAGCAGCGTATCAACGACTGTTCCCTAACACCATCCTTAACTCAGAAGCTGCCCGTCGTCGGACTGAG
+AAGCTACTGTGACGAATCAGAAAACCTAGTACATTCGCTAAAAAACGACATACCCGCCTATAGCCCTTTC
+TTTCAGAGAACAACGCCGAGAGCGCAGCCCCAGTCGCGATCACGCACTCCAAAACCAGACGGGCCACCTT
+TTCGAGTACTTCTTCTATTCACCAGATGTCGGACTCTCATAGGAAGAGAACTCTTACCTAGGTCTCCACT
+CGCATTTCTCTCCTTTGGTTTAGGTGCGATTAGCTTTTTCCGTATCCACCACTCCGCGGCGGTGTTGTGC
+TGCAGCCACCTAACGTCTCGATCCCGCATACGGAACTGTTGCATCAACAGACCTATATTGTATCGTCATG
+AGCGATTCTCGTGATATGTAACTTGAGGAGTTTGAGTGCATTGGTGCGATCCATTTGCTACGTCCGCCCA
+ATACCGGATATTAGGTAAAGTGCCAAAGATACGGGCTATCGCATTGACTAGTAATGCATATCTAATACCG
+GATTCCACACCGCGCCATAAGTCTATGCATACTTCACATCAGGAAGCCAACCCACTCCCGTACTCTGCAA
+CCATCTATGATGGTGACGTAAGCCTTCTACCCGCCCAAAGTAAAGGCCACGAGTATCATGATATAATTGG
+ATTCTATCGAACACAGGCCTCAGACAGAAGACTGGAGAAATACCTAACGCTCGGTAGGCTCGGCCAAGGT
+ACGAAAACGCTCCATATTGGCAAGCCCGGCGGCAGAGAATCCCTATCAATACGTGGCAAACAAGTCGAGT
+GTCCGTTAGTCCAACGGGCCTGCTTTAATCATACGAGATTCTTCCGTAGTCACTGTTTTCTTACTCCAGC
+GTGTAATGTTTCGGTAGACGAGCGGCCCCCTTAACTAATTTGGCTAAGGCGAGGTACACGTAGTCAGTCC
+GGTCCGCGCCCTTGTGTCTATTGGGGTTATCCCGTTGCGCCAATTCAGCGTTCTGGACCGCATTCATGAT
+ATCACGCTAGACACTCTGCCAATCTGCCTACTTGGTGTCATAAGTTGTAACAATCGATCCTACGGAGTGG
+GCTCGGTTCTTATTAAGACTTCGCATACCATTTTTTATCTTCGGCCATCGGCTGGGTAGGTGGAGGAAAA
+TATGTTATAGAGACTAAAATGAGTGGTCTTACTCAGCTAGATGGGTAGACCCTAGAAACCAGTTGCAAAG
+ATACTATTTTTACGCATAAACGCGGAGCCTAGAGTCACTGGTCTTGAGAAAATCTCTTTCTATCTAGCGA
+GAAACGTAGTATAGCCGTGGGTCTAGTATACAGGCAGCGTACCTCGCAGCCCTCACTCAGGTAGCGCTCA
+CAGTGGCGAGAATGGATTGAACTCGCTCTCCGGGTCGGGACCCTAGACGGGCAATGAGCCGTTAGAAACT
+TTAAGTCTGTCCTATTAACAAATGTTGCTTTTTTTCGGATTAGGACACCGTTGGCTAAATATCCAGTGCA
+ATAGCAGCAGATTAAGTAGGGTAAGTTGGTGAATGGACATGTAGTTGGCAAAGCACCGCCGTGATTCAAG
+CGCACAATTAGTGTTAAACGAGCAGGAATTTGAGCGTCGCAGAGCCCCATATTTTTATGGTGTCGGGGCT
+GGTCTATATTGGGGCTTACTATGTGCTAATAGTTTACTGAGCCTAACTATAAAACTTTTCCCGCCATTTC
+TCGACTACAGGGAGAGACAGGGATAGGAGTCCGTACCCTAGAAGCCCACAAAACCATGTATCCCGTTGGC
+TGTCTTTGATTAGAGGAATTGGAGGCCCATATACGATGTGGGATTGTCATAGGGGTCCGCGCCGAACCTA
+GGTCCGGACGGGTTCGACCCGACGATTAAATTGGGGGATTTTTTGCCATGGGAAAAGGAACAGTATAACC
+GTCGCGCATTTCTGGACTAGCCTGAAGTCCAGGTAAAGATGAGTCAGTCGATGCCTCCGGGACCCGTCAA
+TGTAAGGGGAACTCGTATCAAGCAGCCCGAGCCCCCTACCATAGCTTTCGCGGTTCCGGGCAGTACTATC
+AGCCTCAACGGGCTTAATGAAGGACTAATCGGCCACTCCCGGGATTCTATCAATTGGGGACCCTGTTCAA
+ATACTTCGGTGCCACTTGAATTAATAACTCATTTTTATAGGAGCTGTCCAGAGAGACGGCCGATTGACCT
+GTTGGGGCCGTTCTGCCATTTCCGAAACATTGAACTCCCTATATCAGAAAAAACCCCGCTTACAACCACT
+TCGAAGTTCGTAGAAGTACGGCAGGCCCTTCATCACATAATCGGACGGGCGTTCCCTAAACCAATTTACT
+GATCCATGAAGCCAGGCCCTACTTTCTGAGCCCCGATTAATAAGTCTCCCACATTGGCCCTGGCATTCCG
+GCGAGGCTTAATAATCCATTAACTCGAGGGAGGACTAGCATGACAAAATACTGCGACATCCGATCATTAT
+TAAATACATGTCGGTAGACTTATACTCATCGTTGAGCTACTCAGTACAGCACTCCGAAGCTACAATACGA
+GACCAACCCACTCAAAGGGGGCCGTTAACGATGTCTGCGTCAACACCGTTTCTATGGACACACAAGGAAC
+GAACCGTAATTCGAGCGAGTTAGCGGACCTAGTGGGCCCTTCGTTAGGACCCTCAACCACGGAATTTCCT
+TTCTAACGTAAGTCTAAGACCAGGGGTCCCGTTATAGGGCTCACGTCGCGCGCCCATTTTAACCGACTGG
+TCCCAAGGTCCACGGGCGAACTGTCAGTGGAGTCTGCGCCTGGGAGGTAGCTACGTTCGGCGGGCGGGCT
+GGGCGAGAGCTGGGTGTATCTGGTGCTTAGTAGTGGGGGGGACGGGTCGTTCGGAGTACCTGTTATTACC
+AAAGTGTGAAATAAATTGTAACTCCGCAAAACTTCTCTCGTAAAGCCGACTCTCAAGCCCGCGGGCTTCA
+CTCTTCGTAGGAAGTTGATAATACATCTACACCCGCCGATCTGTGGCTGAAAATTAACCCGGTTACACTC
+GACGGTTAGTAAATCCGATGCGCATCGCATTGGCTTCCTTTTCTAATCGGCACACATCCACCCCCTACGA
+TCGACGCTTTCCTAAGTATTCCACTGTTTATCGAGTGGACAGTACCCAGTTTCGAAGTCAATCCTTTCAG
+AGGTCTGCTGTTTGTTCATTAAGGATGGGTCGCGATTGCAACAACGACCTCTCCGGCCCCACTGACCGGC
+CTCCTTGCTAGACCAGGCCATTATGCCTGGGTCTTGCGAACGAGCGACGGTTCTAGGTTGTGCTCGTACT
+CATAATATGGCGATTGATAGTAGTCACTCACTTTACGGGGACAGGACTATGGCCATTAAGTCGGTGGTCC
+TAGAGACATTGCGGAGAGATGCTCACAGGCATGGTAGTGTTTAGACTTAGTCTAACTGCCGCTTCTGGGC
+GCTGGTCGCTGACCTATGTGAACCTACCATATATCTTCCCTCGGAGTAGGAGTAACCCTCTTGCATTGGA
+CCCGACGGTTCAATCTTGGTACCGAGGCGTGAGCCCACGCCTTGATAAGTGGTTGCTACATGAGACTGTC
+GGTTCCAGAAACAAAACGCTCAAAAATAACGCTTGGCACGGTGGGCACCCTCTCTCGTTGCATTTCCCGT
+ACATTCTGTGGGGCACGGGGCTCATCGGTCCTAACTCTCGCTCGTACATTGGAGGTGTACAGACGAATCC
+TGAAAGCGGTATCGCTTTGGGTAACAATTTATTGAAGCCAGACCGGGAGGATATCTCGAGCTAGCCCCCT
+TGTAGCTCCATGCATGTGCTTTCGCGGTGCAATAGAAAACAATTTGGCTTGACGGGTCATAATTCTCGTG
+TTGGCATTAGTTTTAACCCATGGGGCGTCTCTTCCGGTTATACGGGTACAGGATAGCCTCAACCAGTGAG
+CAATTTTGGCTATGCACAAACTTTGATCGGCGGACACCCTTCAATGCCTCCAGACTTTGTTAACGACCCA
+CAAAAGTAGACGATCTCGTGAGACGAGGTCGCCTGGGGATAAGGCATATGATATGAATGCTTTACAACCG
+CATCATCCTTTCAGCGCGACTGCAACGGCCCGCGGTTCGATGTGAAGACACTGCCCTGGCTATACTAATC
+GTGTTTAAGCGCCCTCTCTAACACACGATTGATCGTGTTTGGCAACCTAACCCCATTCGTAGGGAAAAAA
+GATAAGTGGATCCGGAAGGAACAGTACTGCAAAGAGTTCAGGTAACGTGCAAGCCCTACTAGCCCCCACG
+ACAGTGACTTCCTCGCAATTCCGTGGATGCTTGACACATTTAAGTGCTGGTTATGTACTATCGGAGTATC
+CGGAGGACGTGGGCCATTAGCTGTGCCTGGTTCATGATGGTCAGCCTGAGTCCGGCGAAATGCCAGGTGA
+CGCCTTAATTTCGGGACCAACGTCCTGGATTGTGCATACCATACAAAGACGAACGGGAAACCCCCGACAC
+TCTCGAAGAAATAAATCGAGCCGCGATTCGGCATTTCGCCTCTCTGGGGAGCGAACCCGAGAGTACTAGT
+CCCTCCCAGGCCCTAACCATTTAACGGAAAGTAGTGGCAGTCCTCCATAGCTGTTCGCCGTCGCCTGGGA
+CGGACGATTGCTGATACGTTAACTCGGGGAGTGCCAATCCAGGTTGCCGCAACGAACCGCCGATAAAAGT
+ACTCGATATTCTTTCGGCTGCGATCCAATAGGCTTGGCTGATGTTCTAAGTACGCGGCTGCGCATAAACG
+CGCTCGCTAATTTTCCAGGAATCTGCTAAAGTTACAATAATCAACGCTCTGTTGCGCCTCGGTATATGAA
+ACCATTCTACGGGAAAAGGACCCCCGCAACTACGATGCGATTGATCGTCCTTTCACGGTGGGAAGTCGCA
+GCAGAAAACCATTGTATTACGACGTACGGTCGACTAGAATGTTACTGCACCCTTTTTTATGCATTGGTTA
+CATCGAAGCAACGTAAACGACAACTATGTCAACAAACCCCAAAGTCGAAAACACGCTTTGTTCAACTGGG
+CACTAGCCAGACAGCATATGAATTCCCCGACACAGCACGGAAATCGATATATAGCACAGCCCTGCAGAAA
+GATGCTGTACGGCAAACTAGTGCTAGACGCGTAGGCAATAATTTTCCGGCTAAATACCGGGTTGCTCTCA
+TTCTAAGTAACCTGGCAGGCTGTATTGATGTTTGGTGGCTGGACGTCGATGCGCATTGTGTGATCACGCC
+GTCCGGATAGCTGTGGCCCATCGGTACCTGAGTCCCTAGGGAGAAAACAGATATTTGTCGATATAAGAGG
+CCTTAGCATAGGCAAAGCTCCAGTACAAGTGTCGTGCGACACGGCAAGCCGGTCCAGTTGATCAGGAGGT
+TCCACCTATATAGCGGCCACTGATGTTAATATTAGTAAACGTGGACAGTCGTGGCTTATAGGAACTGGTG
+CAAGGCCCTCCGATAGAAGTACCATCAAAGCGAGTCCAACCGCCCACCAAATGAGGATGACTGCCACATG
+TGGTTCCATGAGAGAGGGCGGGACAACGACGTCCAGATAAATGCATTCTTCCCACGGATAGATGAGGAGT
+GATTGCAAACCTAGAGTTTATATATGCTCAGCTCGAAACCTAAAATCGACGTGATGCGATATGAGGTTTG
+GGGCTCTGACCAGAGGACACTCCGTCGCGGTGTTGCCGCCCTTCTTGCGCTAAGGGGATACACCAGGTTG
+GAGCGTTCTCGACGAGGGGGGTTCTGGTGGGCATTTTCCACAAGGCAAGACCTTACGAACGAGAAGGCTG
+GTGTCCTCAGACCCTTATTGGCATGACGTCGATAACCAGCGCAGGCTGGAGATCTGGCGGACTGGACTGC
+AAAACTTGTGCTTTCGTGGCATATGCCTTCACCATTACACCAGAAACGCAAGGGGGGGGGCTCATCTGTT
+ATTGGCACTAATTGTGGAGCCTTCAGATCCTTAGGTGGTGGACGTCGCCGTAGCGGCGGCATTCGCTGCA
+CTTAATAATGGTTGACTGAGGACAAGGAGATGTATCGAGTCCGGTTCACAGTCGAGACGCTACCTCAAGC
+GTTCTACTCAGGTTGGAAGCCCCTGGAGGTTCTATCGACTTACTGAGTAAACTCCCCGGAAAAGGATTAA
+GAGATTGTATGCTGACTCATTAGGTTCTTTGCCGGCATCAAGGACTGGAAGTACTCCGTGCAATACTCTC
+CTTCTGACCTCATGGCTGTGTAGAGGTTGCTACATTAGACTGATGCTTCGAGCAGAGAATTTAGCGTACC
+CCCTAGGGTCTCACGCATCTCCAGAGGTCTGCCCGCGTTCTCTGATACAGTGAGCCATCTTGATGCTCGC
+GCGACACTGGAGAAGGTGTTTTGCACTACTGCGGAGGTTTGAGTACCTCGTGCTATCACATTTAGTACTG
+GAGACGACACTTCTTACTGCCAAAAGCGCAATAACGCCGAGCACGCCAAAGCAGACACATTCCACCTGTC
+GGCTAATAACGATCACATACGAAGCGGTGCAATCCCCCATCACAACGCGAGCGAGCGATACACTTCCAGG
+ACCGTATGAGTCACGCTACACAGAATGTAGACGAACCGCAACCCTAGGGGATAGAGCAGGTGCGAGCGGA
+GAGCGCCGGGTCTCGCTTTTAACTCATCCAGCCAGGACGCGTATCAGCCGCACCCTGTGGTTGGCTTCTT
+AGAAATGATAGTCGGACTAGGTACCAGAATAAATACTCGCGCGATGTGCTGTTTCCTGGCAGATCGCTGA
+GAAATTGTAGTCTAGTCGCCTTGAGAGCAGTTGCAATAACTCGGCTTACCCTACCTAGGAGTTTGGTCCC
+ATAGCTCTAAGTAGCGCTTGCGACCAAGGCCATCGAGAAGCGGGCTCAAATTTCGTTTAGAGTCTACACA
+TGGAGGGGGAATTAAGCCTCGCTGCACTAAACCGCCGATCTTATAAGGCTACGCTTACTCCCAACGAGCA
+TGGCCACTATCTAATAATTCTTCTGGCGCATGGCATGCAACTTTCACTGTAGGTATATCAAGACTCTCGG
+CCTACATATTGACACTAAAGTTGATACATAGGCAGGGGTGGGACGCGGAACCCGTGAGGGAAGAAGCAGA
+AGTCCTGAGTGCTTGTTTTGGCAGAACATGCTCTATGTGTCGTTTCTACCACCGCACCACGTGAGCTCAC
+ATAGGTGAGAAAGTGTCTGCCATTCAGCAGGGTGAATCTGCCCAGCGCCGCACGATATTTGTGGCACATA
+AATTGGCGGACCGTTGTGGCACCGGACCTCTCTTCTGAGATCAGCTACACGTGTCTCTGTGGTTGTTTTT
+GAACTAGACGACTGTAGGGATTTGAGACTTTTGAGTACGTGGACGGGGCTCAAGGGTGATTCGACTAAGC
+TAGTCAAAGAGGCTAAGCGCCTCCGCGTGATGTGGCAGAGCGTCTTAATTCCCCGCTTACGATTAGCTGG
+TCTACTATAGGGCTCTACCTCCCGTGAGTACACTGTTACGATTCTAAGTTTGTCGTTGAGGTACGTGTTG
+CTGTATAAGTTACTATATGATGATCCGAACTCGTATGAACGTTCGTATCTGTTTGACAGCAAAGCACCAC
+TCCGTCTACAACATTTCCGGTGGTACTGTAGCCGTGCCTCCGCGATGGTCATCGCTCGATCGAGTTGGTG
+AAACCATGTTATACGAACTTGCTTAAGTTCTACCTTATTTCAACATAATCGCCCGATCCTCCGTATACGG
+GTTGGGCACTCCGCATCGAAGTCGTGCCATCTGTGCCGGTCTCCTTGACCAGCCAAAATCCAAGCAGTCC
+AGTGAGGCGAACATTACACCCGATAAAATCAGGCTTCATCCTTGTATAAGAGACAAGGGGTAATAATCAC
+CTCGGGCAACATATCCAAGGACATCTAAAACCTCCAGATCGAGGGTAGAGGCGGACAGGCTCAGCTCATC
+CCCAGCCTGCTACGAGGTTGTTGCCACAATTAAGTCCTCATTAAAATGCGCGGCCCCTAGAAATTCTTGG
+AGGTAAATACATCTAAACATTTGTACCCTAGATGTGGTGGATTTAGCAGAAAAGAAGATGATAGGCTTGT
+CGTGCTCCGCTCTCCTATTGACTTTTGCGTTCTACTAAAGGTTATCTTGCAAGCGGCTCACCGGTGGCGG
+GCATGACGAGTGGTGAACGCTGCTGCGTTTTGTGCACTCGTAACCCGCAATTGATTGCTAGCGTATCCCG
+TTTGGTGCAGCTAGAGAACCACCCCACGGAAAACTCGAATCCTCAATTGGTCACTTAATGCGCAACAACG
+CCATTCACAACTAGACCTGACACGACCCCTTTTTGTACGTAATTTCATAATCGCACACCCTCCCTTCGGC
+CATAACGGACCTCCTTGGGCTTCTACTTGTATATGACGAATGGTCGTTGGCGTAATTGGCCCCTGGAAAC
+AGCGTTCCATAGTAACGGCTATTGGGTTCCGTCGTTACGGTCCCGACTTCGAGATCAGGCGCTACGCGTG
+ACCTGGTACCGCTCCTTAAGATACCCTCATACGAGTACTACGCTTGTGGTCACCACTGGCTTGATCAGCT
+CCATTAAGGGCCCGCCTTTCAGACCCGATCGTCCCAAGTCGTCAGCACAGCCTTACAGCACTCCAGGATA
+TAAAGCCATTTCTGACCCACTCAGGGGGCACAGCGATAGAGCGCGGACAATCTGGCCTTGCCGGAACGTA
+AAGTATACTGATCGCCACATCGTCGGTATTCTAATTATATCGTTGCAACAGCTCCAGGAGAGTTCGCTAC
+GCACGTATTCGGGAGTGTGTTATCTCGACCGCCACCCTGTCCTTCGAGCAGTATTTGGTCACCCAAGAGT
+ACAAACTACGAATTTCAGGCGTGGTAAGTTTCGCAGGTGTACCTTAGTTTGATCTTGTCCCTAAACACCT
+AAATAAGCGCAGAGGACTTTACATAGAGGGATTAAATCGAGAAGGATACGCAACGGCGTCGCCTCTTAGC
+TTACCGAAACCTGATTAGCTGCCACTTATTGGGGACCGGGGCCTTGGACCCTTTCAGCGCGAAAGGCTAG
+TGGGGTCTGCTGTTCTCCGTAGGGGTCCCAGTCTGTCCAAGGAGTCTAAGGTGTTCATGCGAAAGGACCG
+TAAAGCGGGGCCGCAGTTACGTTCCCGCATTCACATGGTCCCTAGTAGGTAGAGGCCTTACAACGCTCGT
+CATACCGCGCTAGGCGCCCGCAGAATTAACATCGAGCTTAGCAGTGGTCAAAAGCCCGCCTCTCCTAACA
+TAAAGAAACGCGCGTAATGGAGCGAAGAGTGGCCCACCGTGACTAATATTAGCATTAGAGTCGATCGAAT
+ATCTACTGCAGATCACGTAACCTGGGCGTTGATAAGGACGTTTCGTTTTCGTATGTTCGATTCTTAATGC
+CCCGGCGATGGGGGGTGTTTATGATCACGTTTGTCTATGTCTTTTGAACCACCGGTTGGGTGGGATCGAC
+TCCGGGTTGCATCGTAGCCCAGTTGGACTAACCGGGAGGGATGGAAGGGCCCCAAATACCTAGGAGGGGT
+CGTGCTCCTGATAGCTTGTTATGAGATGGTGTTACGCTGGCGGAGAAGGGTTAACGGATCCCACGCGGGT
+ACTTCTAGGGGATATCCTAACAGTGAGAGGGTCGTCCTTTTTAGGGTTCGACACGCATACGCATATTGGA
+AATCAAGTAAGGGTTGTGTTTACCAACGGTGCAAGCCGCTATTTTGCGTTCTGGCGCTTAATACGTTGTT
+AGTAATTTTAGATCCAGCCTCTCTATTGATGTTCCAGCATGCCCTGCCATGATACTCTTCACTGATCGGG
+GTCCCGAAAACGCGAAATATTCATCACATCTCCGCCCGTTCTTATGGAGCAGGTGTGCCCGTAAGCAGGT
+AAGTGTATTACTCTTATGTATACCGCAAGATCATAGCCGTGTCGATGATAAACAACCGATTAGTCCGCGG
+TAGATTGTGACGCATTATTTACTGCACTGAGAGAACGAAAATGGGCTCCGCCGCGTTTTTGGGTAGCATA
+GTACTACAGGCGGTCTATCCACAGGTGAGCGTCCTGCCTTAACGCACTCCTGACAGGATACGACACACTG
+AGTCTAGCATTTTAATAAAAAACTGATGCCTACATAAAATACGGATAAATAGAGCTTTTACTTCTATACA
+TGGGAATCTGGCGGTCTCAGCCCTTCGCAGTGCTTATTATCTTGACCTTGACCTCTTTATCTTCTTGAAG
+TCTCCATCTAGGACCTCTAAAGTCCCTTTTCTCAAACAGGAAATTTGCAAGAATACATTTCATATACTGC
+AGCAACGTAGTCTCCACCCCAATAGTTACGAGAGCTTGTCAATGCCAGTGTCAATCTACTTCGGCGCAAT
+AACGCAATGCACAACTCGGACAGTAGGTGTGCGAGGAAAGGGGACTAACATCGCGAAAACGTGAGGCGCT
+GATTTGCAGCAAATGGCACGCCCGATGTCAAGGGCCGGACACCGTGCCATAAACAACGCTCTCTTGGCGG
+CTAATATCCGGACCATTAACAGCGTTCGCGCCACGGTAAAGTCCCCAAGAGCATGGGCGGCTCCGGTTTG
+CTACAAACTAGACGAGTGATAACGTTGAGAGCTATCAGTGGTTGAATGTCATAGCGAGTACAGTCTAAAT
+TCGCACATCGGTTTGGCTACATTAACACATGCCCAGTGTTAACCAGCATCGTAATATTGGGTGGAACGAG
+GCGAAAGTATCCTTTGGACTAGTCGTGAGGTTAAGAAGTGTGGGTGTTCTGGCACCATATGTGGCTTTGG
+GATTCTTACAAGTCCAATTCTCGAATGGGACGCTATACTTCACGCTGTTCGTGCAGAGGATCATAGCGAA
+TGGTCCGCCGCAACGTGGATGAGATATCTGAATCCTGGCAGTGAAGTCTTTGACAGAATGCACTCGGCCA
+CTGCAGCTTTGCAATTAACAATAGTTAAGGTGTCTGGCACTCTGGACCGGTTACTGCGAGACAGGAGTGG
+AAGCTTGTTCCGCTCGGGACCATTCGTGGCGGTAATCGCAACATATGATGACAGGAAGAGGTTCTAGGCG
+CCAGCTTACCGTCAAGTAACCTAGATCTCGGCTTGAAGAACACGTTTAGGTACCCAGTTTCCCAGACTAA
+AGTCGCCTATCGCCGCGCGTTAAGGGGTCGTAGTTTATGCTGGACGGGCCAGCCAGCGCTAACATCACCG
+ATGTTACTGATCATGTTGTCTCAGAAGTTAAGCCAGGTCTCAATGGGTTATAGCTGGGGACTCCAACACC
+TTTGATATACCGCTTTGCAGTCGCGAGTAACCCCATACTGTTCATCAAAGTATCCCCACATTTAGGACCG
+GTGTGAATATCTGGCTCCGAACTTATTATATTTCGCCCTAACTCAGCGACCCTGGCCTAGATATGTTTAC
+ATTGATTTAGCGACACCACCTTCTGCAACGCACACCTATAGCTGGATTGACCTGAAATGAATCTAGCGGC
+GCGATATGCCTTATTAGAAACTGGTAGCATCGTTAGTGCATACACAGTCTACGAATCTGCCTGATATTGA
+CCTATGAAGAGTCACGGAAGAGCTAGTACGCTACGGAGCGGCAAAGACTCATCTAGCTTATGTAAGACTA
+GTGTCTTTGAGTGTAAGATAGATTATGCCGCATGTTTCGTCTGTGTTTGACTTCGTAACGCCGGCTCAGT
+CAATGTTTCCCACTCCGGGGTTGCAACGGGGTTGAGCCGTGACTAACCTACCCTCTAATGCTAACAAAAC
+CTTATGCAAAAATTCCATAGAATATTAATCCCGGATGCAATAACTAATCCAGGTGGGTACCCTACGGTTC
+GCAATAACTACCTGCGAGGAGGGTTATTCCATACAAAGCAGTATAGTTCTTCACCCGCACACTTCTGCGT
+AAGACTAATTCACACATCAATCTCTGACGGTAGATAAATTATGAGATCAGATTTCGGCTGATGATGGCTG
+CCTCTAAAGTAGCAGCGTGAGGTGTCACAGCGTTCGGCATAGACGCTCCCCAACCAGCGGTTGAAACGTT
+TGGTGGTCGTCTTATGACCAACGCCAACGATGTAACGACGGGACACGAACACTGTTCCGTGCTTAGGGCC
+GGTTTCGTTAGATAGAATGGCAAAGTTACCGCGGCGGCCATTCCCCGTTCCATAAACGTTGCATGTACAT
+ACTCTCCCGCTGCACCACGTAGCATATCAACATTGTTGAAACTCTCCTGGGAGAGTTATGCCTCCTGCCG
+TCGGGATCGAAATAAGCATCGTTCTATCATAGAGGTATAGCAAGGTTCGCATCCGTCATTCCACGCTGGA
+ACACGTGTTGTCTATACCCGGCGATCTGGGGTGTGCAACATACCGATATATACAATGCAGTGCACGCAAT
+TCATAATAGTGAGTTTCACTGTTAGACACCTCATAAGCTTCGTTCTCTGACTGTAGCATGCGAATGTCTG
+ATAACAGAAGCGACCCAGGCTTAACTTTAGAGGGTCTAGGCCGTTGTGAGGAACATGAGTCCATCCTAGG
+TGTCTGGTTCGAGTAAACTGTTGCTTTTGTGATAATTGTCATCGCATAACGTTGCATGAGGAATCGGAAT
+TACAACGGCGTGGCATTCTTGGGAGGAGTATACGGTCTGGTCTGAAGCGCAATTAGTTCAACGCAAGAGA
+GGGCCTAATGGACGAGCGGAAAGAGGTGACCGAGGATCATGCGCACGGCCTCCGCATGGGATGGTTACAA
+TCGTCCATTTTGTTATCTAGGTAACACCTCAACGTAGGAAAAAGTCGACTTTACTGAACCGCTGCACACG
+TTGAGGACAGCAGATGGCTGCTCTGGGGCTCGCTTACGACTGCCCATCGTATAAAACGCCTTAAATTTTC
+ATGAGAGCAATCACGTATCCTGAAACAAGTAGTGTGTCCCGAGGGGATCAGCTCTTGTAGGGTTAAAAGC
+TGACCCCCAGGGGTCCGTCCATATCAGAAACGCGCAAGGGCAGCTGTTGGTCTAAGATACCGTCTTATGC
+TCCCCACCTTCGCGTCCTCCCACTCTACAAAACAAGCAAAAGAACAGCTTGATCCAGACACATTAGCTCC
+AATGGGATTAAGCATGTCCCATCTCTATCAGTAAGTTGATGCTCTTCATGAGGATTGGTGAGGAAGGGGG
+GGCACGACGAGGATGAGAGAGTAGCCTCACTATGTACGTTCCGATGGTGACATATTTTTTCCTGACGAGT
+GAGGTTCACACGCTGGTAGCGTGCAACAGAAATGGGAGGACACCTATCAGTTATCGGCACCTTTCTCCGC
+GCCGATCTGTTTACAAGGAGCAGCCCATGGGCTCCCCTCGACGTTAGACGCGCCGACCACCCCGGGTATT
+CACGCAATGAGGAAAACTCCATGGGTTCTGGTCAGCATTAAAGATGTTAGTTTAACGCCAGGGTGCAACT
+CCCCTAGAGCCCTTGAGTATCCTGAAACTAGTCGAGCAAATGGCCTATGCTCGGGAGATGTCGCAATATC
+AAAAAGGTCCTAGGACTGAGCGACTAAGTAGTATAGGTTAACACAAATAAAAAATCGGAGCATATGAATT
+GATGCCAGAACTCCATATGTCGTCACGGTCCGGTGCGTGCCTTCCCTCACACGAAATGCCGCAAGGGTAA
+GCGGGTTCGGGGTTGCGGTCGGCGGTAGGAAGATCATGTATTCCCAACAAGTCAACCCTTCAGAATCAAA
+ACGTCAACTTTGAGCGCATACGTACACAGCACCTGTGTTCAGAAAAGCGTGGGGTTCTCGGTTCTATTTC
+TTGGCGGGTGTTAATTCTCTGTTGAAGCTGTCCAGCGCCAAGTCCTTTTGGTGTAAGGGGTATCCGCTAC
+TCCATGTTGGCTTGGACTTAGTAAGTAAGAATTTTGCTATACAGTGTAGAAAAGCAGAAGAATAGGCAAA
+GCACGTCATGTAGAGTAACGGGTAGAGGTGCCCATCGCTCCATACCAGGTGCACATCCTAGGTGGGGTCA
+TGTAGAGCCGGATGTACTGAGGGAGAATTCCGGATGAAGGTTCCCAAGCGCGGGGTGCCTTAAGTGTGTC
+ACTTTTGGCAGCTCTTTACAAAAACAGAATCCGCTTGCATGGGGTTGTTCATAAACTCAAATCGGAACTA
+ATTAGCCCGTAGCCGAGGGGAACCTAATGGTTTGGGGTAAAAATCTTGGTCTTCCTATGGGGTTCCGCAT
+CTCAACCAACTTACACAGACATGGCGAGTGCCAGTCTCCCATATAGCCCCGCACTTTTCGTTGTCGTTCG
+CTTGGAGCTGACTTAGTGGGGAGGCTCAGTTAAAGAACAGTCTGGCAGCGGCGTAACAGGACCGCGATAA
+CGTGCACCACGGGGCCTCGACCCACCAATAAGCAATCTCGTGCAGTGCAGCAGACCCCTAAACCCAGGCC
+GTACGCGGTGGGTAGCATCACGCGGACGTTTTCTATCGTCGCTCCCGTCGGCCGCCAACAGGACTTTCAT
+AGCAATTTCATGCGTACACTGAGGTCTTGATCGAGTGTATCATGAAACAACTCTGTCTTGAAACCGAGAT
+CGAATCCCAAAAGACTTCCACAAAGAAGTGTTTTCAGGTTACATCTCCCTCCTTACTAAGACGAAGACGC
+CCAATCCCAAGTACGACGCAAATTCCGGTGTCCAATAGCTTGCCGTCGGTGAACCTGACGTGGCTGTTTG
+AACGTCGTTCAGTCAAACGATGGTCCTGCTCTTCGCAAAGTCGCCCTTCATCTATTCAGGTTTCCTAGTA
+CACTACTGGACATTGCCACATTCATGACCGCACAGTTGAAAGAACAGTAGTATAGGCGGTGAGTACACCC
+TGACCGCTTACTGGTTTGTAACCGGGCGTTGATGCATCGCAGTCCCTGTGGAAGTATGTCCGTGTTACGT
+CACCTGGCACCACTGAATCACCGCAACGCTATAGAGGAGCCATGAGACAGACAAGGCCCAGACCTTACCG
+ATTAATTAGGGGGCAGACTTGCGTCAGCCAATTACCTAGGTTCGTTTCTATTACCTATGCTGCATAAGTA
+TATTATTCAGTTCTTCCTATTGCGCCGTCGTCCCCTTGTTTCTTATCCTCCCCCTACCACGCCCAAAGAG
+CCAGCCTCCATTGATTCTGCGACTCATACGCAAGTCACACTGGGGTCGTGCTGCATAGCATTCACCGCGG
+TACAGCTTGACTCTAGTAACTAGCATTCCTACTTATCTCGGCAATCACGATCCAGGCGAGCGGGTGTTAC
+TGAAGATCTGTGATGCTGAATGGACGAGTGTCTTCGAGCTGGCGGACTACATAGCTCGGTTGCGGGCATC
+GGCATTCATAGTGGCTCGTCCTCGTTAACGTACATACGTGGAGAACAGAGTCTAGTGTCGCAAGAGTTCG
+TACCAGAGTCAAATTACGCTTGCCCGACGGATTCAAAGGGAGTTTGGTTAGTCCTCTAAGCAGTGATCAA
+ATCCAACTAAATTGGTGAATCTAACACGGCGCTCTGCCTTACACCGCGGCAGTTCAACACCGCGGTAGAG
+AACATGAACCGTTCAAGTGCTATGCCGCTCGACGCAAAAGAGACCTCTATTACGGAATCAGACCCAAGAC
+GTGGCGCTTCCTGTACAGCCATGAGCTTAGTAGGTCTCGTGCCCTGCACTCATGGGGTTCGCGCCCAGAT
+GTACGCGTAGAGTATACGAATAGTTCATATGGAAATGGAAACCGCTCCCTCCCGCCATAATGTAATAAGT
+GGCTCCACCATGGGAGTGAAGCAATAACGTGGCTACTATTTTGGGCCCCTATAACTTGCGAACGTATTCC
+TGCGAGATCGGCTCACAATCATCTTAGTGCCGTAATGCAACTTATCATTACGATTAAATTGGCAGGTCAG
+CTGTTTTAGAAGGAGAACGATTTGGGCAGACCTCTACTCACCCAAGGCCGCGTGTGGTTTGTATTAATTT
+GGCCCAAGCAAATATAGCCCTGATGGTTGTGTCAGAACCTTAAGTGAGTCCTACTCGTTCGCAGGGATTT
+CATCTTGTGGAAGTAGGGTCTTTGCGCTCCATTAGGGCCACTTCGTTCGGCTTCTTATTCTATCCCTATC
+CATTCTTTCAAGCTGGGGAAGACATTGAAGGAGTGGGCCCGGCGAGTCTTTATAAGGATCCGTTATTCCT
+GAAGACGCCCACGCTCTGGGACCTGAGACCAGGACTGTTGACCCATGCCCCGTCTATACGCAGCGTTCGA
+GTCTGTGAGCGAGTACGCGGCCTAGATTGTTGTAATCGTCGACTTTCGTAACGAGTTGCCAAGGTAGAGG
+GAATTCGCACAATTTTGTGCATACAGAAGTACCTAGCCCGCCATCGTTTTAGAATCCCACAGTGAAATGA
+ATAATCAATTGCATAAGGAGCCAGGGGCAGTCCATAAGGGAAGTGGCGTTAGATAACAACGTCCCGCGCA
+GTCAGAGCTCACCGTTCTTCGATGTACCGTCGGCCGTCCAAATAACGGAAACCCAGTCTACATTTCGTGT
+GCGGACTCTAGTACGAACGAAGTGCAGTCGCTAATTCAAGCCACTCTATTCGGCTAGTTTAGCCACCTTA
+CGCCTATCTAACAAACGCGTTAGTAGTTGCGACTTCATTACGACGAGAAGTACGGCACACGCGCGGCCCC
+CCGCTCGCAGAAAGTGCGATGTTCTACGAACCCATTTTGCCTCTGCTGATACCAGGCACCGCAAAGAGCA
+CATTCCTTTGCCGACATAGGCCGCGGGTACTCATTCGTCGTGCTCGTATCAAAATGCGTAGGCGTCGCCA
+TTCGAGACTAAATCCTCGATACAGCTCTCTACTGGGCAGCAGACGCTCTTTCCACACCCTACTCGCAGAC
+TGCGATCTCTCCTTTGGTGTTCTTTAACTCCACCCGTACGAATAGTCTAACCCGGCGCGTGTAAACGAGT
+GGCTGTACTACGACGATACATAAGTGTATAGCTTGTATTCCAGTTTCGCGCTAAGATCGTCTCTACATGT
+TTAAGCTTCTCCAATCAGCAGGACTTTGGGGGTACCGCTCATAAACATTGAGATCTTGCAATTCGATAGT
+CATCCCCAGGATGATTTAGCTAGTTCTACAGTGCGACCACAACACACTTCCTTGACACCAGCTCAGTCGA
+ATCCCGTTGTATTCTTGGTCGCCCTGATCGTTCTGGTAAGCGTGCGCCCAATTGAAGCGCGCCCTCCCGG
+GAAGATCTCGTCAAAGCTGCAAGGTCGCGGCTGTAACCAGATAAATTCACAATGACGTCTATTGAACACT
+GATAAGATGCAGCATAAGGTTTCGGCGTATACTAATTCTCTTAAACTACTGTCTCCGTAAGTGGGGGAAT
+TACCTGACCACCAGTCTCCGCGGGGGTCACTAGGGTGATGTCATATGCGGGTCCCGTTCACGATCTGAGA
+CCCTCACTGTCAAAAGCGACTCAGAACTGATGTTCTGAATTATAATTTGAGGCCGAGTCTGTGCGTGGAT
+CCGTAGCGGAAATCGCACGAAGCATTCTGCCTAGTACCTGGCGCGACCTCGTAGTACGAAGCATCATTGT
+ACGCGCTCCTTGTAGCAGAGTGTTTCAGAACGCTAAGTAGTGAACAATGTCCCGGATTATGACACTTTCC
+CTATCCCGGCTCCACCAAGGGCCCAAAGACTCGAACACAATTGTGTAAAGTTCAGGCGGCAAACGTTGTT
+GTAAGGAGTGCTCACAAACCGGGGTGACCCCATCGACCCGATTGCCCACGCAAGCCTGCCTGTTCCAGAA
+GAAGAGTCTCCCACTGGTATTAGTAAGGGCAAATTGAGTTTGGCAATTAGGCCCACCCTCTTTACTAAGT
+CCCCTATAGTAATTCGAAAACCCATAGGTATATTTGGTTTTCGCTGTGACCTACCAATACAACCGCCATA
+TCAGTAAATGAAACTCGAAGCGCTATAAGCGGTCCGTCGCAGAGCGCAATGGTGCCGGTCTAGCAAGCCG
+GCCGGGGTGTCTAGTTGCGCGGCCTCCCGAGCTTTACTTCGGTCGCATGATAGGTAGCTTCACACGGGGA
+GCTCTTTCCTAATCTCTCGCCGTTTTACCGCTAGCTTTGGGTTTATAGGATTTTTTCCGGAGCTGTCATC
+CTGGGTGGTACAGGGGAATCGTTTCATGAGATTGACACGTTTTCCTCGTCAAATGATCGGAGTGTAACTC
+TATTGGAGACTAGCGGACCTAGCGCGTAAGGTTGAAGTGCGTATGGTATTAAGATGGATTTCATGGAGAA
+AATTAGAGTCGGTTTACCCCATGATTGTCCCCGGGTATACTTTCTATTGGGTGACGTGGAGTCGAGTTGG
+GGGATGGTTTCGAATGACCAGCAATCCAGAGCCCCATGGTGAGTCGTGAGCGCTTGGGAAGGGTGCTCAA
+ATGAAACGAATACTTGTAAGTTACGGGGCAAAGTCTTTGCTGCATCAGGTATGGGATATGCGTAGCCTGG
+CGGGAGTAGACGATACGCCTTGGTGCGGCCTCTCACACACCAGTTTTGTCTTCATAAGGGATCAGCGCTC
+CTAACCTCTAGCCACCCGACCAATTAAACGGGCGGAGAGTTACCACTAATGGTGCTTTGCGGTAATGGTA
+AAAACAGCTTTGGGTTCGGCCTGCCGATTCGTTTGACATAAATAGCATTCAACATACCCCTGAGGCTAGA
+AGTACCGCGGAATGAACACTTCCTATGGCCTGTGCAAGCACGATCGCGGACCGTAGTTCTTCCAAACTTC
+TATCACTAGGTCGAAAGGATCGCCACTGGCATGGGGGTCTGTCAAATGGGCCGTACCAAACATTATTCTT
+ATTCTGCAAGTTATGGGACTCAAAATGTGCACAAAGAGACGGTGGAAGATATAGTAAATTAGCGGCCATA
+TAAGCGTCATAGTTGCATATTTATACGGTGTAGGAAGGGCAGGTGCAAACATGACAGCAGACGGGGTGAG
+TCTACGCAGGTGTAAGCGAGTATGGGGTAGCGAATGTAGTGGCCAGTCCTTACTTAACGCACTTATTGTT
+CGGTTTTTGAGGATAATACATTGCGCCCCGGCTTCAAGACTCGCCGATCCGCAGTCCATCCGAATTTTCT
+TACCCTTAACTGCTTGAGTTACTCACTCGGGTTATAAAAATTGAACTTTCGCCCCAAAGGGACCCCATTG
+GAGCGTCCTAGCTAGCTACCGCGAATTCGGAGCGAAAACGGCTCGTTGCAATTGCGTGTTCAGGCCAGAC
+ATCGTTAAACCCTACCTGCCCTGAGCCTTCTTCCACACACCACTGCCCATCGTCTAGGTAGTACCGCGGT
+AGCGTCAGCTGTGAGCCAAACCGGTAGCCCTGCTATCTTACAATTCTTTCCTTAAATGCTACGCTACCAA
+CGCCTTGGTTACTTGGACTTGTCTAGATGATAACCAGGTATAATATTAGAGCGACGAGTAGTGTCCCGCA
+ATCGCTAGAGCCTCCAGCGCGTCGTAGCGACTTTCGGGTGAGCCACGGGGTCAGTTAAGACACGAGTGAT
+TCTACGTCACCTCTCGCCACCAGGGCTTGCGATGTCCGCTTTTGCGTGGGCTACGTTACCGGTTGTTTAC
+TGTGGCGTATCATGAGATTTACTTAACGCACGAAGCGAAAATCGGTTAGACCGTTGCTATTATCTTCGGA
+ACCGTTTGATTGTCCATCTACATACATAACCACTGGACCTTTCTCTTGCCTTAAAAATTTCGGACCGCGT
+TAGGGGTCTCCATTAACTTTGATAAATTTCCGCAACCGACCCCAGGATTACGGTTCGACGTTTGCTGCTG
+TATAGCGTTACGCTCAGTGTCGTTGCTTCTCGATACAAAATAGGACACGATTTTAGGTAGGGCCGCGTGG
+GCTGTCCCTCCCGGCTCGCTTCAAGACTATATATGTCGATTTCATTAGTAGCCGAATGGCAGCATGAACA
+TACGGCGATCCAGCACCTTTTAATATTGAGAGGGCCGAGTCGTGACGGTGCTAAGTTGGGCTTAGCATGG
+CGGCATAGTCCAATTTCAAGATAAAGCTTTGCAGAGTGCGCCGGAACAGATTGTACAGAATCATCTTAAT
+TAGTGATAGGACGAAAAGGTTGTTATCCACACCCCACTCAGGTCGTTTGGGTGCACACTCTTTGCTTGAG
+TTGGCGTGTTTTTGGAGTAGTCGGTTACGTTTGGGGCACGAGCAGGGCACAAGGTTTTCGCCTGTATCAT
+TCCTAACCTGTGGGCGAGTATTAAGCTGTCATAGCGTGGGTACTCCAACAGGGCTGATGCTCGCGCTAGG
+GGGTGACCAAGTTATCTGCTTGTATATTGGAGGCCTGGCTGTTGCCACTGGTAGAACCACGGGGATCTCA
+TCCGGAAAGCGCAAACCTACGAAGAGCTGTCATCCCCAGAGGGCCGCTTTGCTAGTGGATCCTCATCTAC
+GAACGTCCCACCTTACTCATACCTGGCTTGGTAATTCATCCATCCTGACATTAGGGGTCA
+>scaffold_3
+GCCGTCCACCTATTCCCCGGCCTCTGTGGACGAGTTCATTTGCTATAGGTGAAGTGTACGCTCTGTAAGT
+TGGAACGGAGTAGTGCGCACGTATCCGCGCTCACTCATTTCTCAGAGGAGACAGCCATTTTAAAGGTTTC
+TGGCCAGAACAGACCAGCGCTTGGCAGCGGCTACACTGTCTAACGTCTGCCCATCTTGCTATGGACCCGG
+GAATTGATGCAATAATAAAAGGTCGCGTCATAAGGGATACTTTCCGGCATATCCTAGGTGTTACCCAAAA
+CAGCAAACGTGAAATCGGCGTCCCCAGAGGAAGGCGAAATCCGAGGACTGCGAAGGGCTACACCTATCTC
+GGTGGTACGCATTCAAAGTACGCATATCGAGTTCCATGGTCGGCAGTAAGGGTCGAGAGAATCGCTATAG
+TCTGTAGGATAACTCGCCCGCTTGCAAACGTCGATGGATTTAGTGATAGACCGCCGTGGAACCAACTATG
+GTCCCCCCCTTCGACTACGGCCCAATTTGCAGCCTATGTGACCCAGATCTTCGCTGTGTGGAGTTTGATT
+GGGCGGCGGCGATCGACAGGGTGTAACAGCAAACTTCGCGACCTATTTGGACCAGCTATTAGGCTGAAGA
+CTAAAGCGCATACATCGCCGGAACCCAACTCTCATCTTGCAGTAATCTAGCTCCACCATGCCCAAGGCCA
+GGGACCGGTTAGGTTTCGGCAGTGGAACGATAGCCAGTAGGTCAAGCGGCCCAGCGCGGGACGTAATTCC
+CGGTCTATACAACCGCGTCTGCGGGAGCGTCGGCAACTGATGCCGCTATAGGCGACATATGGATGGACCT
+CTTATATAACTATGGGGGCCCGACGATAGTCTTCATCACCCAGATAGCGCACGTGGGCGTGTCGTTTTGG
+GTATTACCAGGACGGGACGGTCGAGGTACTTTACCACCATTATAGCGCTTAAACTAGGTACGTCCTCCAG
+GACTTAACAGTGCTTTCGGTTACAGGTAGGAAGCGTCTAATGATACTTGCGTCATAGAAATCAGCCATCT
+GGTGTCCAATTGTTCCAAGGCAGGAACCCGTTAAATCACTATCCTGCGGAAGGACGTTATCATAGAGGAG
+ATATGGGAGTCCGAGTTGCGGGATGCTTTAGACCGAAATTGGCCATTCGAACCTGTTTTCGGCGTTTCTC
+GTTTCGGCAGGTCCCATCCAAACTGGAAAGACTGGAACTCTGAACGAGTCTTGGTCGACCCCTCCTACAC
+TTACCTTAGTGAATAGTTAGCGGTCAAAGGCTATACTCGCCGGCCTCTCAAAGACGCCGGAGTATACTTC
+TTTTGTCCAGTGTGAAAAGAGCCGGCCTACGATATCGAGAACTTGCGGGCTGTACCAAATAATGTGGGCG
+CCTATGTCCCGATGGGTCTTAAATCACAATACGATAGCTATGGCGCCTAAAGGCCCTTGAGGTGGTCACG
+TAGGATCCATTAAGTTTGTCGGAATCTCACAGCATTCGCGACATAGCACGTGCTGGTTGTTGGAACTGCT
+AAGACCTATTGCGCCCTCCTGCTAACTTGAACCTAGGACCCGACAGGCACAATTCGCGGCTCCCTAGAAC
+AAACTTGGGTAGGGAAAGCAAAACTACGACGAAAGTTCACTATGGTAGTACGGCTAGGTTCCCATCCCGT
+CTGCCTCTCGCCAGCAGTCATCTGGTTGCATGGGCGCGATACGAACTTAGATGCGACTTGTAAGTACCAG
+CCCAAACACGGAATACCGGGGGAATCGAGGCCATCAAACTGCCGACAGTTCACTAGCGCTCCGTAAACCT
+TCCCCGAGCCCGGATTGCCTTTGGATGCCCGACGCACGCGCTCCCCCGTCACAGTGTGGGTTCAGGCGGG
+GACCCATAAAGCACATGAACGTCAATTCGGCGCTCATCTGTACGCCAAACCCTTGCGCATACCGGGTGAC
+CGGGGTGATTAACAGGCAACCGCAGGGTTTTCCCCTGGTCCTACTCTAGCGCCGTAAGGCTGCGGCCACG
+GAACGGATACCAGTGGATAACCGAGGGCTCTTCACTCAGACCTGAACCGCAACCTAGCAAGGATATTTGT
+GCGGGCTCCCGGGTTAACCATGTCTCTTCCGTTTAGAAACCACCAAAAAATTGATGGGGGCGATCGGAAC
+AATCAGTTTCTTTACGGCTGAGCGAGAATCAGAGCACTAGCCCTCGCAGAACGGCCAACTCCGCGTAATC
+AACAGTAACTGCGCAGCGGCGGCGCGCTTATGTACAGCATTGTTCGAAGAACCAACCACTATGACCTGAG
+ACGTACTATCACGCCTGCTGGTATGGAGAACAGGAAGGCACCTGTGATACACCGGTACGGATTTCAGCAG
+ACCACCGATTTCTCAGAATGACACCGTCCTCACTGTCTTAGTTCGGCCTGTAATTGGAACTCACCGAATC
+AGAGGCGTGAGGATGGCGCGGAACGTTGTACAAATCTCCGCCGAGTGTTC
+>scaffold_4
+GTAGCGGCTCAATGAGTGGCTTCTAAGGTCTCTGCGCTCTACTTTGTTTACCAACGACGCCACCATCTCT
+CGACCGGGGAGTCACGGTGAATGTGGCGTATCCACAACTTACATTGAACACGTATCTCGGCAATCATTCT
+GCAGAGGGGAATCCAAATGTCACGTCTTTGCCACATATGTCTGAGTGTCCGGAGGCTCGACGAGGAAAGT
+GGTTTGGAATACCGTACGTTGCAGAACGTTGATCGCTTCCCCAATTTGGTCCTCGACGCAAAATGTTTGA
+GCCTGGGGCTAAAGGAACCTCGCTAGTAACTCATTCTAACCAAGCCGCCTCAGAACTAGCTAGTACGAAA
+TGAACAACGACGCTGAATTAGTATGAAACATCAACGCCCTGTACGGGAGTGGCTCACAAACATGTTCAGT
+GCGATCCGCACGTCACGGAAGTATGCCATAGACAGAGTTTAATAAAGTTCCCCCCTGAGGGCTACACCGC
+TCGTGTGGTGCGAGTTTTGTCTCTCAGCATTAGCACTTTTCCGCTTTCCGGGCGGTATACTGACGTTGAC
+GGCTATTGCCGGGGTGAATCCGTTGAACTGCAATGGTCAACTTCGCCATTACTAATTGGCGCCGTGGCCG
+GGCATCTACTGTGACTGCAGAATAATCGATATGCAAGGTAAAGCAGATTTGGCTATAGTATGTTTGGTAG
+GGGCACTAGCTCGGACTCCTCTGCCCATGGTGCGCTGGGTGGTCATATCTGATGACCCCAGCCACCCTAG
+CTGACGGATAACGGCAGGCTTGTTAGGTAGACTTGATGCGCTTGCAGCCGCGCGCTTTTGTACAAGCGCC
+GTCCAAGCAACCGTGCACGTATCGCCAAATGTAGTTACGGCGGTAATTCTGCACTGTTACGTTGCGCTAA
+CCAGAACGGCGCGTGGCGGTTAATCGTACTCTCTCTCGACATAATTGGGTAGGACCTAACGACCGTAGTT
+GTGAGATCTGGTGACGCGGAATTGACACCCACATGGGGACAAGCGACAGTGACTAGCTGTTCACGACATT
+AAGGTCTGTTTGGTCCGCATCGAGTTCGTCCGCTTCATAAGTCCGTAGGGTTCCGAGCCGTCTCAACCTC
+GACTTGCCCCCAAATCAACGGCATTACTCCGGCTCCTAGCTCTTATGCCGGAGCACGGAGGCTATAAGGT
+ACGTCCGCCC
