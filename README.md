@@ -9,11 +9,13 @@ seven factors and one composite score, once for the annotation as given and once
 removing transposable-element models and all but the longest isoform.
 
 This port follows upstream ABAQS at commit
-[`3059a80`](https://github.com/mycocosm-lbl/abaqs/commit/3059a8040aebb99c9bdaa0d5f2f1353057a4301d)
-(2026-11-17). On the synthetic test genome in this repository its output is byte-identical to
+[`cbfe3c3`](https://github.com/mycocosm-lbl/abaqs/commit/cbfe3c3b9d0f778df0b2bdb61149f4a31bf46ad1)
+(2026-12-08). On the synthetic test genome in this repository its output is byte-identical to
 the output of the upstream Java program built from that commit. On six real genomes
 (JGI `Aalte1`, `Altalt1`, `Neucr2`, `Sclci1`, `Mycoli1` and `Hanuv1`) every row of the result
-table and all intermediate values agree.
+table and all intermediate values agree with the upstream program built from the commit
+before it, `3059a80` (2026-11-17). `cbfe3c3` changes only how the BUSCO and InterProScan
+commands are started and the default of `-wd`, which those runs do not use.
 The seventh genome of the test matrix (`Alaesc1`) was not run because its input files are
 archived at JGI. See [Validation](#validation) and
 [PARITY_REPORT.md](PARITY_REPORT.md).
@@ -211,7 +213,7 @@ it is the ID of the mRNA record (`-mg id:`). To take it from an attribute, use
 | `-ib`, `--busco-data` | | BUSCO summary string |
 | `-ibf`, `--busco-data-file` | | BUSCO `short_summary*.txt`, or compleasm `summary.txt` |
 | `-bcl`, `--busco-command-line` | | command that runs BUSCO on the proteins |
-| `-wd`, `--working-dir` | `.` | folder for `-icl` and `-bcl` files; `$[working-dir]` in a command is replaced by its `interpro` or `busco` subfolder |
+| `-wd`, `--working-dir` | `$TMPDIR` if set, else `.` | folder for `-icl` and `-bcl` files; `$[working-dir]` in a command is replaced by its `interpro` or `busco` subfolder. BUSCO is started inside the `busco` subfolder with `--in` as an absolute path and `--out_path`; InterProScan is started in the working directory with `--tempdir`. Both tools write to the output of `abaqs` and get no input |
 | `-ite`, `-ise` | bundled lists | TE and suspected TE Pfam lists |
 | `-ilr` | bundled file | reference protein length distribution |
 | `-igc` | bundled file | NCBI `gc.prt` genetic codes |
@@ -300,7 +302,7 @@ upstream program for the same command line. Before this version it was on by def
 
 ## Differences from upstream
 
-Default behaviour follows upstream `3059a80`, including behaviour that looks unintended
+Default behaviour follows upstream `cbfe3c3`, including behaviour that looks unintended
 (an internal stop codon does not make a model incomplete; `-ib` values without `%` are divided
 by 100; `TO_DOT` behaves like `TO_N`). The differences are:
 
@@ -329,8 +331,8 @@ The tests need no Java and no genome data.
 
 - **Differential tests.** `tests/fixtures/generate_fixtures.py` writes a small synthetic
   genome as GFF3, GFF3 with embedded FASTA, GTF and GenBank-style GFF3. The upstream jar,
-  built from `3059a80`, was run on 21 argument sets; its outputs are stored under
-  `tests/fixtures/expected/java-3059a80`. `tests/test_parity_goldens.py` runs this port with
+  built from `cbfe3c3`, was run on 21 argument sets; its outputs are stored under
+  `tests/fixtures/expected/java-cbfe3c3`. `tests/test_parity_goldens.py` runs this port with
   the same arguments. The result table, `bins.tsv`, `computations.tsv` and the `-og` file are
   byte-identical, and the sets of TE models, incomplete models, isoform groups and retained
   models are the same in both passes.
@@ -343,7 +345,7 @@ The tests need no Java and no genome data.
   `tests/published/export_tables.py`; see [tests/published/README.md](tests/published/README.md).
 
 - **Six real genomes.** `tests/parity/run_parity.sh` with the same fixed BUSCO string for
-  both programs. In every run all 28 rows of the result table are identical, `bins.tsv` and
+  both programs, against the upstream jar built from `3059a80`. In every run all 28 rows of the result table are identical, `bins.tsv` and
   `computations.tsv` agree within 1e-9, and the per-model sets are the same.
   - JGI `Aalte1` (12,290 gene models): 24 TE models, 81 incomplete models, no isoforms,
     12,266 retained models.

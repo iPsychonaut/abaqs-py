@@ -3,7 +3,7 @@
 
 Writes a small soft-masked genome and matching annotation files into
 ``tests/fixtures/data``. The gene models are designed so that each scoring
-path of upstream ABAQS (commit 3059a80) is exercised at least once. The
+path of upstream ABAQS (commit cbfe3c3) is exercised at least once. The
 intent of every model is recorded in the ``note`` attribute of its gene line
 and in ``data/MODELS.tsv``.
 

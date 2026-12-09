@@ -12,7 +12,7 @@ Mirrors:
   org.mycocosm.framework.fasta.* (the bits used by ABAQS)
   org.mycocosm.framework.collections.CollectionsHelper#binCollectionWithFixedBinSize
 
-Parity target: upstream commit 3059a80 (2026-11-17).
+Parity target: upstream commit cbfe3c3 (2026-12-08).
 
 Inputs on which upstream throws are handled more leniently here, because
 there is no upstream result to match:

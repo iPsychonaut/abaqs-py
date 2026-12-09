@@ -1,6 +1,6 @@
 upstream: https://github.com/mycocosm-lbl/abaqs
-commit: 3059a8040aebb99c9bdaa0d5f2f1353057a4301d
-jar sha256: 9b70ea96c35732696384b2cfa7dad2b3c28a110c7622d63c31f57ba5b55736df
+commit: cbfe3c3b9d0f778df0b2bdb61149f4a31bf46ad1
+jar sha256: 7d49b33e951048946b6070aaf967d73446ae9fcd89610bf459f6c7fb289556c0
 java -version:
 openjdk version "21.0.13.1" 2026-11-17
 OpenJDK Runtime Environment (build 21.0.13.1+2-1-24.04.1-Ubuntu)

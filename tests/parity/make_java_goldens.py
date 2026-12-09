@@ -23,7 +23,7 @@ folder, so the files on disk describe the second pass (after filtering).
 
 Usage:
     python3 tests/parity/make_java_goldens.py --jar /path/to/abaqs-jar-with-dependencies.jar \
-        --commit 3059a80 [--case NAME ...]
+        --commit cbfe3c3 [--case NAME ...]
 """
 from __future__ import annotations
 

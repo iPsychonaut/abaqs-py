@@ -227,6 +227,7 @@
       "proteins.fasta",
       "wd/busco/busco-proteins.fasta",
       "wd/busco/args.txt",
+      "wd/busco/started-in.txt",
       "wd/interpro/interpro-proteins.fasta",
       "wd/interpro/args.txt",
       "wd/interpro/interpro-domains.tsv"

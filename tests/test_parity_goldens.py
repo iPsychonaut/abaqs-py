@@ -1,6 +1,6 @@
-"""Differential tests against upstream Java ABAQS at commit 3059a80.
+"""Differential tests against upstream Java ABAQS at commit cbfe3c3.
 
-The expected files under ``tests/fixtures/expected/java-3059a80`` were
+The expected files under ``tests/fixtures/expected/java-cbfe3c3`` were
 produced by the upstream jar (see PROVENANCE.txt there and
 ``tests/parity/make_java_goldens.py``). Every case runs the abaqs-py CLI
 with the same arguments and compares:
@@ -36,7 +36,7 @@ import parity_events as pe
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "tests" / "fixtures"
-EXPECTED = FIXTURES / "expected" / "java-3059a80"
+EXPECTED = FIXTURES / "expected" / "java-cbfe3c3"
 MANIFEST = json.loads((FIXTURES / "cases.json").read_text())
 CASES = MANIFEST["cases"]
 OG_EXT = MANIFEST.get("og_ext", {})

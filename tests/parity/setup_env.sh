@@ -21,7 +21,7 @@ set -euo pipefail
 
 ABAQS_JAVA_DIR="${ABAQS_JAVA_DIR:-/mnt/c/Users/theda/Desktop/abaqs-java}"
 ABAQS_JAVA_REPO="${ABAQS_JAVA_REPO:-https://github.com/mycocosm-lbl/abaqs}"
-ABAQS_JAVA_COMMIT="${ABAQS_JAVA_COMMIT:-3059a8040aebb99c9bdaa0d5f2f1353057a4301d}"
+ABAQS_JAVA_COMMIT="${ABAQS_JAVA_COMMIT:-cbfe3c3b9d0f778df0b2bdb61149f4a31bf46ad1}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ABAQS_PY_DIR="${ABAQS_PY_DIR:-$(cd "$SCRIPT_DIR/../.." && pwd)}"
 ABAQS_ENV="${ABAQS_ENV:-abaqs}"

@@ -2,7 +2,7 @@
 """Differential comparison of two ABAQS runs (upstream Java vs abaqs-py).
 
 Compares the two-block result table that upstream prints since commit
-3059a80 ("before filtering" and "after filtering"), and, when given, the
+cbfe3c3 ("before filtering" and "after filtering"), and, when given, the
 intermediate files and per-model decisions:
 
   result table       every row of both blocks. Tier 1: same printed value.

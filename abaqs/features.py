@@ -4,7 +4,7 @@ Mirrors:
   org.mycocosm.framework.biology.{FeatureGeneric,FeatureModel,Locus,LocusKey}
   org.mycocosm.abaqs.compare_tracks.{FeaturePair,FeatureTrack,TrackToTrackMapping}
 
-Parity target: upstream commit 3059a80 (2026-11-17).
+Parity target: upstream commit cbfe3c3 (2026-12-08).
 
 Behaviour reproduced from upstream on purpose:
   - A model feature built from an mRNA without CDS gets the CDS span

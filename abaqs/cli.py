@@ -1,7 +1,7 @@
 """Command-line interface for ABAQS.
 
 Mirrors the options of org.mycocosm.abaqs.main.ABAQS at upstream commit
-3059a80. Short and long option names and defaults are the same.
+cbfe3c3. Short and long option names and defaults are the same.
 
 Differences from upstream:
   - Log lines go to stderr (upstream writes them to stdout, mixed with the
@@ -89,9 +89,10 @@ def _build_parser() -> argparse.ArgumentParser:
                    help='Reference protein-length distribution (bundled data if omitted)')
     p.add_argument('-igc', '--gene-code-input-file', metavar='FILE',
                    help='NCBI gc.prt genetic-code file (bundled file if omitted)')
-    p.add_argument('-wd', '--working-dir', default='.', metavar='DIR',
+    p.add_argument('-wd', '--working-dir', default=None, metavar='DIR',
                    help='Working directory for --busco-command-line and '
-                        '--interpro-command-line (default: current directory)')
+                        '--interpro-command-line (default: $TMPDIR if it is set, '
+                        'else the current directory)')
 
     # ---- Outputs ----
     p.add_argument('-o', '--output', metavar='FILE',

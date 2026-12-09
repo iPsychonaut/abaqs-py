@@ -1,7 +1,12 @@
 # abaqs-py parity report
 
 Parity target: upstream Java ABAQS, https://github.com/mycocosm-lbl/abaqs,
-commit `3059a8040aebb99c9bdaa0d5f2f1353057a4301d` (2026-11-17).
+commit `3059a8040aebb99c9bdaa0d5f2f1353057a4301d` (2026-11-17). Since
+2026-12-09 the port also follows the next upstream commit,
+`cbfe3c3b9d0f778df0b2bdb61149f4a31bf46ad1` (2026-12-08), which changes how
+the two external commands are started (section 3, Upstream commit
+`cbfe3c3`). Everything dated before that in this report was run against
+`3059a80`.
 
 Report date: 2026-12-05. Updated 2026-12-06: BUSCO auto-run is opt-in; `README.md` rewritten.
 Updated 2026-12-07: Phase 5 results (section 11); Phase 6 started (section 12);
@@ -30,7 +35,9 @@ timed with its input files on the Linux file system instead of the
 Windows drive: both programs are faster and abaqs-py takes 0.78 times
 the Java time (section 12, end); the other five genomes timed the same
 way: abaqs-py takes 0.30 to 0.78 times the Java time and 0.06 to 0.27
-times the Java peak memory on the six genomes (section 12, end).
+times the Java peak memory on the six genomes (section 12, end); upstream
+commit `cbfe3c3` ported and the golden outputs regenerated with a jar
+built from it (section 3).
 
 ## 1. Status
 
@@ -112,11 +119,14 @@ change a result relative to upstream is off by default (`--busco-auto-run`,
 | `mvn -version` | Apache Maven 3.9.11 |
 | OS | Ubuntu 24.04, Linux x86_64 |
 | Python | 3.13.18, pytest 9.1.1 |
+| Upstream commit of the golden files since 2026-12-09 | `cbfe3c3b9d0f778df0b2bdb61149f4a31bf46ad1`, same build command, same Java and Maven |
+| Jar SHA-256 at `cbfe3c3` | `7d49b33e951048946b6070aaf967d73446ae9fcd89610bf459f6c7fb289556c0` |
 
 The jar SHA-256 depends on the build environment. `tests/parity/setup_env.sh`
 now checks out the pinned commit and writes the same record to
 `<abaqs-java>/target/abaqs-build-provenance.txt`. The golden files carry their
-own record in `tests/fixtures/expected/java-3059a80/PROVENANCE.txt`.
+own record in `tests/fixtures/expected/java-cbfe3c3/PROVENANCE.txt` (until
+2026-12-09 `java-3059a80`).
 
 ## 3. Target B on synthetic fixtures and real genomes
 
@@ -246,6 +256,62 @@ The same comparison runs live against a jar with `tests/parity/run_parity.sh`
 (section 9). It was run on the fixture for the default arguments and for the
 JGI id mapper with `-sdc NaN`; both gave Tier 1 identity and no differences in
 the intermediate files or per-model sets.
+
+### Upstream commit `cbfe3c3`
+
+Upstream added one commit after the parity target: `cbfe3c3` (2026-12-08),
+"Improved version of running interpro and busco + default location of
+working folder in $TMPDIR". It changes `ABAQS.java` only (21 lines added,
+6 removed) and no line of the scoring. Ported on 2026-12-09:
+
+| Change in upstream | In abaqs-py |
+|---|---|
+| `-wd` has no default value; without it the working directory is `$TMPDIR` if that variable is set, else the current directory | same (`_default_working_dir`); an empty `TMPDIR` counts as set, as in Java |
+| BUSCO is started inside `<wd>/busco` (before: in `<wd>`) with `--in` as an absolute path (before: a bare file name) and a new `--out_path <wd>/busco`; the log line names the folder | same |
+| The BUSCO output folder is read as an absolute path, so the log line of the found file is absolute | same |
+| InterProScan gets a new `--tempdir <wd>/interpro` | same |
+| Both tools write to the output streams of the program and read from `/dev/null` (before: all three streams were pipes that the program did not use) | same; abaqs-py already let the tools write to its own streams, and now gives them no input |
+
+One difference that existed before this commit was closed with it.
+Upstream builds the paths it hands to the tools with `java.nio.file.Path`,
+which keeps `.` components: with `-wd .` it passes `./busco` and
+`./interpro/interpro-proteins.fasta`. The port used `pathlib`, which drops
+them (`busco`). The files are the same, the text was not. The port now
+builds the same text (`_java_path`, `_java_resolve`, `_java_absolute`).
+
+Checks:
+
+- A jar was built from `cbfe3c3` and all 21 golden argument sets were run
+  again with it. Every golden file is identical to the one from `3059a80`
+  except `extra.sha256` of `gff3_external_commands`, which holds the
+  arguments the two stand-in tools received. The golden folder is now
+  `tests/fixtures/expected/java-cbfe3c3`.
+- The BUSCO stand-in (`tests/fixtures/tools/fake_busco.sh`) now records
+  its arguments with the busco folder replaced by `<busco>`, because
+  `--in` is an absolute path, and records whether it was started inside
+  that folder.
+- The jar and the port were run in six setups with a tool that records
+  the folder it is started in, its arguments and the bytes on its input:
+  absolute `-wd`; no `-wd` with `TMPDIR` unset; no `-wd` with `TMPDIR`
+  set; `-wd ./`; a relative `-wd` with BUSCO only; a relative `-wd` with
+  InterProScan. In the first five the start folder, the arguments, the
+  empty input, the tool output on the program's output, the three log
+  lines, the result table and the files written are identical. In the
+  sixth both programs stop with "Interpro analisys failed, rc=1" (see
+  section 8). `tests/test_external_commands.py` (22 tests) holds these
+  setups with the values the jar gave.
+- 433 tests pass.
+
+Not done: Target B on the six real genomes was run against the jar of
+`3059a80` and is not repeated against a jar of `cbfe3c3`. Those runs pass
+`-id` and `-ibf` or `-ib`; the working directory is read only by the two
+external commands (`computeOrLoadBuscoData` and
+`loadOrComputePfamDomains`), which are not reached then.
+
+Not changed: when a tool fails, upstream prints one line and exits with
+status 255; abaqs-py raises an exception with the same message, prints a
+traceback and exits with status 1. This difference is older than the
+commit.
 
 ### Baseline before the port
 
@@ -771,7 +837,17 @@ for an upstream report. Others:
   as a bare file name and reads results from `<wd>/busco/busco-output`, while
   the FASTA is in `<wd>/busco/`. A plain `busco` executable does not find the
   input. It works when the command changes into `$[working-dir]`, as the
-  docker example in the source does.
+  docker example in the source does. Upstream changed this in `cbfe3c3`
+  (section 3): the tool now runs in `<wd>/busco` and gets an absolute `--in`.
+- Since `cbfe3c3`, a relative `-wd` does not work with either tool.
+  InterProScan is started in `<wd>` and gets `--input`, `--outfile` and
+  `--tempdir` relative to the folder the program runs in, so it looks for
+  `<wd>/<wd>/interpro/...`; with a stand-in tool both programs stop with
+  "Interpro analisys failed". BUSCO is started in `<wd>/busco` and gets
+  `--out_path <wd>/busco` as given, which from there names
+  `<wd>/busco/<wd>/busco`, while the result is read from
+  `<wd>/busco/busco-output`. The BUSCO case follows from the arguments; it
+  is not run with a real BUSCO. An absolute `-wd`, or none, works.
 - The upstream README gives NaN as the default of `-sdc`; the code uses 0.90.
 - The paper describes a 50% masking threshold for suspected-only proteins and
   does not describe the 20% no-domain rule. `gff3_cutoffs_paper` records the
@@ -794,7 +870,7 @@ for an upstream report. Others:
 python3 -m pytest tests -q
 ```
 
-411 tests pass, none is skipped. No Java needed.
+433 tests pass, none is skipped. No Java needed.
 
 Line coverage of `abaqs/` (section 12):
 
@@ -936,6 +1012,11 @@ python3 -m pytest tests/test_published_tables.py -q
 7. Closed 2026-12-07: `pyproject.toml` declared `biopython>=1.79`, which
    no module of `abaqs/` imports. The dependency was removed at Ian's
    request (section 12, Install footprint).
+8. Upstream commit `cbfe3c3` is ported (section 3). Open parts: Target B
+   on the six real genomes is not repeated against a jar of `cbfe3c3`
+   (the commit does not touch the code those runs reach); the exit
+   status and the form of the error output differ from upstream when a
+   run stops with an error (255 and one line against 1 and a traceback).
 
 ## 11. Target C: comparison with Table S1
 
@@ -1279,7 +1360,7 @@ own requirements (README, Installation).
 
 ### Test coverage
 
-411 tests. Line coverage of `abaqs/`: 92 % (2,512 statements, 196 not run).
+433 tests. Line coverage of `abaqs/`: 92 % (2,539 statements, 198 not run).
 Before the optimisation tests were added it was 77 % with 301 tests; the
 new tests run the command line in process on every golden argument set.
 
@@ -1287,8 +1368,8 @@ new tests run the command line in process on every golden argument set.
 |---|---|---|---|
 | `abaqs/cli.py` | 67 | 5 | 93 % |
 | `abaqs/features.py` | 198 | 16 | 92 % |
-| `abaqs/scoring.py` | 1,117 | 157 | 86 % |
-| `abaqs/sequence.py` | 820 | 52 | 94 % |
+| `abaqs/scoring.py` | 1,407 | 124 | 91 % |
+| `abaqs/sequence.py` | 864 | 50 | 94 % |
 | `abaqs/__main__.py` | 3 | 3 | 0 % |
 
 `abaqs/__main__.py` and `abaqs.cli.run` are run by the tests only in child

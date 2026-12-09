@@ -1,6 +1,6 @@
 """Core ABAQS scoring pipeline and BUSCO summary parsing.
 
-Parity target: upstream mycocosm-lbl/abaqs commit 3059a80 (2026-11-17).
+Parity target: upstream mycocosm-lbl/abaqs commit cbfe3c3 (2026-12-08).
 
 Mirrors:
   org.mycocosm.abaqs.main.ABAQS#processInput  (orchestration and factors)
@@ -91,7 +91,7 @@ _MASK32 = 0xFFFFFFFF
 log = logging.getLogger(__name__)
 
 VERSION = '1.0'
-UPSTREAM_PARITY_COMMIT = '3059a8040aebb99c9bdaa0d5f2f1353057a4301d'
+UPSTREAM_PARITY_COMMIT = 'cbfe3c3b9d0f778df0b2bdb61149f4a31bf46ad1'
 
 # ---------------------------------------------------------------------------
 # Defaults (mirror the upstream ABAQS constants)
@@ -2079,8 +2079,49 @@ def _substitute_working_dir(command: str, working_dir: str) -> str:
     return _WORKING_DIR_SUBST_RE.sub(lambda _m: working_dir, command)
 
 
+def _default_working_dir() -> str:
+    """The working directory when -wd is not given: $TMPDIR if it is set,
+    else the current directory. As in upstream since commit cbfe3c3."""
+    tmp_dir = os.environ.get('TMPDIR')
+    return tmp_dir if tmp_dir is not None else '.'
+
+
+# The external tools get paths as text. Upstream builds that text with
+# java.nio.file.Path, which keeps "." components ("./busco"), where pathlib
+# drops them ("busco"). The three helpers below give the Java text.
+
+def _java_path(text: str) -> str:
+    """Path.of(text).toString(): no repeated or trailing slashes."""
+    if os.sep != '/':
+        return str(Path(text)) if text else ''
+    parts = [part for part in text.split('/') if part]
+    joined = '/'.join(parts)
+    return '/' + joined if text.startswith('/') else joined
+
+
+def _java_resolve(base: str, name: str) -> str:
+    """Path.resolve(name).toString() for a plain file name."""
+    if os.sep != '/':
+        return str(Path(base) / name) if base else name
+    if not base:
+        return name
+    return base + name if base.endswith('/') else base + '/' + name
+
+
+def _java_absolute(path: str) -> str:
+    """Path.toAbsolutePath().toString(): the current directory in front of
+    a relative path, nothing normalised."""
+    if os.path.isabs(path):
+        return path
+    return _java_resolve(os.getcwd(), path) if path else os.getcwd()
+
+
 def _run_external(command: List[str], cwd: str, what: str) -> None:
-    result = subprocess.run(command, cwd=cwd)
+    """Run a tool with the output streams of this process and no input, as
+    upstream does since commit cbfe3c3."""
+    sys.stdout.flush()
+    sys.stderr.flush()
+    result = subprocess.run(command, cwd=cwd, stdin=subprocess.DEVNULL)
     if result.returncode != 0:
         raise RuntimeError(f"{what} analisys failed, rc={result.returncode}")
 
@@ -2089,24 +2130,31 @@ def _run_busco_command(busco_command: str, working_dir: str,
                        proteins: Dict[str, ProteinRecord], fasta_width: int) -> BuscoData:
     """Run BUSCO on the proteins. Mirrors the --busco-command-line branch of
     ABAQS.computeOrLoadBuscoData()."""
-    busco_dir = Path(working_dir) / 'busco'
-    command = [tok for tok in re.split(r'\s+', _substitute_working_dir(busco_command, str(busco_dir)))
+    busco_dir_text = _java_resolve(_java_path(working_dir), 'busco')
+    busco_dir = Path(busco_dir_text)
+    command = [tok for tok in re.split(r'\s+', _substitute_working_dir(busco_command, busco_dir_text))
                if tok]
     busco_dir.mkdir(parents=True, exist_ok=True)
-    protein_fasta = busco_dir / 'busco-proteins.fasta'
-    _dump_fasta(proteins, str(protein_fasta), fasta_width, 'none')
-    busco_output = busco_dir / 'busco-output'
-    command += ['--mode', 'prot', '--in', protein_fasta.name, '--out', busco_output.name, '--force']
-    log.info("Computing BUSCO using command line '%s'", ' '.join(command))
-    _run_external(command, working_dir, 'BUSCO')
+    protein_fasta = _java_resolve(busco_dir_text, 'busco-proteins.fasta')
+    _dump_fasta(proteins, protein_fasta, fasta_width, 'none')
+    busco_output_text = _java_absolute(_java_resolve(busco_dir_text, 'busco-output'))
+    busco_output = Path(busco_output_text)
+    # The tool runs inside the busco folder and gets the proteins as an
+    # absolute path. --out_path is the folder as given with -wd, so a relative
+    # -wd names a folder below the one the tool runs in (as in upstream).
+    command += ['--mode', 'prot', '--in', _java_absolute(protein_fasta), '--out_path', busco_dir_text,
+                '--out', busco_output.name, '--force']
+    log.info("Computing BUSCO using command line '%s' in directory: '%s'", ' '.join(command), busco_dir_text)
+    _run_external(command, busco_dir_text, 'BUSCO')
     accepted = sorted(p for p in busco_output.iterdir()
                       if p.is_file() and _BUSCO_OUTPUT_FILTER_RE.fullmatch(p.name)) \
         if busco_output.is_dir() else []
     log.info("Computing BUSCO completed")
     if not accepted:
         raise RuntimeError("No BUSCO output file produced")
-    log.info("Found BUSCO output file: '%s'", accepted[0])
-    return BuscoData.of_file(str(accepted[0]))
+    found = _java_resolve(busco_output_text, accepted[0].name)
+    log.info("Found BUSCO output file: '%s'", found)
+    return BuscoData.of_file(found)
 
 
 def _run_interpro_command(interpro_command: str, working_dir: str,
@@ -2114,18 +2162,19 @@ def _run_interpro_command(interpro_command: str, working_dir: str,
                           verbose: bool) -> Tuple[Dict[str, List[str]], int, int]:
     """Run InterProScan on the proteins. Mirrors the --interpro-command-line
     branch of ABAQS.loadOrComputePfamDomains()."""
-    interpro_dir = Path(working_dir) / 'interpro'
-    command = [tok for tok in re.split(r'\s+', _substitute_working_dir(interpro_command, str(interpro_dir)))
+    working_dir_text = _java_path(working_dir)
+    interpro_dir_text = _java_resolve(working_dir_text, 'interpro')
+    command = [tok for tok in re.split(r'\s+', _substitute_working_dir(interpro_command, interpro_dir_text))
                if tok]
-    command += ['--applications', 'Pfam', '--formats', 'TSV']
-    interpro_dir.mkdir(parents=True, exist_ok=True)
-    protein_fasta = interpro_dir / 'interpro-proteins.fasta'
-    _dump_fasta(proteins, str(protein_fasta), fasta_width, 'all')
-    domains_output = interpro_dir / 'interpro-domains.tsv'
-    command += ['--input', str(protein_fasta), '--outfile', str(domains_output)]
+    command += ['--applications', 'Pfam', '--formats', 'TSV', '--tempdir', interpro_dir_text]
+    Path(interpro_dir_text).mkdir(parents=True, exist_ok=True)
+    protein_fasta = _java_resolve(interpro_dir_text, 'interpro-proteins.fasta')
+    _dump_fasta(proteins, protein_fasta, fasta_width, 'all')
+    domains_output = _java_resolve(interpro_dir_text, 'interpro-domains.tsv')
+    command += ['--input', protein_fasta, '--outfile', domains_output]
     log.info("Computing Interpro using command line '%s'", ' '.join(command))
-    _run_external(command, working_dir, 'Interpro')
-    loaded = _load_domains(str(domains_output),
+    _run_external(command, working_dir_text, 'Interpro')
+    loaded = _load_domains(domains_output,
                            compile_java_regex(DEFAULT_DOMAINS_MAPPER, re.IGNORECASE), verbose)
     log.warning("Done Interpro analisys")
     return loaded
@@ -2286,7 +2335,7 @@ def compute_abaqs(
     output_gff:                Optional[str]  = None,
     output_proteins_fasta:     Optional[str]  = None,
     fasta_width:               int            = DEFAULT_FASTA_WIDTH,
-    working_dir:               str            = '.',
+    working_dir:               Optional[str]  = None,
     busco_command:             Optional[str]  = None,
     interpro_command:          Optional[str]  = None,
     fix_busco_counts:          bool           = False,
@@ -2299,7 +2348,7 @@ def compute_abaqs(
     """Run the ABAQS pipeline: one pass on the input, one pass after
     removing transposable-element mRNAs and all but the longest isoform.
 
-    Mirrors ABAQS.processInput() at upstream commit 3059a80.
+    Mirrors ABAQS.processInput() at upstream commit cbfe3c3.
 
     ``busco_auto_run``, the ``fix_*`` arguments and ``shuffle_seed`` are not
     upstream options and are off by default. ``busco_auto_run`` looks for,
@@ -2312,13 +2361,17 @@ def compute_abaqs(
     ``shuffle_seed`` shuffles the feature order used by the overlap mapping,
     to test whether a result depends on an order that upstream leaves
     undefined. ``gff3_protein_id_attr`` is the old name of
-    ``gff3_protein_id_mapper``.
+    ``gff3_protein_id_mapper``. ``working_dir`` is used by the two external
+    commands only; without it the folder is ``$TMPDIR`` if that is set, else
+    the current directory.
     """
     log.info("Starting ABAQS version '%s'", VERSION)
     fixes = Fixes(internal_stops=fix_internal_stops, zero_cds=fix_zero_cds,
                   isoform_ties=fix_isoform_ties)
     if gff3_protein_id_attr is not None:
         gff3_protein_id_mapper = gff3_protein_id_attr
+    if working_dir is None:
+        working_dir = _default_working_dir()
     masker = _resolve_masker(masker_function)
 
     # ---- Gene code ----
