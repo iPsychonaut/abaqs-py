@@ -156,6 +156,16 @@ ABAQS score:	0.4450
 Log lines go to stderr. With `-v` the log lists every model called a transposable element,
 every incomplete model and every isoform group.
 
+### Exit status
+
+The exit status is that of the upstream program.
+
+| Status | Meaning |
+|---|---|
+| 0 | The run finished. |
+| 255 | The command line cannot be parsed (no `-ig`, unknown option, option without its value), or the run stopped with a message for the user: no scaffolds, a failed BUSCO or InterProScan command, no BUSCO output file. In the second case the message is the only line on stderr that is not a log line. |
+| 1 | Any other error, with a traceback: a file that does not exist, an option value that is not a number, an unknown `-mf` name. |
+
 ### Python API
 
 ```python
@@ -168,6 +178,10 @@ result = compute_abaqs("annotation.gff3",
 print(result.before.abaqs_score, result.after.abaqs_score)
 print_result(result)
 ```
+
+`compute_abaqs` raises `abaqs.scoring.ErrorExitException` in the cases where the command ends
+with the status 255 and a message. `abaqs.__version__` is the package version; `abaqs --version`
+also names the upstream commit the port follows.
 
 ---
 
@@ -287,7 +301,11 @@ The BUSCO factors come from the first of these that is given:
 1. `-ib "C:..%[S:..%,D:..%],F:..%,M:..%,n:758"`, a BUSCO summary string.
 2. `-ibf FILE`, a BUSCO `short_summary*.txt`. A file named `summary.txt`, or with
    `compleasm` in its name, is read as compleasm output (a Python extension).
-3. `-bcl COMMAND`, which runs BUSCO in protein mode on the proteins.
+3. `-bcl COMMAND`, which runs BUSCO in protein mode on the proteins. Give an absolute
+   working directory with it (`-wd /abs/path`, or `TMPDIR` set to an absolute path). With a
+   relative one, which includes the default `.` when `TMPDIR` is not set, BUSCO writes its
+   result where the program does not look and the run stops with "No BUSCO output file
+   produced". Upstream `cbfe3c3` does the same.
 4. With `--busco-auto-run` only: output found beside the `-is` file in
    `<basename>_<lineage>_compleasm/summary.txt` or
    `<basename>_<lineage>_busco/short_summary*.txt`; otherwise a run of **compleasm** on the
@@ -306,7 +324,11 @@ Default behaviour follows upstream `cbfe3c3`, including behaviour that looks uni
 (an internal stop codon does not make a model incomplete; `-ib` values without `%` are divided
 by 100; `TO_DOT` behaves like `TO_N`). The differences are:
 
-- Log lines go to stderr; upstream writes them to stdout.
+- Log lines go to stderr; upstream writes them to stdout. Upstream also writes some log lines
+  that this port does not (counts of records by type, ignored comment lines, progress of the
+  isoform mapping, proteins with a stop codon inside, the run time).
+- `-h`, `--help` and `--version` exist only here. On a command line error the usage and the
+  message are those of argparse, on stderr; the exit status is 255 as in upstream.
 - Without `-id` and `-icl` this port continues with no domains; upstream stops with an error.
 - On inputs where upstream stops with an exception (a coding model without protein, a CDS
   outside its scaffold, a missing scaffold, a first CDS without phase) this port stops with an

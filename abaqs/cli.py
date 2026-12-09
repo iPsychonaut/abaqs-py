@@ -3,9 +3,22 @@
 Mirrors the options of org.mycocosm.abaqs.main.ABAQS at upstream commit
 cbfe3c3. Short and long option names and defaults are the same.
 
+Exit status, as upstream:
+  - 255 for a command line that cannot be parsed (missing ``-ig``, unknown
+    option, option without its value) and for an ``ErrorExitException``
+    (no scaffolds, a failed BUSCO or InterProScan run, no BUSCO output
+    file). The second kind prints its message alone on stderr.
+  - 1 for every other error, with a traceback. A value that is not a
+    number (``-g abc``) or an unknown ``-mf`` name is of this kind:
+    upstream converts option values after parsing, so ``main`` does too.
+
 Differences from upstream:
   - Log lines go to stderr (upstream writes them to stdout, mixed with the
     result table when no ``-o`` is given).
+  - On a command line error the usage and the message are those of
+    argparse, both on stderr. Upstream prints its message on stderr and
+    its option table on stdout.
+  - ``-h``, ``--help`` and ``--version`` exist only here.
   - Options that upstream does not have: ``--busco-auto-run``,
     ``--busco-lineage``, ``--busco-threads`` (compleasm/BUSCO discovery and
     auto-run, a Python extension, off by default), ``--fix-busco-counts``
@@ -21,6 +34,7 @@ import gzip
 import logging
 import sys
 
+from abaqs import __version__
 from abaqs.scoring import (
     DEFAULT_BUSCO_LINEAGE,
     DEFAULT_BUSCO_THREADS,
@@ -34,12 +48,27 @@ from abaqs.scoring import (
     DEFAULT_PROTEIN_FASTA_TO_PROTEIN_ID_MAPPER,
     DEFAULT_PROTEIN_LENGTH_BINNING,
     DEFAULT_SUSPECTED_DOMAINS_MASKED_CUTOFF,
+    ErrorExitException,
+    UPSTREAM_PARITY_COMMIT,
     VERSION,
+    _resolve_masker,
     compute_abaqs,
     print_result,
 )
 
 LOG_FORMAT = '%(levelname)s|%(asctime)s|ABAQS|1|%(message)s'
+
+# Upstream ends with System.exit(-1) when commons-cli cannot parse the
+# command line; argparse would end with 2.
+COMMAND_LINE_ERROR_STATUS = 255
+
+
+class _Parser(argparse.ArgumentParser):
+    """argparse with the exit status of upstream on a command line error."""
+
+    def error(self, message: str):
+        self.print_usage(sys.stderr)
+        self.exit(COMMAND_LINE_ERROR_STATUS, f'{self.prog}: error: {message}\n')
 
 
 def _pct(text: str) -> str:
@@ -48,12 +77,14 @@ def _pct(text: str) -> str:
 
 
 def _build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(
+    p = _Parser(
         prog='abaqs',
         description='Accuracy-Based Annotation Quality Score (ABAQS), Python port',
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    p.add_argument('--version', action='version', version=f'ABAQS {VERSION}')
+    p.add_argument('--version', action='version',
+                   version=(f'abaqs-py {__version__} (ABAQS {VERSION}, '
+                            f'upstream commit {UPSTREAM_PARITY_COMMIT[:7]})'))
 
     # ---- Required ----
     p.add_argument('-ig', '--input-gff', required=True, metavar='FILE',
@@ -103,7 +134,7 @@ def _build_parser() -> argparse.ArgumentParser:
                         'GTF by file name.')
     p.add_argument('-op', '--output-proteins-fasta', metavar='FILE',
                    help='Write the proteins used for scoring as FASTA')
-    p.add_argument('-fw', '--fasta-width', type=int, default=DEFAULT_FASTA_WIDTH, metavar='INT',
+    p.add_argument('-fw', '--fasta-width', default=DEFAULT_FASTA_WIDTH, metavar='INT',
                    help=f'FASTA line width for written files (default: {DEFAULT_FASTA_WIDTH})')
 
     # ---- Mappers ----
@@ -123,24 +154,24 @@ def _build_parser() -> argparse.ArgumentParser:
                              f"file (default, case-insensitive: {DEFAULT_DOMAINS_MAPPER})"))
 
     # ---- Numeric tuning ----
-    p.add_argument('-g', '--gene-code', type=int, default=DEFAULT_GENE_CODE_ID, metavar='INT',
+    p.add_argument('-g', '--gene-code', default=DEFAULT_GENE_CODE_ID, metavar='INT',
                    help=f'NCBI genetic code id (default: {DEFAULT_GENE_CODE_ID})')
-    p.add_argument('-io', '--isoforms-min-overlap', type=float,
+    p.add_argument('-io', '--isoforms-min-overlap',
                    default=DEFAULT_ISOFORMS_MIN_OVERLAP, metavar='FLOAT',
                    help=f'Minimum CDS-span overlap to call isoforms (default: {DEFAULT_ISOFORMS_MIN_OVERLAP})')
-    p.add_argument('-mf', '--masker-function', default=DEFAULT_MASKER_FUNCTION,
-                   choices=['TO_LOWER_CASE', 'to_lower_case', 'TO_N', 'to_n', 'TO_DOT', 'to_dot'],
-                   help=f'How masked bases are marked (default: {DEFAULT_MASKER_FUNCTION}). '
+    p.add_argument('-mf', '--masker-function', default=DEFAULT_MASKER_FUNCTION, metavar='NAME',
+                   help='How masked bases are marked: TO_LOWER_CASE, TO_N or TO_DOT, also '
+                        f'in lower case (default: {DEFAULT_MASKER_FUNCTION}). '
                         'As in upstream, TO_DOT behaves like TO_N.')
-    p.add_argument('-ndc', '--no-domain-masked-cutoff', type=float,
+    p.add_argument('-ndc', '--no-domain-masked-cutoff',
                    default=DEFAULT_NO_DOMAINS_CDS_MASKED_CUTOFF, metavar='FLOAT',
                    help='Masked-CDS cutoff for models without domains '
                         f'(default: {DEFAULT_NO_DOMAINS_CDS_MASKED_CUTOFF}; NaN: every such model is a TE)')
-    p.add_argument('-sdc', '--suspected-domain-masked-cutoff', type=float,
+    p.add_argument('-sdc', '--suspected-domain-masked-cutoff',
                    default=DEFAULT_SUSPECTED_DOMAINS_MASKED_CUTOFF, metavar='FLOAT',
                    help='Masked-CDS cutoff for models with only suspected TE domains '
                         f'(default: {DEFAULT_SUSPECTED_DOMAINS_MASKED_CUTOFF}; NaN: always TE)')
-    p.add_argument('-plb', '--protein-length-binning', type=int,
+    p.add_argument('-plb', '--protein-length-binning',
                    default=DEFAULT_PROTEIN_LENGTH_BINNING, metavar='INT',
                    help=f'Protein length bin size (default: {DEFAULT_PROTEIN_LENGTH_BINNING})')
 
@@ -195,6 +226,17 @@ def main(argv=None) -> None:
 
     logging.basicConfig(level=logging.INFO, format=LOG_FORMAT, stream=sys.stderr)
 
+    # Upstream converts option values after parsing, in this order
+    # (ABAQS.runBatch). A value that does not convert ends the program
+    # with an exception and the status 1, not as a command line error.
+    fasta_width = int(args.fasta_width)
+    gene_code = int(args.gene_code)
+    isoforms_min_overlap = float(args.isoforms_min_overlap)
+    _resolve_masker(args.masker_function)
+    no_domain_masked_cutoff = float(args.no_domain_masked_cutoff)
+    suspected_domain_masked_cutoff = float(args.suspected_domain_masked_cutoff)
+    protein_length_binning = int(args.protein_length_binning)
+
     result = compute_abaqs(
         input_gff3                     = args.input_gff,
         input_scaffolds_fasta          = args.input_scaffolds_fasta,
@@ -206,15 +248,15 @@ def main(argv=None) -> None:
         suspected_te_domains_file      = args.suspected_te_input_file,
         reference_pld_file             = args.reference_protein_lengths_input_file,
         gene_code_file                 = args.gene_code_input_file,
-        gene_code_id                   = args.gene_code,
+        gene_code_id                   = gene_code,
         gff3_protein_id_mapper         = args.gff3_protein_id_mapper,
         protein_fasta_id_pattern       = args.protein_fasta_protein_id_mapper,
         domains_pattern                = args.domains_protein_id_mapper,
-        isoforms_min_overlap           = args.isoforms_min_overlap,
+        isoforms_min_overlap           = isoforms_min_overlap,
         masker_function                = args.masker_function,
-        no_domain_cds_masked_cutoff    = args.no_domain_masked_cutoff,
-        suspected_domain_masked_cutoff = args.suspected_domain_masked_cutoff,
-        protein_length_binning         = args.protein_length_binning,
+        no_domain_cds_masked_cutoff    = no_domain_masked_cutoff,
+        suspected_domain_masked_cutoff = suspected_domain_masked_cutoff,
+        protein_length_binning         = protein_length_binning,
         busco_auto_run                 = args.busco_auto_run,
         busco_lineage                  = args.busco_lineage,
         busco_threads                  = args.busco_threads,
@@ -222,7 +264,7 @@ def main(argv=None) -> None:
         verbose_output_folder          = args.verbose_output_folder,
         output_gff                     = args.output_gff,
         output_proteins_fasta          = args.output_proteins_fasta,
-        fasta_width                    = args.fasta_width,
+        fasta_width                    = fasta_width,
         working_dir                    = args.working_dir,
         busco_command                  = args.busco_command_line,
         interpro_command               = args.interpro_command_line,
@@ -250,9 +292,19 @@ def run(argv=None) -> None:
     still frees everything else. ``gc.freeze`` keeps the collection at
     interpreter shutdown from scanning what is left. Code that calls
     ``main`` in a process that goes on should not use this function.
+
+    An ``ErrorExitException`` ends the process as upstream does: its
+    message on stderr and the exit status 255. ``main`` lets it pass, so
+    a caller of ``main`` sees the exception.
     """
     gc.disable()
     try:
         main(argv)
+    except ErrorExitException as error:
+        # BatchHelper.runCli: the message alone on stderr, then
+        # System.exit(errorCode).
+        sys.stdout.flush()
+        print(error, file=sys.stderr)
+        sys.exit(error.error_code)
     finally:
         gc.freeze()

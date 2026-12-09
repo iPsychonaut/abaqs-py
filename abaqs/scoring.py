@@ -93,6 +93,20 @@ log = logging.getLogger(__name__)
 VERSION = '1.0'
 UPSTREAM_PARITY_COMMIT = 'cbfe3c3b9d0f778df0b2bdb61149f4a31bf46ad1'
 
+
+class ErrorExitException(RuntimeError):
+    """Port of org.mycocosm.framework.cli.ErrorExitException.
+
+    Upstream raises it where the program ends with a message for the user:
+    no scaffolds, a failed BUSCO or InterProScan run, no BUSCO output file.
+    The command line prints the message alone on stderr and ends with
+    ``error_code``. Upstream calls ``System.exit(-1)``, which the shell
+    sees as 255. Every other exception ends the program with a traceback
+    and the status 1, as an uncaught Java exception does.
+    """
+
+    error_code = 255
+
 # ---------------------------------------------------------------------------
 # Defaults (mirror the upstream ABAQS constants)
 # ---------------------------------------------------------------------------
@@ -1111,10 +1125,11 @@ _MASKER_IDS = {
 
 
 def _resolve_masker(name: str) -> str:
+    """MaskerFunction.of. The message is the upstream one, typo included."""
     try:
         return _MASKER_IDS[name]
     except KeyError:
-        raise ValueError(f"Illegal masker function name:'{name}', accepted values "
+        raise ValueError(f"Illegal masker function name:'{name}', accepted valuse "
                          f"are 'to_lower_case','to_n'") from None
 
 
@@ -2123,7 +2138,7 @@ def _run_external(command: List[str], cwd: str, what: str) -> None:
     sys.stderr.flush()
     result = subprocess.run(command, cwd=cwd, stdin=subprocess.DEVNULL)
     if result.returncode != 0:
-        raise RuntimeError(f"{what} analisys failed, rc={result.returncode}")
+        raise ErrorExitException(f"{what} analisys failed, rc={result.returncode}")
 
 
 def _run_busco_command(busco_command: str, working_dir: str,
@@ -2151,7 +2166,7 @@ def _run_busco_command(busco_command: str, working_dir: str,
         if busco_output.is_dir() else []
     log.info("Computing BUSCO completed")
     if not accepted:
-        raise RuntimeError("No BUSCO output file produced")
+        raise ErrorExitException("No BUSCO output file produced")
     found = _java_resolve(busco_output_text, accepted[0].name)
     log.info("Found BUSCO output file: '%s'", found)
     return BuscoData.of_file(found)
@@ -2390,8 +2405,8 @@ def compute_abaqs(
     if input_scaffolds_fasta:
         gff = gff.replace_scaffolds(_load_scaffolds_fasta(input_scaffolds_fasta))
     elif not gff.has_scaffolds():
-        raise ValueError("You need to provide ether path to scaffolds fasta or GFF file "
-                         "with #FASTA record")
+        raise ErrorExitException("You need to provide ether path to scaffolds fasta or "
+                                 "GFF file with #FASTA record")
     _validate_scaffolds(gff)
 
     # ---- Mappers ----
@@ -2523,8 +2538,11 @@ def compute_abaqs(
             gff_id_mapper, te_domains, suspected_te_domains,
             no_domain_cds_masked_cutoff, suspected_domain_masked_cutoff, verbose)
     if verbose:
+        # Upstream prints the size of the first-pass map here
+        # (geneRecords.size(), ABAQS.java line 388), not that of the
+        # filtered one. The line follows upstream.
         log.info("Total collected %s mRNA records for analisys after filtering",
-                 f"{len(filtered_gene_records):,}")
+                 f"{len(gene_records):,}")
     log.info("***** Second pass (after filtering) *****")
     after, _isoforms_after = _do_pass(
         second_pass_gff, filtered_gene_records, reference_dist, busco, isoforms_min_overlap,

@@ -28,19 +28,23 @@ RECORDER = r"""#!/usr/bin/env bash
 set -euo pipefail
 kind="$1"; shift
 { echo "pwd: $PWD"; echo "args: $*"; echo "stdin bytes: $(wc -c < /dev/stdin)"; } > "$REC_DIR/$kind.txt"
-input=""; output=""; name=""
+input=""; output=""; name=""; out_path="$PWD"
 args=("$@")
 for ((i = 0; i < ${#args[@]}; i++)); do
   case "${args[$i]}" in
     --input|--in) input="${args[$((i + 1))]}" ;;
     --outfile) output="${args[$((i + 1))]}" ;;
     --out) name="${args[$((i + 1))]}" ;;
+    --out_path) out_path="${args[$((i + 1))]}" ;;
   esac
 done
 echo "tool $kind says hello on stdout"
 if [ "$kind" = busco ]; then
-  mkdir -p "$name"
-  cp "$DATA/short_summary.specific.synth_odb10.synth1.txt" "$name/short_summary.specific.synth_odb10.$name.txt"
+  # BUSCO 5 writes to os.path.join(os.path.abspath(out_path), out).
+  case "$out_path" in /*) ;; *) out_path="$PWD/$out_path" ;; esac
+  mkdir -p "$out_path/$name"
+  cp "$DATA/short_summary.specific.synth_odb10.synth1.txt" \
+     "$out_path/$name/short_summary.specific.synth_odb10.$name.txt"
 else
   awk 'NR == FNR { if (substr($0, 1, 1) == ">") { split(substr($0, 2), f, " "); ids[f[1]] = 1 } next } ($1 in ids)' \
       "$input" "$DATA/synth1.interpro.tsv" > "$output"
@@ -105,8 +109,16 @@ def _run(tmp_path, extra, tmpdir=None, interpro=True):
 
 
 def test_default_without_tmpdir_is_the_current_directory(tmp_path):
+    # The working directory is ".", a relative path. InterProScan works with
+    # it. BUSCO is started in ./busco and gets "--out_path ./busco", which
+    # it reads from the folder it runs in, so its result lands in
+    # ./busco/busco/busco-output while the program reads ./busco/busco-output.
+    # Upstream stops in the same way (PARITY_REPORT.md, section 8).
     proc, seen, run = _run(tmp_path, [])
-    assert proc.returncode == 0, proc.stderr[-2000:]
+    assert proc.returncode == 255
+    assert proc.stderr.splitlines()[-1] == "No BUSCO output file produced"
+    assert (run / "busco/busco/busco-output/short_summary.specific.synth_odb10.busco-output.txt").exists()
+    assert not (run / "busco/busco-output").exists()
     assert seen["busco"] == [
         f"pwd: {run}/busco",
         f"args: --mode prot --in {run}/./busco/busco-proteins.fasta --out_path ./busco --out busco-output --force",
@@ -119,11 +131,9 @@ def test_default_without_tmpdir_is_the_current_directory(tmp_path):
     assert (f"Computing BUSCO using command line 'bash {tmp_path}/rec.sh busco --mode prot --in "
             f"{run}/./busco/busco-proteins.fasta --out_path ./busco --out busco-output --force' "
             "in directory: './busco'") in proc.stderr
-    assert (f"Found BUSCO output file: '{run}/./busco/busco-output/"
-            "short_summary.specific.synth_odb10.busco-output.txt'") in proc.stderr
     # the tools write to the output stream of abaqs
     assert proc.stdout.count("says hello on stdout") == 2
-    assert (run / "result.tsv").read_text().count("ABAQS score") == 2
+    assert not (run / "result.tsv").exists()
 
 
 def test_default_with_tmpdir_is_tmpdir(tmp_path):
@@ -141,6 +151,9 @@ def test_default_with_tmpdir_is_tmpdir(tmp_path):
         f"--input {tmpdir}/interpro/interpro-proteins.fasta --outfile {tmpdir}/interpro/interpro-domains.tsv",
         "stdin bytes: 0"]
     assert not (run / "busco").exists() and not (run / "interpro").exists()
+    assert (f"Found BUSCO output file: '{tmpdir}/busco/busco-output/"
+            "short_summary.specific.synth_odb10.busco-output.txt'") in proc.stderr
+    assert (run / "result.tsv").read_text().count("ABAQS score") == 2
 
 
 def test_working_dir_option_wins_over_tmpdir(tmp_path):
@@ -150,9 +163,11 @@ def test_working_dir_option_wins_over_tmpdir(tmp_path):
     assert seen["interpro"][0] == f"pwd: {tmp_path}/given"
 
 
-def test_relative_working_dir_busco(tmp_path):
+def test_relative_working_dir_busco_fails_as_upstream(tmp_path):
     proc, seen, run = _run(tmp_path, ["-wd", "rel//sub/"], interpro=False)
-    assert proc.returncode == 0, proc.stderr[-2000:]
+    assert proc.returncode == 255
+    assert proc.stderr.splitlines()[-1] == "No BUSCO output file produced"
+    assert (run / "rel/sub/busco/rel/sub/busco/busco-output").is_dir()
     assert seen["busco"] == [
         f"pwd: {run}/rel/sub/busco",
         f"args: --mode prot --in {run}/rel/sub/busco/busco-proteins.fasta --out_path rel/sub/busco "
@@ -166,9 +181,9 @@ def test_relative_working_dir_interpro_fails_as_upstream(tmp_path):
     # to the folder abaqs runs in, so it does not find its input. Upstream
     # stops with the same message.
     proc, seen, run = _run(tmp_path, ["-wd", "rel/sub"])
-    assert proc.returncode != 0
+    assert proc.returncode == 255
     assert seen["interpro"][:2] == [
         f"pwd: {run}/rel/sub",
         "args: --applications Pfam --formats TSV --tempdir rel/sub/interpro "
         "--input rel/sub/interpro/interpro-proteins.fasta --outfile rel/sub/interpro/interpro-domains.tsv"]
-    assert "Interpro analisys failed, rc=1" in proc.stderr
+    assert proc.stderr.splitlines()[-1] == "Interpro analisys failed, rc=1"
