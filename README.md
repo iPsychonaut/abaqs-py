@@ -301,7 +301,11 @@ The BUSCO factors come from the first of these that is given:
 1. `-ib "C:..%[S:..%,D:..%],F:..%,M:..%,n:758"`, a BUSCO summary string.
 2. `-ibf FILE`, a BUSCO `short_summary*.txt`. A file named `summary.txt`, or with
    `compleasm` in its name, is read as compleasm output (a Python extension).
-3. `-bcl COMMAND`, which runs BUSCO in protein mode on the proteins.
+3. `-bcl COMMAND`, which runs BUSCO in protein mode on the proteins. Give an absolute
+   working directory with it (`-wd /abs/path`, or `TMPDIR` set to an absolute path). With a
+   relative one, which includes the default `.` when `TMPDIR` is not set, BUSCO writes its
+   result where the program does not look and the run stops with "No BUSCO output file
+   produced". Upstream `cbfe3c3` does the same.
 4. With `--busco-auto-run` only: output found beside the `-is` file in
    `<basename>_<lineage>_compleasm/summary.txt` or
    `<basename>_<lineage>_busco/short_summary*.txt`; otherwise a run of **compleasm** on the

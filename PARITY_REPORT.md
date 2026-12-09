@@ -305,6 +305,22 @@ Checks:
   setups with the values the jar gave.
 - 433 tests passed with this commit.
 
+Correction, 2026-12-09. The recording tool of these six setups wrote its
+BUSCO result into the folder it was started in and did not read
+`--out_path`. BUSCO 5 writes to `os.path.join(os.path.abspath(out_path),
+out)` (`BuscoConfig.py`, `_expand_all_paths` and `_check_no_previous_run`
+of BUSCO 5.0.0), so a relative `--out_path` is read from the folder BUSCO
+runs in, which since `cbfe3c3` is `<wd>/busco`. The six setups were run
+again with a tool that places its result in that way. The jar and the port
+still agree in all six, but only two finish: an absolute `-wd`, and no
+`-wd` with `TMPDIR` set to an absolute path. With no `-wd` and `TMPDIR`
+unset, with `-wd ./` and with a relative `-wd`, the result lands in
+`<wd>/busco/<wd>/busco/busco-output` and both programs stop with "No
+BUSCO output file produced" (status 255). The stand-in of the golden case
+(`fake_busco.sh`) and the tool of `tests/test_external_commands.py` now
+place their result as BUSCO does; the golden files did not change (that
+case passes an absolute `-wd`). Section 8 has the finding.
+
 Not done: Target B on the six real genomes was run against the jar of
 `3059a80` and is not repeated against a jar of `cbfe3c3`. Those runs pass
 `-id` and `-ibf` or `-ib`; the working directory is read only by the two
@@ -916,15 +932,22 @@ for an upstream report. Others:
   input. It works when the command changes into `$[working-dir]`, as the
   docker example in the source does. Upstream changed this in `cbfe3c3`
   (section 3): the tool now runs in `<wd>/busco` and gets an absolute `--in`.
-- Since `cbfe3c3`, a relative `-wd` does not work with either tool.
-  InterProScan is started in `<wd>` and gets `--input`, `--outfile` and
-  `--tempdir` relative to the folder the program runs in, so it looks for
-  `<wd>/<wd>/interpro/...`; with a stand-in tool both programs stop with
-  "Interpro analisys failed". BUSCO is started in `<wd>/busco` and gets
-  `--out_path <wd>/busco` as given, which from there names
-  `<wd>/busco/<wd>/busco`, while the result is read from
-  `<wd>/busco/busco-output`. The BUSCO case follows from the arguments; it
-  is not run with a real BUSCO. An absolute `-wd`, or none, works.
+- Since `cbfe3c3`, the two external commands need an absolute working
+  directory. BUSCO is started in `<wd>/busco` and gets `--out_path
+  <wd>/busco` as given. BUSCO reads a relative `--out_path` from the
+  folder it runs in, so it writes to `<wd>/busco/<wd>/busco/busco-output`,
+  while the program reads `<wd>/busco/busco-output` and stops with "No
+  BUSCO output file produced". This includes the default: without `-wd`
+  and with `TMPDIR` unset the working directory is `.`, and `-bcl` fails
+  after BUSCO has finished. InterProScan is started in `<wd>` and gets
+  `--input`, `--outfile` and `--tempdir` relative to the folder the
+  program runs in, so with a relative `-wd` other than `.` it looks for
+  `<wd>/<wd>/interpro/...` and both programs stop with "Interpro analisys
+  failed"; with `.` it works. An absolute `-wd`, or `TMPDIR` set to an
+  absolute path, works with both. Shown with stand-in tools, the BUSCO
+  one placing its result as the BUSCO 5.0.0 source does; not run with a
+  real BUSCO or InterProScan. Corrected on 2026-12-09: this item said
+  before that a run without `-wd` works.
 - The upstream README gives NaN as the default of `-sdc`; the code uses 0.90.
 - The paper describes a 50% masking threshold for suspected-only proteins and
   does not describe the 20% no-domain rule. `gff3_cutoffs_paper` records the
