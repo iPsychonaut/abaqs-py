@@ -30,6 +30,7 @@ from __future__ import annotations
 import functools
 import logging
 import random
+import time
 from dataclasses import dataclass
 from typing import Callable, Dict, List, Optional
 
@@ -38,6 +39,9 @@ from abaqs.sequence import (
 )
 
 logger = logging.getLogger(__name__)
+
+# Upstream: PeriodicActivity(Duration.ofSeconds(15), ...) in the overlap mapping.
+_PROGRESS_INTERVAL_SECONDS = 15.0
 
 
 # ---------------------------------------------------------------------------
@@ -344,10 +348,18 @@ class FeatureTrack:
         track_a: 'FeatureTrack',
         track_b: 'FeatureTrack',
         best_pair_comparator: Callable[[FeaturePair, FeaturePair], int],
+        report_progress: Optional[Callable[[int, int, int], None]] = None,
     ) -> TrackToTrackMapping:
         """Bidirectional greedy overlap mapping with displacement.
 
         Mirrors FeatureTrack.mapTwoTracksByPositionOverlap().
+
+        ``report_progress`` stands for the logger that upstream passes in
+        verbose runs. It is called with the number of processed features,
+        the number of features of track A and the number of mapped pairs:
+        when more than 15 seconds have passed since the last call, and once
+        at the end. The first number includes features that were taken up
+        again after a displacement, so it can be higher than the second.
 
         ``best_pair_comparator(p1, p2)`` should return < 0 when p1 is
         "preferred" over p2 (i.e. should survive a displacement contest).
@@ -357,6 +369,10 @@ class FeatureTrack:
         mapped_pairs:          Dict[int, FeaturePair] = {}  # id(feat_b) → pair
         side_a_list:           List[Feature]           = list(track_a.features)
 
+        total = len(side_a_list)
+        processed = 0
+        last_report = time.monotonic()
+
         while side_a_list:
             next_reconsider: List[Feature] = []
             for feat_a in side_a_list:
@@ -365,7 +381,14 @@ class FeatureTrack:
                 )
                 if pair is not None:
                     mapped_pairs[id(pair.b)] = pair
+                if report_progress is not None:
+                    processed += 1
+                    if time.monotonic() - last_report > _PROGRESS_INTERVAL_SECONDS:
+                        report_progress(processed, total, len(mapped_pairs))
+                        last_report = time.monotonic()
             side_a_list = next_reconsider
+        if report_progress is not None:
+            report_progress(processed, total, len(mapped_pairs))
 
         all_pairs  = list(mapped_pairs.values())
         mapped_a   = {id(p.a) for p in all_pairs}

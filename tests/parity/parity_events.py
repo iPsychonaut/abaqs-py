@@ -19,6 +19,15 @@ ISOFORM_RE = re.compile(r"Isoform: \[(.+?)\]:((?:\[.+?\])?(?::\[.+?\])*) ")
 
 Event = Tuple[int, str, str, str]   # (pass, kind, id, detail)
 
+# One log line of either tool: level, date, time, logger name, thread id, message.
+LOG_LINE_RE = re.compile(r"^([A-Z]+)\|\d{4}-\d\d-\d\d\|\d\d:\d\d:\d\d\.\d{3}\|ABAQS\|\d+\|(.*)$")
+RUNTIME_RE = re.compile(r"^(?:Java|Python) (Runtime|VM|Vendor|Memory): .*$")
+PROCESSED_RE = re.compile(r"^Processed [\d,]+\((?:[\d.]+|NaN)%\) features, ")
+DONE_RE = re.compile(r"^All done, time:PT[0-9HM.]+S?$")
+TYPE_COUNT_RE = re.compile(r"^INFO\|[^\t|]+:\t([\d,]+)$")
+REMOVED_RE = re.compile(r"^INFO\|mRNA id:'(.*)' is isoform, will be removed$")
+ISOFORM_GROUP_RE = re.compile(r"^INFO\|Isoform: \[(.+?)\]:((?:\[.+?\])?(?::\[.+?\])*) ")
+
 
 def read_bytes_maybe_gz(path: Path) -> bytes:
     """Content of ``path``, or of ``path`` + ``.gz`` when only that exists."""
@@ -52,6 +61,113 @@ def parse_java_log(text: str) -> List[Event]:
             rest = sorted(x for x in re.findall(r"\[(.+?)\]", m.group(2)))
             events.append((current, "isoform", m.group(1), ",".join(rest)))
     return sorted(set(events))
+
+
+def log_messages(text: str, replacements: Dict[str, str]) -> List[str]:
+    """The log of a run as ``LEVEL|message`` lines, without what changes
+    from run to run. Works for both tools.
+
+    Left out or replaced: date and time; the texts in ``replacements``
+    (folders of the run); the four lines on the JVM or the interpreter,
+    which keep their place and kind only; the run time in the last line;
+    the count and the share in "Processed ... features", which upstream
+    takes from an order of identity hashes. A line that is not a log line
+    is kept with the level ``RAW``, so it shows in a comparison.
+    """
+    out: List[str] = []
+    for line in text.splitlines():
+        m = LOG_LINE_RE.match(line)
+        level, message = (m.group(1), m.group(2)) if m else ("RAW", line)
+        for old, new in replacements.items():
+            message = message.replace(old, new)
+        message = RUNTIME_RE.sub(r"<runtime> \1", message)
+        message = PROCESSED_RE.sub("Processed <count> features, ", message)
+        message = DONE_RE.sub("All done, time:<time>", message)
+        out.append(f"{level}|{message}")
+    return out
+
+
+def _java_string_hash(text: str) -> int:
+    h = 0
+    data = text.encode("utf-16-be")
+    for i in range(0, len(data), 2):
+        h = (31 * h + ((data[i] << 8) | data[i + 1])) & 0xFFFFFFFF
+    return h
+
+
+def _result_map_bucket(mrna_id: str, entries: int) -> int:
+    """Bucket of a GeneRecord in a default java.util.HashMap with ``entries`` entries."""
+    h = (31 + ((31 + _java_string_hash(mrna_id)) & 0xFFFFFFFF)) & 0xFFFFFFFF
+    capacity = 16
+    while entries > 0.75 * capacity:
+        capacity *= 2
+    return (h ^ (h >> 16)) & (capacity - 1)
+
+
+def comparable_log(lines: List[str]) -> List[str]:
+    """``log_messages`` output in an order that can be compared between
+    two runs, of one tool or of both.
+
+    Upstream leaves two orders open, and they change from one JVM run to
+    the next:
+      - record types with equal counts in the two lists of counts by type;
+        such lines are sorted here;
+      - isoform groups whose longest records share a bucket of the result
+        map, in the lines "is isoform, will be removed". Here the groups
+        of one bucket are sorted by the id of the longest record. The
+        order of the buckets and the order inside a group stay as logged,
+        and a bucket order that does not rise raises an AssertionError.
+    """
+    longest_of: Dict[str, str] = {}
+    groups = 0
+    for line in lines:
+        if PASS_RE.search(line) and "Second" in line:
+            break
+        m = ISOFORM_GROUP_RE.match(line)
+        if m:
+            groups += 1
+            for other in re.findall(r"\[(.+?)\]", m.group(2)):
+                longest_of[other] = m.group(1)
+
+    out: List[str] = []
+    i = 0
+    while i < len(lines):
+        m = TYPE_COUNT_RE.match(lines[i])
+        if m:
+            j = i
+            while j < len(lines) and (n := TYPE_COUNT_RE.match(lines[j])) and n.group(1) == m.group(1):
+                j += 1
+            out.extend(sorted(lines[i:j]))
+            i = j
+            continue
+        if REMOVED_RE.match(lines[i]):
+            runs: List[Tuple[int, str, List[str]]] = []      # bucket, longest id, lines
+            while i < len(lines) and (n := REMOVED_RE.match(lines[i])):
+                longest = longest_of[n.group(1)]
+                if not runs or runs[-1][1] != longest:
+                    runs.append((_result_map_bucket(longest, groups), longest, []))
+                runs[-1][2].append(lines[i])
+                i += 1
+            buckets = [bucket for bucket, _longest, _lines in runs]
+            assert buckets == sorted(buckets), f"isoform groups are not in bucket order: {runs}"
+            for _bucket, _longest, group_lines in sorted(runs, key=lambda run: run[:2]):
+                out.extend(group_lines)
+            continue
+        out.append(lines[i])
+        i += 1
+    return out
+
+
+def write_log(lines: List[str], path: Path) -> None:
+    """Store ``log_messages`` output, gzipped without a time stamp."""
+    with open(path, "wb") as raw:
+        with gzip.GzipFile(filename="", mode="wb", fileobj=raw, mtime=0) as gz:
+            gz.write(("\n".join(lines) + "\n").encode("utf-8"))
+
+
+def read_log(path: Path) -> List[str]:
+    with gzip.open(path, "rt", encoding="utf-8") as fh:
+        return fh.read().splitlines()
 
 
 def write_events(events: List[Event], path: Path) -> None:

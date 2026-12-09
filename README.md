@@ -153,8 +153,21 @@ BUSCO complete factor:	1.0000
 ABAQS score:	0.4450
 ```
 
-Log lines go to stderr. With `-v` the log lists every model called a transposable element,
-every incomplete model and every isoform group.
+Log lines go to stderr, in the layout of upstream: level, date, time, logger name, thread id
+and message, separated by `|`.
+
+```
+INFO|2026-12-09|16:09:22.298|ABAQS|1|Starting ABAQS version '1.0'
+WARNING|2026-12-09|16:09:22.301|ABAQS|1|Ignored unrecognized GFF/GTF record: '###'
+INFO|2026-12-09|16:09:22.371|ABAQS|1|All done, time:PT0.073256143S
+```
+
+The log has the lines of the upstream log, in the same order: one warning for every annotation
+line that is ignored (comments, `###`), the record counts by type, the proteins written with
+`-op` that do not look like protein sequences (a stop codon inside, for example), and the run
+time. With `-v` it also lists every model called a transposable element, every incomplete
+model, every isoform group and the progress of the isoform mapping. Level names are those of
+Java (`SEVERE` for an error).
 
 ### Exit status
 
@@ -182,6 +195,10 @@ print_result(result)
 `compute_abaqs` raises `abaqs.scoring.ErrorExitException` in the cases where the command ends
 with the status 255 and a message. `abaqs.__version__` is the package version; `abaqs --version`
 also names the upstream commit the port follows.
+
+The functions log through the `logging` module (loggers `abaqs.scoring`, `abaqs.sequence`) and
+set no handler. The upstream line layout is `abaqs.cli.JavaLogFormatter`, which the command
+installs; the line "All done, time:..." is written by the command, not by `compute_abaqs`.
 
 ---
 
@@ -324,9 +341,13 @@ Default behaviour follows upstream `cbfe3c3`, including behaviour that looks uni
 (an internal stop codon does not make a model incomplete; `-ib` values without `%` are divided
 by 100; `TO_DOT` behaves like `TO_N`). The differences are:
 
-- Log lines go to stderr; upstream writes them to stdout. Upstream also writes some log lines
-  that this port does not (counts of records by type, ignored comment lines, progress of the
-  isoform mapping, proteins with a stop codon inside, the run time).
+- Log lines go to stderr; upstream writes them to stdout. Layout, level names and messages
+  are those of upstream, line for line, with these exceptions: the four lines on the Java
+  runtime that upstream writes with `-v` are four lines on the Python interpreter here
+  (`Python Runtime: ...`); in "Processed N(P%) features" the count N can differ by a few
+  features; record types with equal counts and some of the lines "is isoform, will be removed"
+  can come in another order. The last three depend on JVM identity hash codes in upstream and
+  change from one upstream run to the next.
 - `-h`, `--help` and `--version` exist only here. On a command line error the usage and the
   message are those of argparse, on stderr; the exit status is 255 as in upstream.
 - Without `-id` and `-icl` this port continues with no domains; upstream stops with an error.

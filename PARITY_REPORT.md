@@ -41,6 +41,10 @@ built from it (section 3); exit status and error output matched to
 upstream (section 3, Exit status and error output); the statement about
 log lines corrected and one log line matched to upstream (sections 5
 and 7); package version raised to 2.0.0.
+Updated 2026-12-09, after release 2.0.0: the six kinds of log lines that
+only upstream wrote are ported, the log has upstream's line layout and
+level names, and the log of every golden case is compared line by line
+(section 7, Log lines; section 10, item 9). No output file changes.
 
 ## 1. Status
 
@@ -879,7 +883,7 @@ how many of its transcripts tie, not on its size alone.
 |---|---|---|
 | No `-id` and no `-icl`: Java stops with a NullPointerException in `loadOrComputePfamDomains`. abaqs-py continues with no domains and logs a warning. | on | Java gives no result to match. Kept from the earlier port. |
 | Gene record without protein, isoform candidate that is not a gene record, CDS outside the scaffold, missing scaffold, phase `.` on the first CDS: Java stops with an exception. abaqs-py raises `ValueError` and names the record. | on | Same outcome (no result), clearer message. |
-| Log lines go to stderr; Java writes them to stdout. A line that both programs write has the same text after the prefix. Java writes lines that abaqs-py does not (below the table). | on | Keeps stdout for the result table. |
+| Log lines go to stderr; Java writes them to stdout. Layout, level names and messages are those of upstream, line for line, with the exceptions listed below the table (Log lines). | on | Keeps stdout for the result table. |
 | `-h`, `--help` and `--version`. Upstream has none of them and ends with 255 on `-h`. | on | Usual for a Python command. |
 | Command line error: argparse usage and message, both on stderr. Upstream prints "Error parsing command line: ..." on stderr and its option table on stdout. The exit status is 255 in both. | on | Keeps stdout for the result table. |
 | `-mg` also accepts a bare attribute name (`-mg proteinId`). | accepted | Old abaqs-py syntax. Java rejects it. |
@@ -890,27 +894,86 @@ how many of its transcripts tie, not on its size alone.
 | `--fix-isoform-ties`: among isoforms of equal protein length the lowest mRNA id is kept (numeric parts compared as numbers). | off | Tie-break that does not depend on Java hash order (section 6). The groups are the same; the kept member can differ. `tests/test_fix_flags.py`. |
 | `--shuffle-seed`: diagnostic for order dependence. | off | Section 6. |
 
-Log lines, corrected on 2026-12-09. Earlier versions of this table said
-that the message text is the same. That holds for the lines both programs
-write, not for the log as a whole. Measured on the fixture with
-`-v -vo -op -og` and the jar of `cbfe3c3`: upstream writes 324 log lines,
-abaqs-py 255. The 69 lines that only upstream writes are of six kinds:
+### Log lines
 
-| Lines only upstream writes | Count on the fixture | Source |
+State before 2026-12-09 (release 2.0.0). Measured on the fixture with
+`-v -vo -op -og` and the jar of `cbfe3c3`: upstream wrote 324 log lines,
+abaqs-py 255. The 69 lines that only upstream wrote were of six kinds:
+
+| Lines only upstream wrote | Count on the fixture | Source |
 |---|---|---|
-| Java runtime, VM, vendor and memory | 4 | logging set-up |
-| "Ignored unrecognized GFF/GTF record: '...'" for each comment line that is not a directive | 2 | `GFF3Data.java` line 58 |
+| Java runtime, VM, vendor and memory (with `-v`) | 4 | `ABAQS.java` line 1183 (`showJava`) |
+| "Ignored unrecognized GFF/GTF record: '...'" for each empty line and each comment line that is not a directive | 2 | `GFF3Data.java` line 58 |
 | "Top records counts by type", "All records counts by type" and one line per type | 13 | `ABAQS.java` lines 296 and 300 |
-| "Processed N(P%) features, mapped: N" | 4 | `FeatureTrack.java` line 58 |
-| "Potentially invalid protein sequence", then the FASTA header and the sequence, for each protein with a stop codon inside when proteins are written (`-op`, `-bcl`, `-icl`) | 45 | `ABAQS.java` line 1171 |
+| "Processed N(P%) features, mapped: N" (with `-v`) | 4 | `FeatureTrack.java` line 58 |
+| "Potentially invalid protein sequence", then the FASTA header and the sequence, for each protein that is not made of amino acid letters with at most one stop at the end, when proteins are written (`-op`, `-bcl`, `-icl`) | 45 | `ABAQS.java` line 1171 |
 | "All done, time:..." | 1 | `ABAQS.java` line 457 |
 
-The other 255 lines are the same in both programs as a set. Their order
-is the same except for the 20 lines "mRNA id:'...' is isoform, will be
-removed", which upstream writes in the iteration order of a hash set.
+The other 255 lines were the same in both programs as a set, in the same
+order except for the 20 lines "mRNA id:'...' is isoform, will be
+removed". The prefix of a line had another layout (one field for date
+and time, `ERROR` where Java writes `SEVERE`).
+
+Ported on 2026-12-09 (after release 2.0.0). abaqs-py now writes all six
+kinds, in the same place, with the same level and text, and its lines
+have upstream's layout: `INFO|2026-12-09|05:16:24.495|ABAQS|1|message`.
+On the same fixture run both programs write 324 lines. What still
+differs, and why:
+
+| Difference | Reason |
+|---|---|
+| The four runtime lines describe the Python interpreter ("Python Runtime: CPython 3.13.18 (...)", "Python VM: ...", "Python Vendor: N/S", "Python Memory: UNLIMITED" or the address space limit in MiB). | There is no JVM. "N/S" is upstream's text for a property that is not set. |
+| Date, time and the run time in the last line. | Run dependent in both programs. |
+| "Processed N(P%) features": N and P can differ by a few features (82 against 81 on the fixture). N counts features that are taken up again after a displacement, and how often that happens depends on the iteration order of a `HashSet` with identity hash codes (section 6). Upstream gives 81, 82 or 83 for the same input in different runs. The number of mapped pairs is the same. | Undefined in upstream. |
+| Record types with equal counts in the two lists of counts by type. Upstream groups by a `HashMap` keyed by an enum, whose hash is the identity hash; the order of such types changes with the command line. abaqs-py lists them in the order of `Gff3Type`. | Undefined in upstream. |
+| Lines "mRNA id:'...' is isoform, will be removed": the groups whose longest records share a bucket of upstream's result map (`HashMap<GeneRecord, Set<GeneRecord>>`). Their order follows the insertion order, which goes back to the order of the mapped pairs, an identity hash order. abaqs-py reproduces the order of the buckets and the order inside each group; inside one bucket the groups can be swapped. On the fixture upstream itself gives three different orders over the 21 argument sets. | Undefined in upstream. |
+| A line with fewer than eight columns and a known record type: upstream stops with an exception, abaqs-py drops the line and now logs it as ignored. | Deviation kept from the earlier port. |
+
+Checks:
+
+- Fixture, `-v -vo -op -og`: 324 lines in both logs; 317 are equal at
+  the same position after date, time, runtime text, run time and the
+  count of processed features are left out; the other 7 are type lines
+  with equal counts (3) and isoform lines of groups in one bucket (4).
+- Golden cases: the upstream log of each of the 21 argument sets is
+  stored (`log.txt.gz`) and `tests/test_parity_goldens.py` compares the
+  log of abaqs-py with it line by line. The two undefined orders are
+  compared as `parity_events.comparable_log` describes: types with
+  equal counts sorted, groups of one bucket sorted, and a check that the
+  buckets come in rising order. All 21 pass. Without `-v` the logs of
+  the 21 argument sets are equal line by line (run once by hand).
+- Neurospora crassa (Ensembl, section 12): 21,588 lines in both logs
+  with `-v -op`, equal under the same comparison; 1,063 isoform lines,
+  of which 127 stand at another position (groups in one bucket).
+- Drosophila melanogaster (Ensembl): the first 81,967 lines of both
+  logs, everything before isoform detection, are equal at the same
+  position. After that the isoform result itself differs between the
+  programs for this genome (section 6), so the lines differ too.
+- No output file changes: result table, filtered annotation, bins and
+  computations of abaqs-py are byte-identical before and after the
+  change on Neurospora, Drosophila and the large synthetic input.
+
+Cost. Upstream writes one warning for every `###` line of a GFF3 file,
+so abaqs-py now does too: 16,962 more lines on the Ensembl Drosophila
+file, 1,366 more on Neurospora. Together with the count by type, which
+walks the record tree once, this adds run time. Development container,
+medians of five runs taken in turns, code before and after the change,
+without `-v`:
+
+| Input | Before, s | After, s | Log lines before | Log lines after |
+|---|---|---|---|---|
+| Neurospora | 1.47 (1.37 to 1.54) | 1.50 (1.48 to 1.61) | 1,366 | 2,732 |
+| Drosophila | 6.44 (5.97 to 6.60) | 6.74 (6.59 to 6.94) | 16,964 | 33,926 |
+| Large synthetic input | 13.01 (11.97 to 13.25) | 13.01 (12.75 to 13.14) | 12,078 | 24,156 |
+
+With `-v` on Drosophila, three runs: 8.63 s (8.04 to 8.83) before, 8.95 s
+(8.59 to 9.23) after. The Java hash order of the isoform groups is
+computed with `-v` only; without `-v` nothing reads that order. The
+timing on the six JGI genomes (section 12) is not repeated with this
+code.
+
 The comparison tools read the decisions from the log (TE, incomplete,
-isoform groups) and compare them as sets, so none of this changes a
-parity result. The six kinds are not ported (section 10, item 9).
+isoform groups) and compare them as sets, as before.
 
 Public API changes: `compute_abaqs` returns `ABAQSResult` with `.before` and
 `.after` (`ABAQSPassResult`); `print_result` writes the two-block table;
@@ -976,7 +1039,7 @@ for an upstream report. Others:
 python3 -m pytest tests -q
 ```
 
-461 tests pass, none is skipped. No Java needed.
+522 tests pass, none is skipped. No Java needed.
 
 Line coverage of `abaqs/` (section 12):
 
@@ -1123,10 +1186,11 @@ python3 -m pytest tests/test_published_tables.py -q
    (the commit does not touch the code those runs reach). Closed
    2026-12-09: the exit status and the form of the error output follow
    upstream (section 3, Exit status and error output).
-9. Six kinds of log lines that upstream writes are not written by
-   abaqs-py, and the lines "is isoform, will be removed" come in another
-   order (section 7, below the table). No output file and no comparison
-   depends on them.
+9. Closed 2026-12-09: the six kinds of log lines that only upstream
+   wrote are ported, and the lines "is isoform, will be removed" follow
+   upstream's order where upstream defines one (section 7, Log lines).
+   What cannot be matched is listed there: three orders or counts that
+   depend on JVM identity hash codes, and the runtime lines.
 
 ## 11. Target C: comparison with Table S1
 
@@ -1470,17 +1534,17 @@ own requirements (README, Installation).
 
 ### Test coverage
 
-461 tests. Line coverage of `abaqs/`: 92 % (2,559 statements, 195 not run).
+522 tests. Line coverage of `abaqs/`: 93 % (2,647 statements, 198 not run).
 Before the optimisation tests were added it was 77 % with 301 tests; the
 new tests run the command line in process on every golden argument set.
 
 | Module | Statements | Not run | Coverage |
 |---|---|---|---|
 | `abaqs/__init__.py` | 1 | 0 | 100 % |
-| `abaqs/cli.py` | 84 | 3 | 96 % |
-| `abaqs/features.py` | 198 | 16 | 92 % |
-| `abaqs/scoring.py` | 1,409 | 123 | 91 % |
-| `abaqs/sequence.py` | 864 | 50 | 94 % |
+| `abaqs/cli.py` | 113 | 4 | 96 % |
+| `abaqs/features.py` | 210 | 16 | 92 % |
+| `abaqs/scoring.py` | 1,453 | 125 | 91 % |
+| `abaqs/sequence.py` | 867 | 50 | 94 % |
 | `abaqs/__main__.py` | 3 | 3 | 0 % |
 
 `abaqs/__main__.py` and `abaqs.cli.run` are run by the tests only in child

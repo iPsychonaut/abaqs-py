@@ -11,6 +11,12 @@ with the same arguments and compares:
   events             TE mRNA ids, incomplete mRNA ids and isoform groups
                      parsed from the verbose log, per pass
   retained mRNA ids  from the -og output
+  log lines          every line of the -v log: level and message, in order.
+                     Left out is what changes from run to run (date, time,
+                     run time, the lines on the JVM or the interpreter, the
+                     count of processed features); two orders that upstream
+                     leaves to identity hashes are compared as
+                     ``parity_events.comparable_log`` describes
 
   extra files        SHA-256 of further output files of some cases (proteins
                      written with -op; the FASTA files handed to the
@@ -92,6 +98,15 @@ def test_events_are_identical(case_run):
     expected = pe.read_events(EXPECTED / name / "events.tsv")
     actual = pe.parse_java_log(proc.stdout + proc.stderr)
     assert actual == expected
+
+
+def test_log_lines_are_identical(case_run):
+    name, tmp_path, proc, _ext = case_run
+    expected = pe.read_log(EXPECTED / name / "log.txt.gz")
+    actual = pe.log_messages(proc.stderr, {str(tmp_path): "{tmp}", str(FIXTURES / "tools"): "{tools}"})
+    assert [line for line in actual if line.startswith("RAW|")] == []
+    assert len(actual) == len(expected)
+    assert pe.comparable_log(actual) == pe.comparable_log(expected)
 
 
 def test_retained_mrna_ids_are_identical(case_run):
