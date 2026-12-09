@@ -25,7 +25,10 @@ the timing on the six genomes are not yet run with that code.
 Updated 2026-12-09: Target B repeated on the six genomes with the code of
 the fourth round: passes; timing of that code on the six genomes recorded
 (section 12); the synthetic input rebuilt at the sequence size of Mycoli1
-and timed in the development container (section 12, end).
+and timed in the development container (section 12, end); Mycoli1
+timed with its input files on the Linux file system instead of the
+Windows drive: both programs are faster and abaqs-py takes 0.78 times
+the Java time (section 12, end).
 
 ## 1. Status
 
@@ -82,6 +85,12 @@ by 12 to 24 %. This holds for the timed configuration, GFF3 input
 without `-v`, on these six genomes. In the single `-v` run of
 `run_parity.sh` on Mycoli1 the two programs were level (31.02 s against
 30.81 s). GTF input still runs the code of the third round.
+All six-genome timings above were made with the input files on a Windows
+drive mounted in WSL2 (`/mnt/c`). With the Mycoli1 inputs on the Linux
+file system (one pass, reported 2026-12-09) Java takes 21.79 s and
+abaqs-py 16.92 s, 0.78 times the Java time: the mount added about 9 s to
+Java and about 12 s to abaqs-py. The other five genomes are not timed
+that way.
 Default behaviour was not changed for any improvement. Every option that can
 change a result relative to upstream is off by default (`--busco-auto-run`,
 `--fix-busco-counts`, `--fix-internal-stops`, `--fix-zero-cds`,
@@ -917,7 +926,9 @@ python3 -m pytest tests/test_published_tables.py -q
    0.94 times the Java time on Mycoli1. The part that was open, abaqs-py
    slower than Java on Mycoli1, is closed for the timed configuration
    (GFF3 input, no `-v`). Not measured: GTF input, which still runs the
-   code of the third round, and repeated runs with `-v`.
+   code of the third round, repeated runs with `-v`, and the five
+   genomes other than Mycoli1 with their inputs on the Linux file system
+   (section 12, end).
 7. Closed 2026-12-07: `pyproject.toml` declared `biopython>=1.79`, which
    no module of `abaqs/` imports. The dependency was removed at Ian's
    request (section 12, Install footprint).
@@ -2162,9 +2173,51 @@ What the numbers show:
   files); the outputs of the timed runs go to the Linux home directory.
   In the second Mycoli1 profile reading the scaffolds took 13.6 s of
   77.6 s; the profiler inflates both figures. This can be tested by
-  timing Mycoli1 with its input files on the Linux file system. It is
-  not tested.
+  timing Mycoli1 with its input files on the Linux file system. That
+  was done after this was written; the result follows.
 - Not matched in the second version: the masked share of the sequence
   outside the models (not known here), real protein sequences, and the
   scaffold length distribution of Mycoli1, of which only the count and
   the number with retained models are known here.
+
+Mycoli1 with its inputs on the Linux file system (run by Ian at
+`4ba0ad4`, reported 2026-12-09). The Mycoli1 folder was copied from
+`/mnt/c` to the Linux home directory and `run_phase6.sh` was run as
+before: 10 runs of each program, median of runs 2 to 6, output in the
+Linux home directory as in every earlier run.
+
+| Inputs on | Java (s) | abaqs-py (s) | abaqs-py to Java | Java peak (MiB) | abaqs-py peak (MiB) | Peak, abaqs-py to Java |
+|---|---|---|---|---|---|---|
+| `/mnt/c`, session of the fourth round | 30.66 | 28.74 | 0.94 | 4,829 | 1,972 | 0.41 |
+| Linux file system | 21.79 | 16.92 | 0.78 | 7,277 | 1,973 | 0.27 |
+
+Ranges with the inputs on the Linux file system, runs 2 to 6: Java 20.26
+to 21.88 s, abaqs-py 16.80 to 17.20 s. All 10 runs: Java 20.26 to
+22.58 s, abaqs-py 16.80 to 17.55 s. Each program wrote identical bytes in
+its 10 runs.
+
+What the numbers show:
+
+- The mount is a cause. Reading the inputs through `/mnt/c` added 8.9 s
+  to Java and 11.8 s to abaqs-py, 29 % and 41 % of their times. These
+  are two sessions, and sessions differ by up to about 10 %; the change
+  is well beyond that.
+- With the inputs on the Linux file system abaqs-py takes 0.78 times the
+  Java time on Mycoli1, against 0.94 through the mount. The container
+  figure on the synthetic input of the same size is 0.60. What remains
+  between the two places (abaqs-py 16.92 s against 11.49 s, Java 21.79 s
+  against 19.02 s) is not separated into processor, Python version and
+  real against synthetic input.
+- The mount costs abaqs-py more than Java (11.8 s against 8.9 s). Why is
+  not examined.
+- The Java peak is higher with the inputs on the Linux file system
+  (median 7,277 MiB, runs 6,322 to 7,953 MiB, against 4,829 MiB). The
+  JVM sizes its heap itself at default settings; why it grows is not
+  examined. The abaqs-py peak is unchanged.
+- Every six-genome timing in this report, the baseline and all four
+  rounds, was made with the inputs on `/mnt/c`, so each includes the
+  cost of the mount in both programs. The ratios hold for that setup.
+  The other five genomes are not timed with their inputs on the Linux
+  file system, and no round is timed there before and after. If the
+  fourth round saved the same 7.3 s there, its gain on Mycoli1 would be
+  1.43 times; that is an estimate, not a measurement.
