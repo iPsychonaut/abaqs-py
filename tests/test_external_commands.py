@@ -166,9 +166,9 @@ def test_relative_working_dir_interpro_fails_as_upstream(tmp_path):
     # to the folder abaqs runs in, so it does not find its input. Upstream
     # stops with the same message.
     proc, seen, run = _run(tmp_path, ["-wd", "rel/sub"])
-    assert proc.returncode != 0
+    assert proc.returncode == 255
     assert seen["interpro"][:2] == [
         f"pwd: {run}/rel/sub",
         "args: --applications Pfam --formats TSV --tempdir rel/sub/interpro "
         "--input rel/sub/interpro/interpro-proteins.fasta --outfile rel/sub/interpro/interpro-domains.tsv"]
-    assert "Interpro analisys failed, rc=1" in proc.stderr
+    assert proc.stderr.splitlines()[-1] == "Interpro analisys failed, rc=1"

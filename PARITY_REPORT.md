@@ -37,7 +37,10 @@ the Java time (section 12, end); the other five genomes timed the same
 way: abaqs-py takes 0.30 to 0.78 times the Java time and 0.06 to 0.27
 times the Java peak memory on the six genomes (section 12, end); upstream
 commit `cbfe3c3` ported and the golden outputs regenerated with a jar
-built from it (section 3).
+built from it (section 3); exit status and error output matched to
+upstream (section 3, Exit status and error output); the statement about
+log lines corrected and one log line matched to upstream (sections 5
+and 7); package version raised to 2.0.0.
 
 ## 1. Status
 
@@ -300,7 +303,7 @@ Checks:
   sixth both programs stop with "Interpro analisys failed, rc=1" (see
   section 8). `tests/test_external_commands.py` (22 tests) holds these
   setups with the values the jar gave.
-- 433 tests pass.
+- 433 tests passed with this commit.
 
 Not done: Target B on the six real genomes was run against the jar of
 `3059a80` and is not repeated against a jar of `cbfe3c3`. Those runs pass
@@ -308,10 +311,53 @@ Not done: Target B on the six real genomes was run against the jar of
 external commands (`computeOrLoadBuscoData` and
 `loadOrComputePfamDomains`), which are not reached then.
 
-Not changed: when a tool fails, upstream prints one line and exits with
-status 255; abaqs-py raises an exception with the same message, prints a
-traceback and exits with status 1. This difference is older than the
-commit.
+When a tool fails, upstream prints one line and exits with status 255.
+abaqs-py printed a traceback and exited with status 1 until the change in
+the next subsection.
+
+### Exit status and error output
+
+Changed on 2026-12-09. Before, abaqs-py ended with 2 on a command line
+error (the argparse default) and with 1 and a traceback on every other
+error. Upstream ends in three ways, read from `BatchHelper.runCli`,
+`CliHelper.parseCli` and `ErrorExitException` and run with the jar of
+`cbfe3c3` on the fixture:
+
+| Kind | Upstream | abaqs-py before | abaqs-py now |
+|---|---|---|---|
+| commons-cli cannot parse the command line: no `-ig`, unknown option, option without its value | message on stderr, option table on stdout, `System.exit(-1)`: status 255 | argparse usage and message on stderr, status 2 | same text, status 255 |
+| `ErrorExitException`: no scaffolds, "BUSCO analisys failed, rc=N", "Interpro analisys failed, rc=N", "No BUSCO output file produced" | the message alone on stderr, status 255 | traceback, status 1 | the message alone on stderr, status 255 |
+| Any other exception: a file that does not exist, a tool that cannot be started, a gene code id that is not in the table | Java stack trace, status 1 | traceback, status 1 | unchanged |
+| An option value that does not convert: `-g`, `-fw`, `-plb` not an integer, `-io`, `-ndc`, `-sdc` not a number, unknown `-mf` name | Java stack trace, status 1, before the first log line; values are converted in `runBatch` in a fixed order | argparse message, status 2 | traceback, status 1, before the first log line, same order |
+
+Implementation: `scoring.ErrorExitException` (a `RuntimeError` with
+`error_code` 255) is raised at the four places where upstream throws its
+class of that name. `cli.run`, the entry point of the command, prints the
+message and ends with the code; `cli.main` and `compute_abaqs` let the
+exception pass. The parser ends with 255 on an error. The seven upstream
+options above are no longer converted by argparse; `cli.main` converts
+them after parsing, in the order of `ABAQS.runBatch`. The message of an
+unknown `-mf` name is the upstream one ("accepted valuse").
+
+Check: 26 command lines were run with both programs: 14 failures of the
+first three kinds, among them every `ErrorExitException` site; 8 with a
+value that does not convert, one of them with two such values; a BUSCO
+string that cannot be read, which both programs accept; `-h`; no domains
+and no InterProScan command; one run that succeeds. The exit status is
+the same in 24. The
+two others are deviations that section 7 lists: `-h` (upstream 255,
+abaqs-py prints the help and ends with 0) and a run without `-id` and
+`-icl` (upstream 1, abaqs-py 0). The text of a stack trace and of a
+command line error is that of each language. `tests/test_error_exit.py`
+(28 tests) holds the cases with the values the jar gave.
+
+Not matched: Python `int` and `float` accept some texts that Java
+`Integer.valueOf` and `Double.valueOf` reject, and the reverse (for
+example `1_0` and a number with spaces around it in Python, `1d` in
+Java). This is as before the change. Upstream builds the two id mappers
+between the conversion of `-g` and that of `-io`; abaqs-py builds them
+later, so with a bad mapper and a bad number the two programs can name
+different errors. The status is 1 in both.
 
 ### Baseline before the port
 
@@ -691,6 +737,11 @@ Each item was confirmed against Java output on the fixture unless marked.
 12. Numbers are printed like Java `%.4f`: half-up rounding of the shortest
     decimal representation. Python `%.4f` differs in some cases, for example
     0.30815 prints as 0.3082 in Java.
+13. With `-v`, the log line "Total collected N mRNA records for analisys
+    after filtering" shows the count before filtering: `ABAQS.java` line 388
+    passes `geneRecords.size()`, not `filteredGeneRecords.size()`. The
+    fixture gives 78 in both lines; 51 models are left. abaqs-py printed 51
+    until 2026-12-09 and now prints 78. No result depends on it.
 
 Items 1, 3 and 7 have an opt-in correction: `--fix-internal-stops`,
 `--fix-busco-counts` and `--fix-zero-cds` (section 7). The default is the
@@ -812,7 +863,9 @@ how many of its transcripts tie, not on its size alone.
 |---|---|---|
 | No `-id` and no `-icl`: Java stops with a NullPointerException in `loadOrComputePfamDomains`. abaqs-py continues with no domains and logs a warning. | on | Java gives no result to match. Kept from the earlier port. |
 | Gene record without protein, isoform candidate that is not a gene record, CDS outside the scaffold, missing scaffold, phase `.` on the first CDS: Java stops with an exception. abaqs-py raises `ValueError` and names the record. | on | Same outcome (no result), clearer message. |
-| Log lines go to stderr; Java writes them to stdout. The message text after the prefix is the same. | on | Keeps stdout for the result table. |
+| Log lines go to stderr; Java writes them to stdout. A line that both programs write has the same text after the prefix. Java writes lines that abaqs-py does not (below the table). | on | Keeps stdout for the result table. |
+| `-h`, `--help` and `--version`. Upstream has none of them and ends with 255 on `-h`. | on | Usual for a Python command. |
+| Command line error: argparse usage and message, both on stderr. Upstream prints "Error parsing command line: ..." on stderr and its option table on stdout. The exit status is 255 in both. | on | Keeps stdout for the result table. |
 | `-mg` also accepts a bare attribute name (`-mg proteinId`). | accepted | Old abaqs-py syntax. Java rejects it. |
 | `--busco-auto-run`: BUSCO auto-discovery and auto-run (compleasm, then BUSCO) when no `-ib`, `-ibf` or `-bcl` is given. Without the flag missing BUSCO data means completeness 1 and duplication 0, as in Java. | off | Python extension. It was on by default before 2026-12-06; `--no-busco-auto-run` is still accepted and changes nothing. `tests/test_busco_auto_run.py`. |
 | `--fix-busco-counts`: BUSCO strings without `%` are read as counts. | off | Correction of item 3 in section 5. |
@@ -821,10 +874,34 @@ how many of its transcripts tie, not on its size alone.
 | `--fix-isoform-ties`: among isoforms of equal protein length the lowest mRNA id is kept (numeric parts compared as numbers). | off | Tie-break that does not depend on Java hash order (section 6). The groups are the same; the kept member can differ. `tests/test_fix_flags.py`. |
 | `--shuffle-seed`: diagnostic for order dependence. | off | Section 6. |
 
+Log lines, corrected on 2026-12-09. Earlier versions of this table said
+that the message text is the same. That holds for the lines both programs
+write, not for the log as a whole. Measured on the fixture with
+`-v -vo -op -og` and the jar of `cbfe3c3`: upstream writes 324 log lines,
+abaqs-py 255. The 69 lines that only upstream writes are of six kinds:
+
+| Lines only upstream writes | Count on the fixture | Source |
+|---|---|---|
+| Java runtime, VM, vendor and memory | 4 | logging set-up |
+| "Ignored unrecognized GFF/GTF record: '...'" for each comment line that is not a directive | 2 | `GFF3Data.java` line 58 |
+| "Top records counts by type", "All records counts by type" and one line per type | 13 | `ABAQS.java` lines 296 and 300 |
+| "Processed N(P%) features, mapped: N" | 4 | `FeatureTrack.java` line 58 |
+| "Potentially invalid protein sequence", then the FASTA header and the sequence, for each protein with a stop codon inside when proteins are written (`-op`, `-bcl`, `-icl`) | 45 | `ABAQS.java` line 1171 |
+| "All done, time:..." | 1 | `ABAQS.java` line 457 |
+
+The other 255 lines are the same in both programs as a set. Their order
+is the same except for the 20 lines "mRNA id:'...' is isoform, will be
+removed", which upstream writes in the iteration order of a hash set.
+The comparison tools read the decisions from the log (TE, incomplete,
+isoform groups) and compare them as sets, so none of this changes a
+parity result. The six kinds are not ported (section 10, item 9).
+
 Public API changes: `compute_abaqs` returns `ABAQSResult` with `.before` and
 `.after` (`ABAQSPassResult`); `print_result` writes the two-block table;
 `gff3_protein_id_attr` is kept as a deprecated alias of
-`gff3_protein_id_mapper`.
+`gff3_protein_id_mapper`. Since 2026-12-09 `compute_abaqs` raises
+`ErrorExitException` (a `RuntimeError`) where it raised `RuntimeError`
+for a failed tool and `ValueError` for missing scaffolds.
 
 ## 8. Findings about upstream
 
@@ -863,6 +940,12 @@ for an upstream report. Others:
 - A GFF3 record without an `ID` attribute stops upstream ("Missing ID
   attribute"). Ensembl GFF3 files have exon and UTR records without `ID`.
   abaqs-py stops in the same way.
+- With `-v` the log line "Total collected N mRNA records for analisys
+  after filtering" shows the count before filtering (section 5, item 13).
+- An option value that is not a number, or an unknown `-mf` name, ends
+  upstream with a Java stack trace and status 1; a command line that
+  commons-cli rejects ends with a message, the option table and status
+  255 (section 3, Exit status and error output).
 
 ## 9. Reproducing
 
@@ -870,7 +953,7 @@ for an upstream report. Others:
 python3 -m pytest tests -q
 ```
 
-433 tests pass, none is skipped. No Java needed.
+461 tests pass, none is skipped. No Java needed.
 
 Line coverage of `abaqs/` (section 12):
 
@@ -1012,11 +1095,15 @@ python3 -m pytest tests/test_published_tables.py -q
 7. Closed 2026-12-07: `pyproject.toml` declared `biopython>=1.79`, which
    no module of `abaqs/` imports. The dependency was removed at Ian's
    request (section 12, Install footprint).
-8. Upstream commit `cbfe3c3` is ported (section 3). Open parts: Target B
+8. Upstream commit `cbfe3c3` is ported (section 3). Open part: Target B
    on the six real genomes is not repeated against a jar of `cbfe3c3`
-   (the commit does not touch the code those runs reach); the exit
-   status and the form of the error output differ from upstream when a
-   run stops with an error (255 and one line against 1 and a traceback).
+   (the commit does not touch the code those runs reach). Closed
+   2026-12-09: the exit status and the form of the error output follow
+   upstream (section 3, Exit status and error output).
+9. Six kinds of log lines that upstream writes are not written by
+   abaqs-py, and the lines "is isoform, will be removed" come in another
+   order (section 7, below the table). No output file and no comparison
+   depends on them.
 
 ## 11. Target C: comparison with Table S1
 
@@ -1360,15 +1447,16 @@ own requirements (README, Installation).
 
 ### Test coverage
 
-433 tests. Line coverage of `abaqs/`: 92 % (2,539 statements, 198 not run).
+461 tests. Line coverage of `abaqs/`: 92 % (2,559 statements, 195 not run).
 Before the optimisation tests were added it was 77 % with 301 tests; the
 new tests run the command line in process on every golden argument set.
 
 | Module | Statements | Not run | Coverage |
 |---|---|---|---|
-| `abaqs/cli.py` | 67 | 5 | 93 % |
+| `abaqs/__init__.py` | 1 | 0 | 100 % |
+| `abaqs/cli.py` | 84 | 3 | 96 % |
 | `abaqs/features.py` | 198 | 16 | 92 % |
-| `abaqs/scoring.py` | 1,407 | 124 | 91 % |
+| `abaqs/scoring.py` | 1,409 | 123 | 91 % |
 | `abaqs/sequence.py` | 864 | 50 | 94 % |
 | `abaqs/__main__.py` | 3 | 3 | 0 % |
 
