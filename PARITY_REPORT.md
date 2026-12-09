@@ -24,7 +24,8 @@ Defect found on 2026-12-08); fourth, structural optimisation round
 the timing on the six genomes are not yet run with that code.
 Updated 2026-12-09: Target B repeated on the six genomes with the code of
 the fourth round: passes; timing of that code on the six genomes recorded
-(section 12).
+(section 12); the synthetic input rebuilt at the sequence size of Mycoli1
+and timed in the development container (section 12, end).
 
 ## 1. Status
 
@@ -188,9 +189,10 @@ protein fails the start test (first residue `M`) unless the mRNA has a
 three residues. The port called such a model complete.
 
 How it was found: a synthetic input in the shape of Mycoli1 (97,030
-one-mRNA models in the line format of the JGI converter, random
-sequence), built in the container to time abaqs-py against Java. Random
-coding sequence begins with a stop codon in about 3 of 64 models. On that
+one-mRNA models in the line format of the JGI converter, placed at
+random on public Neurospora sequence), built in the container to time
+abaqs-py against Java. A model placed at random begins with a stop codon
+in about 3 of 64 cases. On that
 input Java gave an incomplete genes factor of 0.7942 and the port 0.8302,
 in the code of every commit up to `56e6cd0`.
 
@@ -1902,12 +1904,16 @@ the container, and the large input used so far (an enlarged Neurospora)
 has several mRNAs per gene and Ensembl line formats. A fourth input was
 therefore generated: 97,030 genes with one mRNA each in the line format
 of `jgi_gff2_to_gff3.py` (1,412,325 feature lines; Mycoli1 has
-1,412,146), 203 Mb of random sequence in 4,039 scaffolds, 5 % of the
-models soft-masked, and a domain table keyed by `proteinId`. Java calls
-3,848 of its models TE and keeps 93,182 (Mycoli1: 3,484 and 93,546). It
-is random sequence, not Mycoli1: it has no isoform groups, and its
-proteins are not real proteins. It is not committed. This input is what
-exposed the defect of section 3.
+1,412,146), placed at random on 200 Mb of public Neurospora sequence
+(repeated) in 4,039 scaffolds, 5 % of the models soft-masked, and a
+domain table keyed by `proteinId`. Java calls 3,848 of its models TE and
+keeps 93,182 (Mycoli1: 3,484 and 93,546). The models are placed at
+random, so it is not Mycoli1: it has no isoform groups, and its proteins
+are not real proteins. It is not committed. This input is what exposed
+the defect of section 3. An earlier version of this paragraph called the
+sequence random and gave its size as 203 Mb; 203 MB is the size of the
+file. A second version with the sequence size of Mycoli1 is described at
+the end of this section.
 
 Tried or considered and not kept:
 
@@ -2000,7 +2006,7 @@ What the numbers show:
   1.13 times). To be level with Java on Mycoli1 this round has to gain
   1.17 times there. The gain in the container is 1.55 times on an input
   of that shape and 1.25 times at the least. The synthetic input is also
-  not Mycoli1: its sequence is random.
+  not Mycoli1: its models are placed at random.
 - The last point was written before the runs on the six JGI genomes.
   Their result follows.
 
@@ -2073,3 +2079,92 @@ What the numbers show:
   code of the third round and were not timed. The comparison is with
   the JVM at default settings on one machine. It is a statement about
   these six genomes, not about every input.
+
+Synthetic input at the size of Mycoli1 (2026-12-09). The synthetic input
+of this round had the model count and line count of Mycoli1 but 200 Mb of
+sequence. Mycoli1 has about 477 Mb: its first profile counted 8,186,466
+writes to the filtered annotation, of which about 6.8 million are
+sequence lines of 70 bases. Ian named the size as the likely main reason
+why the synthetic input overstated the gain of the fourth round (1.55
+times in the container against 1.25 times on Mycoli1). The input was
+rebuilt to test that: 477 Mb of the same public sequence in 4,040
+scaffolds with a wider spread of lengths, the models spread over the
+whole sequence instead of packed into the first part of it, about 20 %
+of the models without a start or a stop codon line (17 % before) and
+4.5 % soft-masked (5 % before). It is not committed.
+
+| | Mycoli1 | Synthetic, first version | Synthetic, second version |
+|---|---|---|---|
+| Sequence | about 477 Mb | 200 Mb | 477 Mb |
+| Scaffolds, of which with retained models | 4,040, 3,225 | 4,039, 3,363 | 4,040, 3,355 |
+| Gene models | 97,030 | 97,030 | 97,030 |
+| Feature lines | 1,412,146 | 1,412,325 | 1,417,017 |
+| Incomplete models | 22,674 | 19,966 | 22,566 |
+| TE models | 3,484 | 3,848 | 3,508 |
+| Retained models | 93,546 | 93,182 | 93,522 |
+| Proteins with domains | 27,779 | 27,779 | 27,704 |
+| abaqs-py peak before the fourth round (MiB) | 2,597 | 2,300 | 2,569 |
+| abaqs-py peak after the fourth round (MiB) | 1,972 | 1,683 | 1,951 |
+| Java peak (MiB) | 4,829 | 3,477 | 3,596 |
+
+The Mycoli1 peaks are from Ian's machine (Python 3.14.3), the others from
+the container (Python 3.13.18).
+
+Checks on the second version: the four output files of `bbb6ba3` and of
+the current code are identical; `run_parity.sh` against the pinned jar
+gives "PASS: every row of both blocks is identical as printed", with
+identical TE (3,508), incomplete, isoform-group (0) and retained (93,522)
+mRNA sets; the filtered annotation is byte-identical to the Java file.
+
+Result, development container, 5 runs each, median of all 5:
+
+| Input | abaqs-py before, `bbb6ba3` (s) | abaqs-py after (s) | Before to after | Java (s) | abaqs-py to Java before | abaqs-py to Java after |
+|---|---|---|---|---|---|---|
+| Synthetic, first version (200 Mb) | 16.45 | 10.59 | 1.55 | 17.54 | 0.94 | 0.60 |
+| Synthetic, second version (477 Mb) | 17.49 | 11.49 | 1.52 | 19.02 | 0.92 | 0.60 |
+| Mycoli1, Ian's machine | 36.05 | 28.74 | 1.25 | 30.66 | 1.17 | 0.94 |
+
+Ranges of the 5 runs on the second version (s): 17.29 to 17.82 before,
+11.30 to 11.64 after, Java 18.72 to 19.52. The Mycoli1 row is from two
+sessions (second pass of the third round, and the fourth round), whose
+Java medians are 30.74 s and 30.66 s; its gain of 1.25 is the change of
+the ratio to Java.
+
+What the numbers show:
+
+- The size accounts for the memory. On the second version the peak of
+  abaqs-py is within 2 % of the Mycoli1 peak before and after the fourth
+  round (2,569 against 2,597 MiB, 1,951 against 1,972 MiB). On the first
+  version it was 11 to 15 % lower. The Java peak is not reproduced
+  (3,596 against 4,829 MiB).
+- The size does not account for the time. With 277 Mb more sequence the
+  gain of the fourth round in the container is 1.52 times, against 1.55
+  on the first version and 1.25 on Mycoli1. The second version takes
+  0.9 s more than the first in abaqs-py and 1.5 s more in Java (two
+  sessions in the container). In one run of the
+  current code with timers on the stages, loading the scaffolds takes
+  0.85 s and writing the filtered annotation with the sequence 2.74 s of
+  12.8 s.
+- The fourth round removes about the same time in both places: 6.0 s in
+  the container and 7.3 s on Ian's machine. What it leaves is not the
+  same: 11.49 s in the container against 28.74 s on Ian's machine, 2.5
+  times as much, while Java takes 1.6 times as long there (30.66 s
+  against 19.02 s). The work that the fourth round did not change, which
+  is reading the two large input files, translation, building the gene
+  records and writing the filtered annotation with the sequence, costs
+  more on Ian's machine relative to the rest, so the same saving is a
+  smaller share.
+- Why that work costs more there is not established. The two places
+  differ in processor, Python version (3.14.3 against 3.13.18) and file
+  system. One candidate is the file system: the inputs and outputs on
+  Ian's machine are on a Windows drive mounted in WSL2 (`/mnt/c`), and
+  Mycoli1 means reading about 600 MB and writing about 600 MB through
+  that mount (sizes of the synthetic files). In the second Mycoli1
+  profile reading the scaffolds took 13.6 s of 77.6 s; the profiler
+  inflates both figures. This can be tested by timing Mycoli1 with its
+  files and the output folder on the Linux file system. It is not
+  tested.
+- Not matched in the second version: the masked share of the sequence
+  outside the models (not known here), real protein sequences, and the
+  scaffold length distribution of Mycoli1, of which only the count and
+  the number with retained models are known here.
