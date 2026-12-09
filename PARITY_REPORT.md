@@ -28,7 +28,9 @@ the fourth round: passes; timing of that code on the six genomes recorded
 and timed in the development container (section 12, end); Mycoli1
 timed with its input files on the Linux file system instead of the
 Windows drive: both programs are faster and abaqs-py takes 0.78 times
-the Java time (section 12, end).
+the Java time (section 12, end); the other five genomes timed the same
+way: abaqs-py takes 0.30 to 0.78 times the Java time and 0.06 to 0.27
+times the Java peak memory on the six genomes (section 12, end).
 
 ## 1. Status
 
@@ -89,8 +91,10 @@ All six-genome timings above were made with the input files on a Windows
 drive mounted in WSL2 (`/mnt/c`). With the Mycoli1 inputs on the Linux
 file system (one pass, reported 2026-12-09) Java takes 21.79 s and
 abaqs-py 16.92 s, 0.78 times the Java time: the mount added about 9 s to
-Java and about 12 s to abaqs-py. The other five genomes are not timed
-that way.
+Java and about 12 s to abaqs-py. With the inputs of all six genomes on
+the Linux file system abaqs-py takes 0.30 to 0.78 times the Java time
+and 0.06 to 0.27 times the Java peak memory (section 12, end). These are
+the figures without the cost of the mount.
 Default behaviour was not changed for any improvement. Every option that can
 change a result relative to upstream is off by default (`--busco-auto-run`,
 `--fix-busco-counts`, `--fix-internal-stops`, `--fix-zero-cds`,
@@ -926,9 +930,9 @@ python3 -m pytest tests/test_published_tables.py -q
    0.94 times the Java time on Mycoli1. The part that was open, abaqs-py
    slower than Java on Mycoli1, is closed for the timed configuration
    (GFF3 input, no `-v`). Not measured: GTF input, which still runs the
-   code of the third round, repeated runs with `-v`, and the five
-   genomes other than Mycoli1 with their inputs on the Linux file system
-   (section 12, end).
+   code of the third round, and repeated runs with `-v`. All six
+   genomes are also timed with their inputs on the Linux file system
+   (section 12, end): 0.30 to 0.78 times the Java time.
 7. Closed 2026-12-07: `pyproject.toml` declared `biopython>=1.79`, which
    no module of `abaqs/` imports. The dependency was removed at Ian's
    request (section 12, Install footprint).
@@ -2217,7 +2221,63 @@ What the numbers show:
 - Every six-genome timing in this report, the baseline and all four
   rounds, was made with the inputs on `/mnt/c`, so each includes the
   cost of the mount in both programs. The ratios hold for that setup.
-  The other five genomes are not timed with their inputs on the Linux
-  file system, and no round is timed there before and after. If the
+  The other five genomes were timed with their inputs on the Linux
+  file system afterwards; the result follows. No round is timed there
+  before and after. If the
   fourth round saved the same 7.3 s there, its gain on Mycoli1 would be
   1.43 times; that is an estimate, not a measurement.
+
+All six genomes with their inputs on the Linux file system (run by Ian
+at `4ba0ad4`, reported 2026-12-09). The folders of the other five genomes
+were copied to the Linux home directory in the same way, and the three
+gzip files of Altalt1 from the Downloads folder on `/mnt/c`. Same
+procedure: 10 runs of each program, median of runs 2 to 6. "Through the
+mount" is the session of the fourth round above.
+
+| Genome | Java through the mount (s) | Java, Linux file system (s) | Java difference | abaqs-py through the mount (s) | abaqs-py, Linux file system (s) | abaqs-py difference | abaqs-py to Java through the mount | abaqs-py to Java, Linux file system | Java peak, Linux file system (MiB) | abaqs-py peak, Linux file system (MiB) | Peak, abaqs-py to Java |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Hanuv1 | 2.15 | 1.99 | 0.16 (7 %) | 0.81 | 0.59 | 0.22 (27 %) | 0.38 | 0.30 | 991 | 58 | 0.06 |
+| Neucr2 | 5.01 | 4.25 | 0.76 (15 %) | 2.60 | 1.70 | 0.90 (35 %) | 0.52 | 0.40 | 2,088 | 179 | 0.09 |
+| Aalte1 | 4.58 | 4.10 | 0.48 (10 %) | 2.42 | 1.64 | 0.78 (32 %) | 0.53 | 0.40 | 2,026 | 169 | 0.08 |
+| Altalt1 | 7.00 | 4.65 | 2.35 (34 %) | 1.98 | 1.88 | 0.10 (5 %) | 0.28 | 0.40 | 2,306 | 187 | 0.08 |
+| Sclci1 | 6.36 | 4.95 | 1.41 (22 %) | 4.36 | 2.76 | 1.60 (37 %) | 0.69 | 0.56 | 2,326 | 346 | 0.15 |
+| Mycoli1 | 30.66 | 21.79 | 8.87 (29 %) | 28.74 | 16.92 | 11.82 (41 %) | 0.94 | 0.78 | 7,277 | 1,973 | 0.27 |
+
+Ranges with the inputs on the Linux file system, runs 2 to 6 (Java;
+abaqs-py): Hanuv1 1.87 to 2.06 s; 0.59 to 0.60 s. Aalte1 3.99 to 4.23 s;
+1.58 to 1.70 s. Altalt1 4.39 to 4.73 s; 1.87 to 2.01 s. Neucr2 3.88 to
+4.51 s; 1.68 to 1.72 s. Sclci1 4.62 to 5.26 s; 2.61 to 2.82 s. Over all
+10 runs the slowest abaqs-py run is faster than the fastest Java run on
+every genome (Hanuv1 0.62 against 1.87 s, Aalte1 1.70 against 3.99 s,
+Altalt1 2.01 against 4.39 s, Neucr2 1.75 against 3.72 s, Sclci1 2.89
+against 4.62 s, Mycoli1 17.55 against 20.26 s). Each program wrote
+identical bytes in its 10 runs on every genome.
+
+What the numbers show:
+
+- With the inputs on the Linux file system abaqs-py takes 0.30 to 0.78
+  times the Java time and 0.06 to 0.27 times the Java peak memory on
+  the six genomes. Through the mount the figures were 0.28 to 0.94 and
+  0.06 to 0.41.
+- The ratio to Java is lower without the mount on five genomes and
+  higher on Altalt1 (0.40 against 0.28). Altalt1 is the one genome whose
+  inputs are gzip files. There the mount cost Java 2.35 s and abaqs-py
+  0.10 s. On the five genomes with plain input files it cost abaqs-py
+  more than Java, in seconds and as a share. Why is not examined.
+- The two sets are two sessions, and sessions differ by up to about
+  10 %. The Java differences on Hanuv1 and Aalte1 (7 % and 10 %) and
+  the abaqs-py difference on Altalt1 (5 %) are within that. The other
+  differences are 15 to 41 %.
+- The abaqs-py peak is the same in both sets. The Java peak is higher
+  with the inputs on the Linux file system on five genomes (Hanuv1 is
+  level): Aalte1 2,026 against 1,800 MiB, Altalt1 2,306 against 1,557,
+  Neucr2 2,088 against 1,771, Sclci1 2,326 against 1,889, Mycoli1 7,277
+  against 4,829. Java was run with default JVM settings; why its peak
+  rises is not examined.
+- In the Neucr2 session the Java time rose over the 10 runs, from 3.72 s
+  in run 1 to 4.82 s in run 10; abaqs-py did not (1.75 s to 1.68 s). The
+  median of runs 2 to 6 (4.25 s) lies inside that drift.
+- Limits: one pass in one session per genome, GFF3 input without `-v`,
+  JVM default settings, one machine. The baseline and the first three
+  rounds are not timed with the inputs on the Linux file system, so the
+  gain of each round without the mount is not measured.
