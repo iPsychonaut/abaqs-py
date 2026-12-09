@@ -2156,14 +2156,14 @@ What the numbers show:
   smaller share.
 - Why that work costs more there is not established. The two places
   differ in processor, Python version (3.14.3 against 3.13.18) and file
-  system. One candidate is the file system: the inputs and outputs on
-  Ian's machine are on a Windows drive mounted in WSL2 (`/mnt/c`), and
-  Mycoli1 means reading about 600 MB and writing about 600 MB through
-  that mount (sizes of the synthetic files). In the second Mycoli1
-  profile reading the scaffolds took 13.6 s of 77.6 s; the profiler
-  inflates both figures. This can be tested by timing Mycoli1 with its
-  files and the output folder on the Linux file system. It is not
-  tested.
+  system. One candidate is the file system: the inputs on Ian's
+  machine are on a Windows drive mounted in WSL2 (`/mnt/c`), and Mycoli1
+  means reading about 600 MB through that mount (sizes of the synthetic
+  files); the outputs of the timed runs go to the Linux home directory.
+  In the second Mycoli1 profile reading the scaffolds took 13.6 s of
+  77.6 s; the profiler inflates both figures. This can be tested by
+  timing Mycoli1 with its input files on the Linux file system. It is
+  not tested.
 - Not matched in the second version: the masked share of the sequence
   outside the models (not known here), real protein sequences, and the
   scaffold length distribution of Mycoli1, of which only the count and
