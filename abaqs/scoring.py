@@ -64,12 +64,16 @@ from __future__ import annotations
 
 import functools
 import gc
+import itertools
 import logging
 import math
+import operator
 import os
+import platform
 import re
 import subprocess
 import sys
+from collections import Counter
 from dataclasses import dataclass, field
 from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
@@ -1799,11 +1803,21 @@ def _detect_isoforms(gff: GFF3Data, gene_records: Dict[str, GeneRecord],
     ``fixes.zero_cds`` leaves mRNAs without CDS out of both steps;
     ``fixes.isoform_ties`` changes which member of a group is kept.
 
+    With ``verbose`` the groups are returned in the order in which upstream
+    iterates its result map (the order of the lines "is isoform, will be
+    removed"); without it the order is not specified.
+
     ``layout``, when given, stands for the records of ``gff``: the genes
     with several mRNAs, the mRNAs of the overlap mapping and their segments
     are taken from it and the tree of ``gff`` is not read.
     """
     collected: Dict[str, _JavaHashSet] = {}
+
+    def in_upstream_order(records: List[GeneRecord]) -> List[GeneRecord]:
+        """The order in which a Java HashSet of the records is iterated.
+        It decides only the order of the returned groups, which is read
+        for the verbose log alone, so it is left out otherwise."""
+        return _java_hash_order(records, GeneRecord.java_hash) if verbose else records
 
     def point(key: str, group: _JavaHashSet) -> None:
         """``collected[key] = group``, keeping ``map_keys`` of the sets current."""
@@ -1832,10 +1846,13 @@ def _detect_isoforms(gff: GFF3Data, gene_records: Dict[str, GeneRecord],
             all_rnas = [r for r in all_rnas if r.get_segments_by_type(Gff3Type.CDS)]
         if len(all_rnas) > 1:
             gff_isoforms_count += 1
-            for mrna in all_rnas:
-                record = _gene_record_for_isoform(
-                    gene_records, mrna.id, f"gene '{gene.id}' has several mRNAs")
-                own_set(mrna.id).add(record)
+            records = [_gene_record_for_isoform(
+                           gene_records, mrna.id, f"gene '{gene.id}' has several mRNAs")
+                       for mrna in all_rnas]
+            # Upstream collects the records of the gene in a HashSet and
+            # adds them to the map in the order of that set.
+            for record in in_upstream_order(records):
+                own_set(record.mrna.id).add(record)
     if verbose:
         log.info("Found %s GFF3 isoforms", f"{gff_isoforms_count:,}")
 
@@ -1872,7 +1889,8 @@ def _detect_isoforms(gff: GFF3Data, gene_records: Dict[str, GeneRecord],
                                                   shuffle_seed=shuffle_seed,
                                                   skip_without_cds=fixes.zero_cds)
         mapping = FeatureTrack.map_two_tracks_by_position_overlap(
-            track, track, FeaturePair.compare_by_overlap_desc)
+            track, track, FeaturePair.compare_by_overlap_desc,
+            _log_mapping_progress if verbose else None)
         for pair in mapping.mapped_pairs:
             if not pair.overlap > isoforms_min_overlap:
                 continue
@@ -1884,8 +1902,9 @@ def _detect_isoforms(gff: GFF3Data, gene_records: Dict[str, GeneRecord],
             if set_a is None and set_b is None:
                 rec_a = _gene_record_for_isoform(gene_records, id_a, f"overlaps '{id_b}'")
                 rec_b = _gene_record_for_isoform(gene_records, id_b, f"overlaps '{id_a}'")
-                own_set(id_a).add(rec_a)
-                own_set(id_b).add(rec_b)
+                # A HashSet of the two in upstream, added in its order.
+                for rec in in_upstream_order([rec_a, rec_b]):
+                    own_set(rec.mrna.id).add(rec)
             elif set_a is not None and set_b is None:
                 set_a.add(_gene_record_for_isoform(gene_records, id_b, f"overlaps '{id_a}'"))
                 point(id_b, set_a)
@@ -1910,11 +1929,29 @@ def _detect_isoforms(gff: GFF3Data, gene_records: Dict[str, GeneRecord],
     if verbose:
         log.info("Found %s gene pairs overlapped by > %s%%",
                  f"{overlapped_count:,}", _f(isoforms_min_overlap * 100.0, 2))
-    ret: Dict[str, IsoformGroup] = {}
-    for group in _distinct_sets(collected):
-        selected = _select_isoforms_to_remove(group, fixes.isoform_ties)
-        ret[selected.longest.mrna.id] = selected
-    return ret
+    if not verbose:
+        selected = [_select_isoforms_to_remove(group, fixes.isoform_ties)
+                    for group in _distinct_sets(collected)]
+        return {group.longest.mrna.id: group for group in selected}
+    # The result is listed as upstream's result map is iterated: a HashMap
+    # keyed by the longest record, filled in the order of the values of the
+    # HashMap ``collectedIsoforms``. Entries that share a bucket follow the
+    # order of insertion, which goes back to the order of the mapped pairs;
+    # upstream leaves that one to identity hashes, so two groups in one
+    # bucket can come in either order there.
+    groups = _distinct_sets({key: collected[key]
+                             for key in _java_hash_order(list(collected), java_string_hash)})
+    selected = [_select_isoforms_to_remove(group, fixes.isoform_ties) for group in groups]
+    return {group.longest.mrna.id: group
+            for group in _java_hash_order(selected, lambda g: g.longest.java_hash())}
+
+
+def _log_mapping_progress(processed: int, total: int, mapped: int) -> None:
+    """The progress line of the overlap mapping (``%,d(%.2f%%)`` upstream;
+    "NaN" for a track without features)."""
+    share = _f(100.0 * processed / total, 2) if total else 'NaN'
+    log.info("Processed %s(%s%%) features, mapped: %s",
+             f"{processed:,}", share, f"{mapped:,}")
 
 
 def _natural_key(text: str) -> List[Tuple[int, object]]:
@@ -2072,12 +2109,26 @@ def _natural_compare_key(text: str):
             for tok in re.findall(r'\d+|\D+', text)]
 
 
+# SequenceHelper.AMINOACID_SEQUENCE_VALID. Upstream takes the first match
+# and reports an error unless it covers the whole sequence; an empty
+# sequence is an error too. Both amount to "no full match".
+_AMINOACID_SEQUENCE_VALID = re.compile(r'[arndcqeghilkmfpstwyuvbzx]+\*?',
+                                       re.IGNORECASE | re.ASCII)
+
+
 def _dump_fasta(proteins: Dict[str, ProteinRecord], path: str, fasta_width: int,
                 remove_stop_codons: str = 'none') -> None:
-    """Write proteins as FASTA, sorted by id. Mirrors ABAQS.dumpFasta()."""
+    """Write proteins as FASTA, sorted by id. Mirrors ABAQS.dumpFasta(),
+    with its three warning lines for a sequence that is not made of amino
+    acid letters and at most one stop at the end."""
     with open(path, 'w', encoding='utf-8', newline='\n') as out:
         for protein in sorted(proteins.values(), key=lambda p: _natural_compare_key(p.protein_id)):
             seq = protein.sequence
+            if _AMINOACID_SEQUENCE_VALID.fullmatch(seq) is None:
+                log.warning("Potentially invalid protein sequence")
+                log.warning(">%s %s", protein.protein_id,
+                            'null' if protein.extra is None else protein.extra)
+                log.warning("%s", seq)
             if remove_stop_codons == 'all':
                 seq = seq.replace('*', '')
             if not seq:
@@ -2201,6 +2252,62 @@ def _run_interpro_command(interpro_command: str, working_dir: str,
 
 def _count_top_level_regular(gff: GFF3Data) -> int:
     return sum(1 for r in gff.records if Gff3Record.filter_top_level_regular(r))
+
+
+def _show_runtime() -> None:
+    """Four lines on the interpreter, where upstream writes four lines on
+    the JVM (ABAQS.showJava): runtime, virtual machine, vendor and memory
+    limit. "N/S" is upstream's text for a property that is not set; the
+    interpreter has no vendor property."""
+    implementation = platform.python_implementation()
+    version = platform.python_version()
+    log.info("Python Runtime: %s %s", implementation,
+             f"{version} ({', '.join(platform.python_build())})")
+    log.info("Python VM: %s %s %s", implementation, version,
+             platform.python_compiler().strip())
+    log.info("Python Vendor: %s", 'N/S')
+    limit = -1
+    try:
+        import resource
+        limit = resource.getrlimit(resource.RLIMIT_AS)[0]
+        if limit == resource.RLIM_INFINITY:
+            limit = -1
+    except (ImportError, OSError, ValueError):     # no such limit on this system
+        pass
+    if limit >= 0:
+        log.info("Python Memory: %sM", f"{limit // (1024 * 1024):,}")
+    else:
+        log.info("Python Memory: UNLIMITED")
+
+
+_TYPE_ORDER = {type_: index for index, type_ in enumerate(Gff3Type)}
+_TYPE_OF = operator.attrgetter('type')
+_CHILDREN_OF = operator.attrgetter('children')
+
+
+def _log_type_counts(gff: GFF3Data, parser_support: GffParserSupport) -> None:
+    """Record counts by type, top-level records first, then all records.
+
+    Mirrors the two lists that ABAQS.runBatch() logs after loading. Each
+    list is sorted by count, highest first. Upstream leaves the order of
+    types with equal counts to the identity hash of the enum values, so
+    it changes from one JVM run to the next; here such types follow the
+    order of ``Gff3Type``.
+    """
+    # The tree is walked level by level, with the counting left to Counter
+    # and map: this runs once per record of the annotation.
+    level = [rec for rec in gff.records if rec.category == Gff3RecordCategory.regular]
+    top = Counter(rec.type for rec in level if rec.parent is None)
+    every: Counter = Counter()
+    while level:
+        every.update(map(_TYPE_OF, level))
+        level = list(itertools.chain.from_iterable(map(_CHILDREN_OF, level)))
+    for title, counts in (("Top records counts by type", top),
+                          ("All records counts by type", every)):
+        log.info(title)
+        for type_, count in sorted(counts.items(),
+                                   key=lambda item: (-item[1], _TYPE_ORDER[item[0]])):
+            log.info("%s:\t%s", parser_support.from_type(type_), f"{count:,}")
 
 
 def _validate_scaffolds(gff: GFF3Data) -> None:
@@ -2381,6 +2488,8 @@ def compute_abaqs(
     the current directory.
     """
     log.info("Starting ABAQS version '%s'", VERSION)
+    if verbose:
+        _show_runtime()
     fixes = Fixes(internal_stops=fix_internal_stops, zero_cds=fix_zero_cds,
                   isoform_ties=fix_isoform_ties)
     if gff3_protein_id_attr is not None:
@@ -2400,6 +2509,7 @@ def compute_abaqs(
     gff = parse_gff3_file(input_gff3, parser_support)
     log.info("Data loaded, total %s records (%s top-level records)",
              f"{len(gff.records):,}", f"{_count_top_level_regular(gff):,}")
+    _log_type_counts(gff, parser_support)
 
     # ---- Scaffolds ----
     if input_scaffolds_fasta:

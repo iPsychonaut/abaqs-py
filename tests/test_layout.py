@@ -12,6 +12,7 @@ import io
 import json
 import logging
 import random
+import re
 from pathlib import Path
 
 import pytest
@@ -283,7 +284,9 @@ def _run(args, out: Path, ext: str):
         logger.removeHandler(handler)
         logger.setLevel(level)
     files = {f.name: f.read_bytes() for f in sorted(out.iterdir()) if f.name in (*OUTPUT_NAMES, f"filtered.{ext}")}
-    return files, [line.replace(str(out), "<out>") for line in handler.lines], error
+    lines = [re.sub(r"All done, time:PT\S+$", "All done, time:<time>", line.replace(str(out), "<out>"))
+             for line in handler.lines]
+    return files, lines, error
 
 
 def _watch_layout(monkeypatch, use_layout: bool):

@@ -698,6 +698,11 @@ class Gff3Record:
                 return Gff3Record._meta(key, val)
             parts = line.split('\t')
             if len(parts) < 8:
+                # Upstream reads the type first: an unknown one gives the
+                # same warning as on a full line. With a known type it
+                # fails on the missing column; the port drops the line.
+                if len(parts) > 2 and support.to_type(parts[2]) is None:
+                    log.warning("Unrecognized GFF record type:'%s'", parts[2])
                 return None
             seqid   = parts[0]
             if '%' in seqid:
@@ -1228,6 +1233,8 @@ class GFF3Data:
                                 continue
             rec = from_line(line, accept_missing_id, support)
             if rec is None:
+                log.warning("Ignored unrecognized GFF/GTF record: '%s'",
+                            line.rstrip('\n\r'))
                 continue
             append(rec)
             key = support.to_key(rec)

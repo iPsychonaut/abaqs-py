@@ -12,9 +12,13 @@ Exit status, as upstream:
     number (``-g abc``) or an unknown ``-mf`` name is of this kind:
     upstream converts option values after parsing, so ``main`` does too.
 
+Log lines have upstream's layout (``INFO|2026-12-09|05:16:24.495|ABAQS|1|``
+and the message) and upstream's level names (``SEVERE`` for an error).
+
 Differences from upstream:
   - Log lines go to stderr (upstream writes them to stdout, mixed with the
-    result table when no ``-o`` is given).
+    result table when no ``-o`` is given). With ``-v`` the four lines on
+    the Java runtime are four lines on the Python interpreter.
   - On a command line error the usage and the message are those of
     argparse, both on stderr. Upstream prints its message on stderr and
     its option table on stdout.
@@ -33,6 +37,7 @@ import gc
 import gzip
 import logging
 import sys
+import time
 
 from abaqs import __version__
 from abaqs.scoring import (
@@ -56,7 +61,44 @@ from abaqs.scoring import (
     print_result,
 )
 
-LOG_FORMAT = '%(levelname)s|%(asctime)s|ABAQS|1|%(message)s'
+class JavaLogFormatter(logging.Formatter):
+    """The line layout of upstream's PlainFormatter: level, date, time with
+    milliseconds, logger name and thread id, separated by ``|``, then the
+    message. Name and thread id are always ``ABAQS`` and ``1`` upstream."""
+
+    # java.util.logging names for the levels of the logging module.
+    _LEVEL_NAMES = {logging.CRITICAL: 'SEVERE', logging.ERROR: 'SEVERE',
+                    logging.WARNING: 'WARNING', logging.INFO: 'INFO',
+                    logging.DEBUG: 'FINE'}
+
+    def format(self, record: logging.LogRecord) -> str:
+        level = self._LEVEL_NAMES.get(record.levelno, record.levelname)
+        stamp = time.strftime('%Y-%m-%d|%H:%M:%S', time.localtime(record.created))
+        text = f"{level}|{stamp}.{int(record.msecs) % 1000:03d}|ABAQS|1|{record.getMessage()}"
+        if record.exc_info:
+            text += '\n' + self.formatException(record.exc_info)
+        return text
+
+
+def java_duration(nanoseconds: int) -> str:
+    """``java.time.Duration.toString()`` for a duration that is not negative:
+    ``PT0.118859658S``, ``PT1M3.5S``, ``PT2H0.25S``, ``PT0S``."""
+    seconds, fraction = divmod(nanoseconds, 1_000_000_000)
+    hours, seconds = divmod(seconds, 3600)
+    minutes, seconds = divmod(seconds, 60)
+    text = 'PT'
+    if hours:
+        text += f'{hours}H'
+    if minutes:
+        text += f'{minutes}M'
+    if seconds or fraction or text == 'PT':
+        text += str(seconds)
+        if fraction:
+            text += '.' + f'{fraction:09d}'.rstrip('0')
+        text += 'S'
+    return text
+
+log = logging.getLogger(__name__)
 
 # Upstream ends with System.exit(-1) when commons-cli cannot parse the
 # command line; argparse would end with 2.
@@ -224,7 +266,9 @@ def main(argv=None) -> None:
     parser = _build_parser()
     args = parser.parse_args(argv)
 
-    logging.basicConfig(level=logging.INFO, format=LOG_FORMAT, stream=sys.stderr)
+    handler = logging.StreamHandler(sys.stderr)
+    handler.setFormatter(JavaLogFormatter())
+    logging.basicConfig(level=logging.INFO, handlers=[handler])
 
     # Upstream converts option values after parsing, in this order
     # (ABAQS.runBatch). A value that does not convert ends the program
@@ -237,6 +281,7 @@ def main(argv=None) -> None:
     suspected_domain_masked_cutoff = float(args.suspected_domain_masked_cutoff)
     protein_length_binning = int(args.protein_length_binning)
 
+    started = time.monotonic_ns()
     result = compute_abaqs(
         input_gff3                     = args.input_gff,
         input_scaffolds_fasta          = args.input_scaffolds_fasta,
@@ -281,6 +326,7 @@ def main(argv=None) -> None:
             print_result(result, args.input_gff, fh)
     else:
         print_result(result, args.input_gff)
+    log.info("All done, time:%s", java_duration(time.monotonic_ns() - started))
 
 
 def run(argv=None) -> None:

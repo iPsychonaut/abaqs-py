@@ -10,6 +10,9 @@ For every case in ``tests/fixtures/cases.json`` the jar is run from
     bins.tsv           written by -vo (second pass, see note below)
     computations.tsv.gz  written by -vo (second pass); gzip keeps the repository small
     events.tsv         TE, incomplete and isoform records parsed from the -v log
+    log.txt.gz         the -v log as "LEVEL|message" lines, without date, time and
+                       the other parts that change from run to run (see
+                       parity_events.log_messages)
     retained_mrna.txt  sorted ids of mRNA (transcript) records in the -og output
     filtered.sha256    SHA-256 of the -og output file
     extra.sha256       SHA-256 of the files listed for the case under
@@ -42,7 +45,7 @@ ROOT = Path(__file__).resolve().parents[2]
 FIXTURES = ROOT / "tests" / "fixtures"
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from parity_events import parse_java_log, retained_mrna_ids, write_events  # noqa: E402
+from parity_events import log_messages, parse_java_log, retained_mrna_ids, write_events, write_log  # noqa: E402
 
 
 def main() -> int:
@@ -89,6 +92,8 @@ def main() -> int:
                 with gzip.GzipFile(filename="", mode="wb", fileobj=raw, mtime=0) as gz:
                     gz.write((tmp / "computations.tsv").read_bytes())
             write_events(parse_java_log(proc.stdout + proc.stderr), dest / "events.tsv")
+            write_log(log_messages(proc.stdout, {str(tmp): "{tmp}", str(FIXTURES / "tools"): "{tools}"}),
+                      dest / "log.txt.gz")
             ids = retained_mrna_ids(tmp / f"filtered.{ext}")
             (dest / "retained_mrna.txt").write_text("\n".join(ids) + "\n")
             digest = hashlib.sha256((tmp / f"filtered.{ext}").read_bytes()).hexdigest()
