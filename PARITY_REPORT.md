@@ -48,7 +48,8 @@ level names, and the log of every golden case is compared line by line
 Updated 2026-12-11: a parity defect in the rule for gzip file names found
 and corrected, pinned by a new argument set (section 3, Defect found on
 2026-12-11; section 10, item 10); tests that need POSIX tools are skipped
-where those are missing (section 9); package version raised to 2.1.0.
+where those are missing, and the test fixtures are exempt from line-end
+conversion (section 9); package version raised to 2.1.0.
 
 ## 1. Status
 
@@ -1115,8 +1116,20 @@ they are skipped. Ian ran the suite of 2.0.0 plus the log port (`44da4d2`)
 under Windows on 2026-12-11: 459 tests passed, 22 were skipped, and 41
 failed or stopped in set-up. All 41 were of these kinds or compared a path
 that the test itself had joined with `\`; none showed a defect of the
-package. The skips and the path comparison were added after that run and
-are not yet run under Windows.
+package. The skips and the path comparison were added after that run.
+Ian ran the suite again under Windows with them (`1872790`): 530 passed,
+42 were skipped, one failed. The failing test compared `bins.tsv` of the
+new argument set byte for byte, and git had written that expected file
+with CRLF line ends: `.gitattributes` set `* text=auto` and exempted
+nothing. The older fixture files in that checkout had LF line ends from
+an earlier checkout, which hid the problem; a fresh clone made with
+`core.autocrlf=true` failed 23 tests. `tests/fixtures/**` is now `-text`.
+In a fresh clone with `core.autocrlf=true`, made on Linux, all 573 tests
+pass. The state after that change is not yet run under Windows.
+
+An existing checkout under Windows keeps the files it has already
+written. To refresh them, delete `tests/fixtures` and restore it with
+`git checkout -- tests/fixtures`.
 
 Line coverage of `abaqs/` (section 12):
 
@@ -1271,7 +1284,7 @@ python3 -m pytest tests/test_published_tables.py -q
 10. Closed 2026-12-11: gzip file names are recognised as upstream does,
     in any letter case and for `-op` (section 3, Defect found on
     2026-12-11). Open part: the test suite is not yet run under Windows
-    with the skips of section 9.
+    with the line-end rule for `tests/fixtures` (section 9).
 
 ## 11. Target C: comparison with Table S1
 
