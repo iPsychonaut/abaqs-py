@@ -1125,7 +1125,8 @@ nothing. The older fixture files in that checkout had LF line ends from
 an earlier checkout, which hid the problem; a fresh clone made with
 `core.autocrlf=true` failed 23 tests. `tests/fixtures/**` is now `-text`.
 In a fresh clone with `core.autocrlf=true`, made on Linux, all 573 tests
-pass. The state after that change is not yet run under Windows.
+pass. Ian ran the suite under Windows with that change after refreshing
+the fixture files: 531 passed, 42 were skipped, none failed.
 
 An existing checkout under Windows keeps the files it has already
 written. To refresh them, delete `tests/fixtures` and restore it with
@@ -1283,8 +1284,8 @@ python3 -m pytest tests/test_published_tables.py -q
    depend on JVM identity hash codes, and the runtime lines.
 10. Closed 2026-12-11: gzip file names are recognised as upstream does,
     in any letter case and for `-op` (section 3, Defect found on
-    2026-12-11). Open part: the test suite is not yet run under Windows
-    with the line-end rule for `tests/fixtures` (section 9).
+    2026-12-11). The test suite also runs under Windows: 531 pass and
+    42 are skipped (section 9).
 
 ## 11. Target C: comparison with Table S1
 
