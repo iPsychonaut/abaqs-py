@@ -34,12 +34,12 @@ from __future__ import annotations
 
 import argparse
 import gc
-import gzip
 import logging
 import sys
 import time
 
 from abaqs import __version__
+from abaqs.sequence import open_text_output
 from abaqs.scoring import (
     DEFAULT_BUSCO_LINEAGE,
     DEFAULT_BUSCO_THREADS,
@@ -321,8 +321,7 @@ def main(argv=None) -> None:
     )
 
     if args.output:
-        opener = gzip.open if args.output.lower().endswith('.gz') else open
-        with opener(args.output, 'wt', encoding='utf-8', newline='\n') as fh:
+        with open_text_output(args.output) as fh:
             print_result(result, args.input_gff, fh)
     else:
         print_result(result, args.input_gff)

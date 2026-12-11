@@ -86,7 +86,7 @@ from abaqs.sequence import (
     JAVA_INT_MAX, JAVA_INT_MIN,
     java_hash_order as _java_hash_order, java_string_hash,
     load_default_gene_codes, load_gene_codes_file,
-    open_gzipped_or_plain, parse_gff3_file,
+    open_gzipped_or_plain, open_text_output, parse_gff3_file,
     _gff3_line, _write_scaffolds,
 )
 
@@ -2121,7 +2121,7 @@ def _dump_fasta(proteins: Dict[str, ProteinRecord], path: str, fasta_width: int,
     """Write proteins as FASTA, sorted by id. Mirrors ABAQS.dumpFasta(),
     with its three warning lines for a sequence that is not made of amino
     acid letters and at most one stop at the end."""
-    with open(path, 'w', encoding='utf-8', newline='\n') as out:
+    with open_text_output(path) as out:
         for protein in sorted(proteins.values(), key=lambda p: _natural_compare_key(p.protein_id)):
             seq = protein.sequence
             if _AMINOACID_SEQUENCE_VALID.fullmatch(seq) is None:
@@ -2681,12 +2681,10 @@ def write_filtered_gff(result: ABAQSResult, path: str,
 
     The format (GFF3 or GTF) follows the output file name, as in upstream.
     """
-    import gzip
     support = GffParserSupport.infer_from_file_name(path)
     log.info("Saving after filtering %s records to:'%s'",
              'GTF' if support.name == 'gtf' else 'GFF3', path)
-    opener = gzip.open if str(path).lower().endswith('.gz') else open
-    with opener(path, 'wt', encoding='utf-8', newline='\n') as fh:
+    with open_text_output(path) as fh:
         result.filtered_gff.write_all(fh, fasta_width=fasta_width, parser_support=support)
 
 
