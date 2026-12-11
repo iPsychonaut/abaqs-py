@@ -104,6 +104,9 @@ def test_log_lines_are_identical(case_run):
     name, tmp_path, proc, _ext = case_run
     expected = pe.read_log(EXPECTED / name / "log.txt.gz")
     actual = pe.log_messages(proc.stderr, {str(tmp_path): "{tmp}", str(FIXTURES / "tools"): "{tools}"})
+    # run_abaqs_py joins the -og path with the separator of this system; the
+    # expected log was written where it is "/".
+    actual = [line.replace("{tmp}" + os.sep, "{tmp}/") for line in actual]
     assert [line for line in actual if line.startswith("RAW|")] == []
     assert len(actual) == len(expected)
     assert pe.comparable_log(actual) == pe.comparable_log(expected)

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import importlib.util
+import os
 import sys
 from pathlib import Path
 
@@ -34,12 +35,17 @@ open(folder + "/computations.tsv", "w").write("computations\\n")
 """
 
 
+# phase6_metrics.measure reads the peak memory of a child with os.wait4.
+needs_wait4 = pytest.mark.skipif(not hasattr(os, "wait4"), reason="os.wait4 is not available on this system")
+
+
 def _stub(tmp_path, mode):
     path = tmp_path / f"stub_{mode}.py"
     path.write_text(STUB.format(mode=mode))
     return [sys.executable, str(path)]
 
 
+@needs_wait4
 def test_measure_reports_status_time_and_memory(tmp_path):
     status, wall, rss = metrics.measure([sys.executable, "-c", "x = bytearray(30 * 1024 * 1024)"],
                                         tmp_path / "out", tmp_path / "err")
@@ -49,6 +55,7 @@ def test_measure_reports_status_time_and_memory(tmp_path):
     assert status == 3
 
 
+@needs_wait4
 def test_run_tool_counts_distinct_outputs(tmp_path):
     same = metrics.run_tool("same", _stub(tmp_path, "same"), [], tmp_path / "a", runs=4, timed=2)
     assert same["distinct_digests"] == {file: 1 for file in metrics.OUTPUT_FILES}
@@ -63,11 +70,13 @@ def test_run_tool_counts_distinct_outputs(tmp_path):
     assert varying["distinct_digests"]["result.tsv"] == 1
 
 
+@needs_wait4
 def test_run_tool_stops_on_failure(tmp_path):
     with pytest.raises(RuntimeError, match="exit status 2"):
         metrics.run_tool("bad", [sys.executable, "-c", "raise SystemExit(2)"], [], tmp_path, runs=2, timed=1)
 
 
+@needs_wait4
 def test_metrics_table(tmp_path):
     tool = metrics.run_tool("same", _stub(tmp_path, "same"), [], tmp_path / "a", runs=3, timed=2)
     data = {"machine": {"platform": "test", "python": "3", "java": "none"}, "tools": {"java": tool, "python": tool}}

@@ -9,7 +9,8 @@ the intermediate tables (-vo).
                 controlled); the median of runs 2 to 6 is the warm figure.
   Peak memory   maximum resident set size of the process, from the kernel's
                 resource usage record (the figure `/usr/bin/time -v` prints),
-                median of runs 2 to 6.
+                median of runs 2 to 6. Read with os.wait4, so the script
+                needs Linux or macOS.
   Determinism   SHA-256 of every output file of every run; the number of
                 distinct digests per file is reported (1 = identical bytes).
 
