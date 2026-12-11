@@ -113,6 +113,9 @@ A tab-separated report with two blocks of 14 rows. The first block describes the
 as given. The second describes it after removing transposable-element models and all but the
 longest isoform of each isoform group. `-og` writes that filtered annotation.
 
+A file whose name ends in `.gz`, in any letter case, is read or written through gzip, as
+upstream does. That holds for every input file and for the outputs of `-o`, `-og` and `-op`.
+
 This is the output for the synthetic test genome in `tests/fixtures/data` (a deliberately
 poor annotation), run without BUSCO data:
 
@@ -370,11 +373,14 @@ python -m pip install pytest
 python -m pytest tests -q
 ```
 
-The tests need no Java and no genome data.
+The tests need no Java and no genome data. Some of them start `bash` scripts or the commands
+`true` and `false` in place of the external tools, and four read the peak memory of a child
+process with `os.wait4`. On a system without these, such as Windows outside WSL, those tests
+are skipped and the rest run.
 
 - **Differential tests.** `tests/fixtures/generate_fixtures.py` writes a small synthetic
   genome as GFF3, GFF3 with embedded FASTA, GTF and GenBank-style GFF3. The upstream jar,
-  built from `cbfe3c3`, was run on 21 argument sets; its outputs are stored under
+  built from `cbfe3c3`, was run on 22 argument sets; its outputs are stored under
   `tests/fixtures/expected/java-cbfe3c3`. `tests/test_parity_goldens.py` runs this port with
   the same arguments. The result table, `bins.tsv`, `computations.tsv` and the `-og` file are
   byte-identical, and the sets of TE models, incomplete models, isoform groups and retained
