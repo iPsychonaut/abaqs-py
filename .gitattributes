@@ -3,3 +3,6 @@
 *.py text eol=lf
 *.gz binary
 *.GZ binary
+# Test inputs and expected outputs are compared byte for byte and by
+# SHA-256: no line-end conversion on any system.
+tests/fixtures/** -text
