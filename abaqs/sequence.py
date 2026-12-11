@@ -555,9 +555,7 @@ def parse_gene_codes_text(text: str) -> Dict[int, GeneCode]:
 
 def load_gene_codes_file(path: str) -> Dict[int, GeneCode]:
     """Load and parse an NCBI gc.prt file (plain or gzipped)."""
-    p = Path(path)
-    opener = gzip.open if p.suffix == '.gz' else open
-    with opener(str(p), 'rt') as fh:
+    with open_gzipped_or_plain(str(path)) as fh:
         return parse_gene_codes_text(fh.read())
 
 
@@ -1387,16 +1385,31 @@ def _load_fasta_from_reader(reader) -> Dict[str, str]:
 
 def load_fasta(path: str) -> Dict[str, str]:
     """Load a FASTA file (plain or gzipped) into a name→sequence dict."""
-    opener = gzip.open if path.endswith('.gz') else open
-    with opener(path, 'rt') as fh:
+    with open_gzipped_or_plain(path) as fh:
         return _load_fasta_from_reader(fh)
+
+
+# FilesHelper.GZIP upstream: every input and output file whose name ends in
+# ".gz", in any letter case, is read or written through gzip.
+_GZIP_NAME_RE = re.compile(r'.+\.gz', re.IGNORECASE)
+
+
+def is_gzip_name(path) -> bool:
+    """``FilesHelper.isGzip``: the name ends in ``.gz``, ``.GZ`` or a mix."""
+    return _GZIP_NAME_RE.fullmatch(str(path)) is not None
 
 
 def open_gzipped_or_plain(path: str):
     """Return a text-mode reader for a possibly gzipped file."""
-    if path.endswith('.gz'):
+    if is_gzip_name(path):
         return gzip.open(path, 'rt')
     return open(path, 'r')
+
+
+def open_text_output(path):
+    """Return a text-mode writer; gzipped when the name says so."""
+    opener = gzip.open if is_gzip_name(path) else open
+    return opener(path, 'wt', encoding='utf-8', newline='\n')
 
 
 def parse_gff3_file(path: str,

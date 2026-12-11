@@ -70,7 +70,12 @@ ERROR_EXIT = {
 }
 
 
-@pytest.mark.parametrize("name", ERROR_EXIT)
+# The stand-in tools of these cases are the POSIX commands true and false.
+_POSIX_TOOLS = {"BUSCO tool fails", "InterProScan tool fails", "BUSCO tool gives no output"}
+
+
+@pytest.mark.parametrize("name", [pytest.param(name, marks=pytest.mark.posix_tools) if name in _POSIX_TOOLS
+                                  else name for name in ERROR_EXIT])
 def test_error_exit_prints_one_line_and_ends_with_255(tmp_path, name):
     args, message = ERROR_EXIT[name]
     proc = _run(tmp_path, args)
@@ -114,7 +119,9 @@ def test_other_error_ends_with_1_and_a_traceback(tmp_path, name):
     assert proc.returncode == 1
     lines = _not_log(proc.stderr)
     assert lines[0] == "Traceback (most recent call last):"
-    assert lines[-1].startswith(kind) and text in lines[-1]
+    assert lines[-1].startswith(kind)
+    # Windows does not name the program it could not start.
+    assert text in lines[-1] or (os.name == "nt" and name == "tool not found")
     assert proc.stdout == ""
 
 

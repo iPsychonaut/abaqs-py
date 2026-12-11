@@ -45,13 +45,18 @@ Updated 2026-12-09, after release 2.0.0: the six kinds of log lines that
 only upstream wrote are ported, the log has upstream's line layout and
 level names, and the log of every golden case is compared line by line
 (section 7, Log lines; section 10, item 9). No output file changes.
+Updated 2026-12-11: a parity defect in the rule for gzip file names found
+and corrected, pinned by a new argument set (section 3, Defect found on
+2026-12-11; section 10, item 10); tests that need POSIX tools are skipped
+where those are missing, and the test fixtures are exempt from line-end
+conversion (section 9); package version raised to 2.1.0.
 
 ## 1. Status
 
 | Target | Criterion | Status |
 |---|---|---|
 | A, formula | composite reproduces published tables S1A, S1B, S5 and the S4 no-TE variant within 1e-6 | Passes. Run by Ian on 2026-12-06 at commit `c7f7e14` against CSVs exported from the publisher's xlsx files: 9 tests pass. S1A, S1B and S5 reproduce within 1e-6 (1,832 rows); the S4 no-TE variant reproduces within 1e-6 for the 88 S4 rows that have a row in S5; the raw-D guard passes. Five S4 rows have no published components (section 10, item 1). The derived CSVs are committed (`17d5230`, confirmed by Ian on 2026-12-06), so the test runs in every checkout. |
-| B, upstream Java at `3059a80` | every row of both blocks identical at 4 decimals, intermediates within 1e-9, identical TE, incomplete, isoform and retained-mRNA sets | Passes on the synthetic fixtures (21 argument sets, section 3; one was added on 2026-12-08 with the correction of a defect in the incomplete-gene rule) and on six real genomes, Aalte1, Altalt1, Neucr2, Sclci1, Mycoli1 and Hanuv1, with a fixed BUSCO string (section 3, Real genomes). Neucr2 has 898 isoform groups; Sclci1 has 7,482 TE models; Mycoli1 has 97,030 gene models and 22,674 incomplete models. The same six genomes also pass in the 36 runs of Phase 5, which use each genome's own BUSCO summary, both reference distributions and three `-sdc` values (section 11). The seventh genome of the matrix, Alaesc1, is not run: its inputs are archived at JGI (section 3). |
+| B, upstream Java at `3059a80` | every row of both blocks identical at 4 decimals, intermediates within 1e-9, identical TE, incomplete, isoform and retained-mRNA sets | Passes on the synthetic fixtures (22 argument sets, section 3; one was added on 2026-12-08 with the correction of a defect in the incomplete-gene rule, one on 2026-12-11 with the correction of the rule for gzip file names) and on six real genomes, Aalte1, Altalt1, Neucr2, Sclci1, Mycoli1 and Hanuv1, with a fixed BUSCO string (section 3, Real genomes). Neucr2 has 898 isoform groups; Sclci1 has 7,482 TE models; Mycoli1 has 97,030 gene models and 22,674 incomplete models. The same six genomes also pass in the 36 runs of Phase 5, which use each genome's own BUSCO summary, both reference distributions and three `-sdc` values (section 11). The seventh genome of the matrix, Alaesc1, is not run: its inputs are archived at JGI (section 3). |
 | C, published per-genome numbers | report only | Done for six genomes (section 11). The September reference distribution reproduces the published PLD; no `-sdc` value reproduces the published TE fraction. Published ABAQS is reproduced within 0.0006 for Aalte1, Altalt1 and Hanuv1, within 0.003 for Mycoli1, and not for Neucr2 and Sclci1. |
 
 Phase 6 (improvement metrics) was started on 2026-12-07 (section 12): three
@@ -152,7 +157,7 @@ of `tests/fixtures/cases.json` and stored the outputs. `tests/test_parity_golden
 runs abaqs-py with exactly the same arguments and compares.
 No Java is needed to run the tests.
 
-Result for all 21 argument sets:
+Result for all 22 argument sets:
 
 | Check | Criterion in the handoff | Result |
 |---|---|---|
@@ -192,10 +197,14 @@ filtering, a = after filtering; id counts are for the first pass):
 | `gff3_external_commands` | 0.3345 | 0.4134 | 0.2876 / 0.2917 | 0.6154 / 0.7059 | 0.1026 / 0.0000 | 0.2564 / 0.0392 | 8 | 30 | 20 | 52 |
 | `gff3_proteins_fasta_width_60` | 0.3567 | 0.4450 | 0.2876 / 0.2917 | 0.6154 / 0.7059 | 0.1026 / 0.0000 | 0.2564 / 0.0392 | 8 | 30 | 20 | 52 |
 | `gff3_leading_stop` | 0.0537 | 0.0537 | 0.0065 / 0.0065 | 0.4444 / 0.4444 | 0.0000 / 0.0000 | 0.0000 / 0.0000 | 0 | 5 | 0 | 9 |
+| `gff3_gzip_upper_case_names` | 0.3567 | 0.4450 | 0.2876 / 0.2917 | 0.6154 / 0.7059 | 0.1026 / 0.0000 | 0.2564 / 0.0392 | 8 | 30 | 20 | 52 |
 
 "Incomplete genes factor" in the result table is one minus the incomplete
 fraction, so 0.6154 with 30 incomplete models of 78. `gff3_leading_stop`
 runs on its own input of nine models (see the next subsection).
+`gff3_gzip_upper_case_names` reads the inputs of `gff3_proteins_fasta`
+from gzipped files named in upper case and gives the same numbers (see
+Defect found on 2026-12-11).
 
 ### Defect found on 2026-12-08: proteins that begin with a stop codon
 
@@ -378,6 +387,63 @@ Java). This is as before the change. Upstream builds the two id mappers
 between the conversion of `-g` and that of `-io`; abaqs-py builds them
 later, so with a bad mapper and a bad number the two programs can name
 different errors. The status is 1 in both.
+
+### Defect found on 2026-12-11: gzip file names
+
+Upstream decides by the file name alone whether a file goes through
+gzip. `FilesHelper` has
+
+```java
+public static final Pattern GZIP = Pattern.compile("(.+)\\.gz",Pattern.CASE_INSENSITIVE);
+```
+
+and `isGzip` is asked for every optionally gzipped input (annotation,
+scaffolds, proteins, domains, BUSCO summary, gene code table, the two TE
+lists, reference distribution) and for the three output files (`-o`,
+`-og`, `-op`). The letter case of the ending does not matter.
+
+The port differed in two places, in every release up to 2.0.0:
+
+| Case | Upstream | abaqs-py up to 2.0.0 |
+|---|---|---|
+| Input file named `.GZ`, `.Gz` or `.gZ` (`-ig`, `-is`, `-ip`, `-id`, `-ibf`, `-ilr`, `-igc`, `-ite`, `-ise`) | read through gzip | opened as text: `UnicodeDecodeError`, exit status 1 |
+| `-op` with a name ending in `.gz`, any letter case | written through gzip | written as plain text under that name |
+
+Inputs named in lower case and the outputs `-o` and `-og` were handled
+as upstream does.
+
+How it was found: two open pull requests from another contributor
+(pull requests 2 and 3 of the repository, an independent port to
+`3059a80`) list behaviours of upstream. Each was run through `main` and
+the jar of `cbfe3c3`. The result table and the filtered annotation of
+the fixture `two_isoforms` of those pull requests, FASTA headers that
+contain `;`, an annotation named `.GTF` in upper case, a GFF3 file in a
+folder whose name contains `.gtf`, and protein sequences in lower case
+all gave identical output. The two cases of the table did not.
+
+Correction: `abaqs.sequence.is_gzip_name` is upstream's pattern;
+`open_gzipped_or_plain` (every input) and the new `open_text_output`
+(`-o`, `-og`, `-op`) use it.
+
+Checks, against the jar of `cbfe3c3` on the fixture:
+
+- Each of the nine input options with a file named in upper case, and
+  `-igc` with one named in lower case: exit status 0 in both programs,
+  result table and filtered annotation identical (ten runs).
+- `-o r.TSV.GZ -og f.gff3.Gz -op p.fasta.GZ`: gzip files from both
+  programs, identical after decompression.
+- New argument set `gff3_gzip_upper_case_names`: annotation, scaffolds
+  and domains from gzipped files named in upper case, `-op` to a name
+  ending in `.FASTA.GZ`. All golden comparisons pass, the log line by
+  line included. With the code of 2.0.0 the case stops with the error
+  above.
+- `tests/test_gzip_names.py`: the pattern, each input option on its own
+  with `.gz` and `.GZ` against the plain file, the three outputs against
+  their plain form, and `-op` to a `.GZ` name read back with `-ip`.
+
+Effect on the results in this report: none. The real-genome runs used
+input names ending in lower-case `.gz` or plain names, and none wrote
+`-op` to a gzip name.
 
 ### Baseline before the port
 
@@ -1039,7 +1105,31 @@ for an upstream report. Others:
 python3 -m pytest tests -q
 ```
 
-522 tests pass, none is skipped. No Java needed.
+573 tests pass, none is skipped (Linux). No Java needed.
+
+Sixteen tests start `bash` scripts or the commands `true` and `false` in
+place of the external tools (marker `posix_tools`, set in
+`tests/conftest.py`), the 22 tests of `tests/test_external_commands.py`
+do the same, and four tests of `tests/test_phase6_tools.py` read the peak
+memory of a child process with `os.wait4`. On a system without these
+they are skipped. Ian ran the suite of 2.0.0 plus the log port (`44da4d2`)
+under Windows on 2026-12-11: 459 tests passed, 22 were skipped, and 41
+failed or stopped in set-up. All 41 were of these kinds or compared a path
+that the test itself had joined with `\`; none showed a defect of the
+package. The skips and the path comparison were added after that run.
+Ian ran the suite again under Windows with them (`1872790`): 530 passed,
+42 were skipped, one failed. The failing test compared `bins.tsv` of the
+new argument set byte for byte, and git had written that expected file
+with CRLF line ends: `.gitattributes` set `* text=auto` and exempted
+nothing. The older fixture files in that checkout had LF line ends from
+an earlier checkout, which hid the problem; a fresh clone made with
+`core.autocrlf=true` failed 23 tests. `tests/fixtures/**` is now `-text`.
+In a fresh clone with `core.autocrlf=true`, made on Linux, all 573 tests
+pass. The state after that change is not yet run under Windows.
+
+An existing checkout under Windows keeps the files it has already
+written. To refresh them, delete `tests/fixtures` and restore it with
+`git checkout -- tests/fixtures`.
 
 Line coverage of `abaqs/` (section 12):
 
@@ -1191,6 +1281,10 @@ python3 -m pytest tests/test_published_tables.py -q
    upstream's order where upstream defines one (section 7, Log lines).
    What cannot be matched is listed there: three orders or counts that
    depend on JVM identity hash codes, and the runtime lines.
+10. Closed 2026-12-11: gzip file names are recognised as upstream does,
+    in any letter case and for `-op` (section 3, Defect found on
+    2026-12-11). Open part: the test suite is not yet run under Windows
+    with the line-end rule for `tests/fixtures` (section 9).
 
 ## 11. Target C: comparison with Table S1
 
@@ -1534,17 +1628,17 @@ own requirements (README, Installation).
 
 ### Test coverage
 
-522 tests. Line coverage of `abaqs/`: 93 % (2,647 statements, 198 not run).
+573 tests. Line coverage of `abaqs/`: 93 % (2,652 statements, 193 not run).
 Before the optimisation tests were added it was 77 % with 301 tests; the
 new tests run the command line in process on every golden argument set.
 
 | Module | Statements | Not run | Coverage |
 |---|---|---|---|
 | `abaqs/__init__.py` | 1 | 0 | 100 % |
-| `abaqs/cli.py` | 113 | 4 | 96 % |
+| `abaqs/cli.py` | 112 | 4 | 96 % |
 | `abaqs/features.py` | 210 | 16 | 92 % |
-| `abaqs/scoring.py` | 1,453 | 125 | 91 % |
-| `abaqs/sequence.py` | 867 | 50 | 94 % |
+| `abaqs/scoring.py` | 1,456 | 125 | 91 % |
+| `abaqs/sequence.py` | 870 | 45 | 95 % |
 | `abaqs/__main__.py` | 3 | 3 | 0 % |
 
 `abaqs/__main__.py` and `abaqs.cli.run` are run by the tests only in child

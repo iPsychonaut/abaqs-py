@@ -197,6 +197,16 @@
       "-op",
       "{tmp}/proteins.fasta"
     ],
+    "gff3_gzip_upper_case_names": [
+      "-ig",
+      "synth1.upper.GFF3.GZ",
+      "-is",
+      "synth1.upper.FASTA.GZ",
+      "-id",
+      "synth1.upper.TSV.GZ",
+      "-op",
+      "{tmp}/proteins.FASTA.GZ"
+    ],
     "gff3_proteins_fasta_width_60": [
       "-ig",
       "synth1.gff3",
