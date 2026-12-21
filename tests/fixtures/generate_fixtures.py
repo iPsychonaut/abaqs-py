@@ -3,13 +3,13 @@
 
 Writes a small soft-masked genome and matching annotation files into
 ``tests/fixtures/data``. The gene models are designed so that each scoring
-path of upstream ABAQS (commit cbfe3c3) is exercised at least once. The
+path of upstream ABAQS v1.1.0 (commit d10ff7d) is exercised at least once. The
 intent of every model is recorded in the ``note`` attribute of its gene line
 and in ``data/MODELS.tsv``.
 
 The script uses only the standard library and a fixed seed, so repeated runs
 produce byte-identical files. Golden Java outputs for these inputs are
-created by ``tests/parity/make_java_goldens.sh``.
+created by ``tests/parity/make_java_goldens.py``.
 
 Usage:
     python3 tests/fixtures/generate_fixtures.py

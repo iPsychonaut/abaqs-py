@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Differential comparison of two ABAQS runs (upstream Java vs abaqs-py).
 
-Compares the two-block result table that upstream prints since commit
-cbfe3c3 ("before filtering" and "after filtering"), and, when given, the
+Compares the two-block result table from upstream ABAQS v1.1.0
+(d10ff7d) ("before filtering" and "after filtering"), and, when given, the
 intermediate files and per-model decisions:
 
   result table       every row of both blocks. Tier 1: same printed value.
@@ -144,7 +144,8 @@ def main() -> int:
     elif tier1_ok:
         verdict, code = "PASS: every row of both blocks is identical as printed (Tier 1)", 0
     elif tier2_ok:
-        verdict = f"PASS within tol={a.tol} (Tier 2); some printed values differ"
+        verdict = ("FAIL: printed values differ in strict mode" if a.strict else
+                   f"PASS within tol={a.tol} (Tier 2); some printed values differ")
         code = 1 if a.strict else 0
     else:
         verdict, code = f"FAIL: numeric difference beyond tol={a.tol}", 1

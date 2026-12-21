@@ -48,7 +48,10 @@ mkdir -p "$OUT_DIR"
 # Find the first file matching a (case-insensitive) glob anywhere under RAW_DIR.
 # Recursive so it works whether the Globus download is flat or keeps its nested
 # Altalt1/Mycocosm/Annotation/... directory layout.
-find_one() { find "$RAW_DIR" -type f -iname "$1" 2>/dev/null | sort | head -n1; }
+find_one() {
+  [[ -d "$RAW_DIR" ]] || return 0
+  find "$RAW_DIR" -type f -iname "$1" | sort | sed -n '1p'
+}
 
 # GFF3: prefer the clean, FILTERED GeneCatalog .gff3.gz (both tools read .gz
 # directly). Fall back to an extracted/tarballed all-models GFF3 if that's all
@@ -75,8 +78,11 @@ SCAFFOLDS="${SCAFFOLDS:-$(find_one "${GENOME}_AssemblyScaffolds_Repeatmasked.fas
 
 # Domains (IPR/Pfam): prefer the GeneCatalog table so its protein IDs match the
 # GeneCatalog GFF3 above.
-DOMAINS="${DOMAINS:-$(find_one "${GENOME}_GeneCatalog_*_IPR.tab.gz")}"
-[[ -z "$DOMAINS" ]] && DOMAINS="$(find_one "${GENOME}_*_IPR.tab.gz")"
+# Set DOMAINS to an empty string to exercise v1.1.0 without a domain source.
+if [[ -z "${DOMAINS+x}" ]]; then
+  DOMAINS="$(find_one "${GENOME}_GeneCatalog_*_IPR.tab.gz")"
+  [[ -z "$DOMAINS" ]] && DOMAINS="$(find_one "${GENOME}_*_IPR.tab.gz")"
+fi
 
 # Shared argument list, identical for both tools.
 COMMON_ARGS=( -ig "$GFF3" -is "$SCAFFOLDS" )
@@ -94,9 +100,7 @@ fi
 if [[ -n "$DOMAINS" ]]; then
   COMMON_ARGS+=( -id "$DOMAINS" )
 else
-  echo "ERROR: no ${GENOME}_*_IPR.tab.gz found. Upstream ABAQS at the pinned commit stops with a" >&2
-  echo "       NullPointerException when neither -id nor -icl is given." >&2
-  exit 3
+  echo "No domain file found. Using the v1.1.0 no-domain rule." >&2
 fi
 
 echo "==> Inputs:"
@@ -113,18 +117,18 @@ PY_OG="$OUT_DIR/${GENOME}_python_filtered.gff3"
 rm -rf "$JAVA_VO" "$PY_VO"; mkdir -p "$JAVA_VO" "$PY_VO"
 
 # ---------- Run JAVA ----------
-# Upstream writes its verbose log to stdout; abaqs-py logs to stderr.
+# Both programs send verbose logs to stdout.
 echo "==> Running Java..."
-j_start=$(date +%s.%N)
+j_start=$(python3 -c 'import time; print(time.time())')
 java -jar "$JAR" "${COMMON_ARGS[@]}" -v -vo "$JAVA_VO" -og "$JAVA_OG" -o "$JAVA_OUT" > "$JAVA_LOG"
-j_end=$(date +%s.%N)
+j_end=$(python3 -c 'import time; print(time.time())')
 J_SECS=$(awk "BEGIN{printf \"%.2f\", $j_end-$j_start}")
 
 # ---------- Run PYTHON (same inputs, same arguments) ----------
 echo "==> Running Python..."
-p_start=$(date +%s.%N)
-$PY_ABAQS "${COMMON_ARGS[@]}" -v -vo "$PY_VO" -og "$PY_OG" -o "$PY_OUT" 2> "$PY_LOG"
-p_end=$(date +%s.%N)
+p_start=$(python3 -c 'import time; print(time.time())')
+$PY_ABAQS "${COMMON_ARGS[@]}" -v -vo "$PY_VO" -og "$PY_OG" -o "$PY_OUT" > "$PY_LOG"
+p_end=$(python3 -c 'import time; print(time.time())')
 P_SECS=$(awk "BEGIN{printf \"%.2f\", $p_end-$p_start}")
 
 echo "==> Runtime: Java ${J_SECS}s   Python ${P_SECS}s"
@@ -138,7 +142,7 @@ python3 "$COMPARE" \
   --java-log "$JAVA_LOG" --python-log "$PY_LOG" \
   --java-og "$JAVA_OG" --python-og "$PY_OG" \
   --java-secs "$J_SECS" --python-secs "$P_SECS" \
-  --tol "$TOL" \
+  --strict --tol "$TOL" \
   --report "$REPORT" || status=$?
 
 echo

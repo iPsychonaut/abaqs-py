@@ -12,17 +12,7 @@ Mirrors:
   org.mycocosm.framework.fasta.* (the bits used by ABAQS)
   org.mycocosm.framework.collections.CollectionsHelper#binCollectionWithFixedBinSize
 
-Parity target: upstream commit cbfe3c3 (2026-12-08).
-
-Inputs on which upstream throws are handled more leniently here, because
-there is no upstream result to match:
-  - ``Strand.of`` returns ``Strand.unknown`` for unrecognized characters
-    (logs a warning) instead of throwing IllegalArgumentException; empty
-    input returns ``Strand.unknown`` instead of ``null``.
-  - GFF lines with fewer than 8 columns are skipped.
-  - GTF lines with a record type that upstream does not know are skipped
-    with a warning (upstream fails with a NullPointerException).
-  - Binning: empty input returns ``[]`` instead of indexing an empty list.
+Parity target: upstream v1.1.0, commit d10ff7d (2026-12-18).
 
 Other differences in structure, not behaviour:
   - ``load_gene_codes_file(path)`` and ``parse_gene_codes_text(text)`` are
@@ -37,6 +27,7 @@ import importlib.resources as _ir
 import logging
 import math
 import re
+from decimal import Decimal
 from enum import Enum
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple, TypeVar
@@ -104,14 +95,13 @@ class Strand(Enum):
     unknown = '?'
 
     @staticmethod
-    def of(s: str) -> 'Strand':
+    def of(s: str) -> Optional['Strand']:
         if not s:
-            return Strand.unknown
+            return None
         ch = s[0]
         mapped = _STRAND_BY_CHAR.get(ch)
         if mapped is None:
-            log.warning("Unrecognized strand character %r; coercing to '?'", ch)
-            return Strand.unknown
+            raise ValueError(f"Illegal strand character: {ch!r}")
         return mapped
 
 
@@ -242,18 +232,20 @@ def _parse_phase(s: str) -> int:
     return -1 if s in ('.', '') else int(s)
 
 
-def _parse_attributes(attr_str: str) -> Dict[str, str]:
-    """Parse a GFF3 attributes column.
+def _parse_attributes(attr_str: str, *, lenient: bool = False) -> Dict[str, str]:
+    """Java drops trailing empty parts but rejects other malformed attributes.
 
-    Upstream splits on ``;`` and requires every part to match ``(\\S+)=(.*)``.
-    Empty parts, a lone ``.`` and parts with surrounding blanks make upstream
-    throw; they are accepted here.
+    The legacy parser also accepts a dot, empty parts and leading spaces.
     """
-    if not attr_str or attr_str == '.':
+    if not attr_str or (lenient and attr_str == '.'):
         return {}
     result: Dict[str, str] = {}
     plain = '\n' not in attr_str
-    for part in attr_str.split(';'):
+    # Pattern.split drops all trailing empty fields, including a lone delimiter.
+    body = attr_str.rstrip(';')
+    if not body:
+        return {}
+    for part in body.split(';'):
         # Usual case: one '=', and a key made of letters, digits and '_'.
         # The pattern below then splits at that '=' and the key needs no
         # unescaping.
@@ -261,9 +253,11 @@ def _parse_attributes(attr_str: str) -> Dict[str, str]:
         if sep and plain and '=' not in value and key.isidentifier():
             result[key] = value if '%' not in value else _unescape(value)
             continue
-        if not part.strip():
-            continue
-        m = _ATTR_PARSE_RE.fullmatch(part) or _ATTR_PARSE_RE.fullmatch(part.strip())
+        m = _ATTR_PARSE_RE.fullmatch(part)
+        if lenient and not m:
+            if not part.strip():
+                continue
+            m = _ATTR_PARSE_RE.fullmatch(part.strip())
         if m:
             result[_unescape(m.group(1))] = _unescape(m.group(2))
         else:
@@ -675,8 +669,8 @@ class Gff3Record:
 
         Mirrors Gff3Record.fromLine: empty lines and comments are ignored,
         ``##`` and ``#!`` lines become meta records, ``##FASTA`` becomes the
-        FASTA marker, and a record whose type is not in ``Gff3Type`` is
-        dropped with a warning.
+        FASTA marker. Unknown GFF3 types are skipped with a warning.
+        Unknown GTF types and missing required columns stop the parse.
         """
         support = parser_support or GffParserSupport.gff()
         line = line.rstrip('\n\r')
@@ -694,14 +688,9 @@ class Gff3Record:
                 if key == 'FASTA':
                     return Gff3Record._fasta_marker()
                 return Gff3Record._meta(key, val)
-            parts = line.split('\t')
-            if len(parts) < 8:
-                # Upstream reads the type first: an unknown one gives the
-                # same warning as on a full line. With a known type it
-                # fails on the missing column; the port drops the line.
-                if len(parts) > 2 and support.to_type(parts[2]) is None:
-                    log.warning("Unrecognized GFF record type:'%s'", parts[2])
-                return None
+            # Pattern.split discards trailing empty columns. Like Java, read
+            # the type before accessing the remaining required columns.
+            parts = line.rstrip('\t').split('\t')
             seqid   = parts[0]
             if '%' in seqid:
                 seqid = _unescape(seqid)
@@ -729,8 +718,17 @@ class Gff3Record:
             else:
                 raise ValueError(f"Missing ID attribute in GFF3 line: {line!r}")
         except (ValueError, IndexError) as e:
+            # Report short rows only when the missing column is reached.
+            # An earlier invalid value or unknown feature takes precedence.
+            detail = str(e)
+            if isinstance(e, IndexError):
+                row = line.rstrip('\t')
+                count = row.count('\t') + 1 if row else 0
+                if count < 8:
+                    detail = ("Malformed GFF/GTF record: expected at least 8 "
+                              f"tab-separated columns, found {count}")
             raise ValueError(
-                f"Exception while parsing GFF3 line: {line!r} -- {e}"
+                f"Exception while parsing GFF3 line: {line!r} -- {detail}"
             ) from e
 
     # ---- Parent-child management -----------------------------------------
@@ -908,12 +906,14 @@ class Gff3Record:
     def _write_generic(self, out, support: 'GffParserSupport') -> None:
         """``write`` for any dialect, record by record."""
         if self.category == Gff3RecordCategory.regular:
+            if self.strand is None:
+                raise ValueError(f"Cannot write record {self.id!r} with an empty strand")
             out.write(
                 f"{_escape(self.seqid)}\t{_escape(self.source)}\t"
                 f"{support.from_type(self.type)}\t"
                 f"{self.start}\t{self.end}\t"
                 f"{self._format_score()}\t"
-                f"{self.strand.value if self.strand else '.'}\t"
+                f"{self.strand.value}\t"
                 f"{self._format_phase()}\t"
                 f"{support.format_attributes(self)}\n"
             )
@@ -984,19 +984,34 @@ def _gff3_line(rec: 'Gff3Record', support: 'GffParserSupport') -> str:
         score_text = _java_double_to_string(score)
     type_ = rec.type
     strand = rec.strand
+    if strand is None:
+        raise ValueError(f"Cannot write record {rec.id!r} with an empty strand")
     phase = rec.phase
     return (f"{_escape_cached(rec.seqid)}\t{_escape_cached(rec.source)}\t"
             f"{type_._name_ if type_ is not None else '.'}\t"
             f"{rec.start}\t{rec.end}\t{score_text}\t"
-            f"{strand._value_ if strand else '.'}\t"
+            f"{strand._value_}\t"
             f"{'.' if phase < 0 else phase}\t{column}\n")
 
 
 def _java_double_to_string(value: float) -> str:
-    """Approximation of Double.toString for GFF score columns."""
-    if value == int(value) and abs(value) < 1e7:
-        return f"{value:.1f}"
-    return repr(value)
+    """Use JDK 21 Double.toString notation for a nonzero GFF score."""
+    if math.isinf(value):
+        return '-Infinity' if value < 0 else 'Infinity'
+    text = repr(float(value))
+    if 1e-3 <= abs(value) < 1e7:
+        return text
+    # Rescale the shortest decimal without rounding its significant digits.
+    mantissa, exponent = format(Decimal(text), 'E').split('E')
+    if '.' in mantissa:
+        mantissa = mantissa.rstrip('0')
+        if mantissa.endswith('.'):
+            mantissa += '0'
+    else:
+        # Java chooses the closest two-digit representation for very small
+        # values with a one-digit round trip (e.g. 5e-324 becomes 4.9E-324).
+        mantissa, exponent = format(value, '.1e').split('e')
+    return f"{mantissa}E{int(exponent)}"
 
 
 # =============================================================================
@@ -1013,6 +1028,9 @@ class GffParserSupport:
 
     name = 'gff'
 
+    def __init__(self, *, lenient_attributes: bool = False):
+        self.lenient_attributes = lenient_attributes
+
     @staticmethod
     def gff() -> 'GffParserSupport':
         return GffParserSupport()
@@ -1022,16 +1040,16 @@ class GffParserSupport:
         return _GtfParserSupport()
 
     @staticmethod
-    def infer_from_file_name(path: str) -> 'GffParserSupport':
+    def infer_from_file_name(path: str, *, lenient_attributes: bool = False) -> 'GffParserSupport':
         """GTF when the file name contains ``.gtf`` (any case), else GFF3."""
         if _GTF_FILE_NAME_RE.fullmatch(Path(str(path)).name):
             return GffParserSupport.gtf()
-        return GffParserSupport.gff()
+        return GffParserSupport(lenient_attributes=lenient_attributes)
 
     # ---- GFF3 behaviour ---------------------------------------------------
 
     def parse_attributes(self, attributes: str) -> Dict[str, str]:
-        return _parse_attributes(attributes)
+        return _parse_attributes(attributes, lenient=self.lenient_attributes)
 
     def get_id(self, type_: Gff3Type, attributes: Dict[str, str]) -> Optional[str]:
         return attributes.get(Gff3Record.ATTRIBUTE_ID)
@@ -1085,9 +1103,7 @@ class _GtfParserSupport(GffParserSupport):
     def to_type(self, type_str: str) -> Optional[Gff3Type]:
         type_ = Gff3Type.value_of_or_none(type_str)
         if type_ is None:
-            log.warning("GTF record type '%s' is not known to upstream ABAQS, "
-                        "which fails on this input; the line is skipped", type_str)
-            return None
+            raise ValueError(f"Unknown GTF record type: {type_str!r}")
         if type_ == Gff3Type.transcript:
             return Gff3Type.mRNA
         return type_
@@ -1447,14 +1463,12 @@ def bin_collection_fixed_bin_size(
 
     Mirrors CollectionsHelper.binCollectionWithFixedBinSize().
     """
-    if not data:
-        return []
-
+    # Empty data can only be binned if both bounds are supplied.
     entries = sorted(((to_bin_value(item), item) for item in data),
                      key=lambda x: x[0])
 
-    min_bin = min_value if min_value is not None else entries[0][0]
-    max_bin = max_value if max_value is not None else entries[-1][0]
+    min_bin = entries[0][0] if min_value is None or math.isnan(min_value) else min_value
+    max_bin = entries[-1][0] if max_value is None or math.isnan(max_value) else max_value
 
     num_bins = int(math.floor((max_bin - min_bin) / bin_step))
 

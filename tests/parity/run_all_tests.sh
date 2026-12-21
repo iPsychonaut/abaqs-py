@@ -25,7 +25,7 @@ PY_ABAQS="${PY_ABAQS:-abaqs}"
 ABAQS_ENV="${ABAQS_ENV:-abaqs}"
 # Work even without `conda activate abaqs`: fall back to the env's abaqs binary
 # (its pip shebang pins the env python, so the port imports correctly).
-if ! command -v "$PY_ABAQS" >/dev/null 2>&1; then
+if ! command -v "$PY_ABAQS" >/dev/null 2>&1 && command -v conda >/dev/null 2>&1; then
   cand="$(conda info --base 2>/dev/null)/envs/$ABAQS_ENV/bin/abaqs"
   [ -x "$cand" ] && PY_ABAQS="$cand"
 fi
@@ -47,11 +47,14 @@ GFF3_ID_MAPPER="${GFF3_ID_MAPPER-$JGI_GFF3_ID_MAPPER}"
 mkdir -p "$OUT_DIR"; WORK="$OUT_DIR/work"; mkdir -p "$WORK"
 [[ -f "$JAR" ]] || { echo "ERROR: jar not found: $JAR  (run setup_env.sh)" >&2; exit 2; }
 
-now()  { date +%s.%N; }
+now()  { python3 -c 'import time; print(time.time())'; }
 secs() { awk "BEGIN{printf \"%.2f\", $2-$1}"; }
 
 # ---------- Resolve inputs ----------
-find_one() { find "$RAW_DIR" -type f -iname "$1" 2>/dev/null | sort | head -n1; }
+find_one() {
+  [[ -d "$RAW_DIR" ]] || return 0
+  find "$RAW_DIR" -type f -iname "$1" | sort | sed -n '1p'
+}
 
 GFF3="${GFF3:-$(find_one "${GENOME}_GeneCatalog_*.gff3.gz")}"
 [[ -z "$GFF3" ]] && GFF3="$(find_one "${GENOME}_GeneCatalog_*.gff3")"
@@ -61,8 +64,11 @@ SCAFFOLDS="${SCAFFOLDS:-$(find_one "${GENOME}_AssemblyScaffolds_Repeatmasked.fas
 [[ -z "$SCAFFOLDS" ]] && SCAFFOLDS="$(find_one "${GENOME}_AssemblyScaffolds.fasta.gz")"
 [[ -n "$SCAFFOLDS" && -f "$SCAFFOLDS" ]] || { echo "ERROR: scaffolds not found under $RAW_DIR" >&2; exit 3; }
 
-DOMAINS="${DOMAINS:-$(find_one "${GENOME}_GeneCatalog_*_IPR.tab.gz")}"
-[[ -z "$DOMAINS" ]] && DOMAINS="$(find_one "${GENOME}_*_IPR.tab.gz")"
+# Set DOMAINS to an empty string to exercise v1.1.0 without a domain source.
+if [[ -z "${DOMAINS+x}" ]]; then
+  DOMAINS="$(find_one "${GENOME}_GeneCatalog_*_IPR.tab.gz")"
+  [[ -z "$DOMAINS" ]] && DOMAINS="$(find_one "${GENOME}_*_IPR.tab.gz")"
+fi
 
 # Shared scoring args (identical across all three runs, sans BUSCO source).
 SCORE_ARGS=( -ig "$GFF3" -is "$SCAFFOLDS" )
@@ -70,9 +76,7 @@ SCORE_ARGS=( -ig "$GFF3" -is "$SCAFFOLDS" )
 if [[ -n "$DOMAINS" ]]; then
   SCORE_ARGS+=( -id "$DOMAINS" )
 else
-  echo "ERROR: no IPR domains file. Upstream ABAQS at the pinned commit stops with a" >&2
-  echo "       NullPointerException when neither -id nor -icl is given." >&2
-  exit 3
+  echo "No domain file found. Using the v1.1.0 no-domain rule." >&2
 fi
 
 echo "==> Inputs:"
@@ -138,7 +142,7 @@ fi
 
 # ---------- 3) Python (compleasm BUSCO) ----------
 echo "==> [3/3] Python (compleasm BUSCO)..."
-t0=$(now); $PY_ABAQS "${SCORE_ARGS[@]}" -ibf "$SUMMARY" -o "$PC_OUT"; t1=$(now)
+t0=$(now); $PY_ABAQS "${SCORE_ARGS[@]}" --compleasm-summary "$SUMMARY" -o "$PC_OUT"; t1=$(now)
 PC_SECS=$(secs "$t0" "$t1")
 
 echo "==> Runtime: java ${J_SECS}s  py-busco ${PB_SECS}s  py-compleasm ${PC_SECS}s"
@@ -149,7 +153,7 @@ python3 "$COMPARE" \
   --genome "$GENOME" \
   --java "$JAVA_OUT" --py-busco "$PB_OUT" --py-compleasm "$PC_OUT" \
   --secs-java "$J_SECS" --secs-py-busco "$PB_SECS" --secs-py-compleasm "$PC_SECS" \
-  --tol "$TOL" --report "$REPORT" || status=$?
+  --strict --tol "$TOL" --report "$REPORT" || status=$?
 
 echo
 echo "==> Three-way report: $REPORT"

@@ -1,8 +1,8 @@
 """Exit status and error output of the command line.
 
-Upstream (commit cbfe3c3) ends in one of three ways when it does not
+Upstream ends in one of three ways when it does not
 finish. The expected values are those the upstream jar gave for the same
-command lines on 2026-12-09.
+command lines at cbfe3c3. The v1.1.0 checks also cover the help switches.
 
   255  commons-cli cannot parse the command line (System.exit(-1)).
   255  an ErrorExitException: its message alone on stderr.
@@ -41,9 +41,9 @@ def _not_log(text):
 
 
 COMMAND_LINE = {
-    "no arguments": ([], "the following arguments are required: -ig/--input-gff"),
-    "unknown option": (OK + ["--nope"], "unrecognized arguments: --nope"),
-    "option without its value": (["-ig"], "expected one argument"),
+    "no arguments": ([], "Missing required option: ig"),
+    "unknown option": (OK + ["--nope"], "Unrecognized option: --nope"),
+    "option without its value": (["-ig"], "Missing argument for option: ig"),
     "bad value of a Python extension": (OK + ["--shuffle-seed", "x"], "invalid int value"),
 }
 
@@ -53,10 +53,9 @@ def test_command_line_error_ends_with_255(tmp_path, name):
     args, message = COMMAND_LINE[name]
     proc = _run(tmp_path, args)
     assert proc.returncode == 255
-    assert proc.stdout == ""
+    assert proc.stdout.startswith("usage: abaqs")
     lines = _not_log(proc.stderr)
-    assert lines[0].startswith("usage: abaqs")
-    assert lines[-1].startswith("abaqs: error: ") and message in lines[-1]
+    assert lines[-1].startswith("Error parsing command line: ") and message in lines[-1]
     assert "Traceback" not in proc.stderr
 
 
@@ -122,14 +121,14 @@ def test_other_error_ends_with_1_and_a_traceback(tmp_path, name):
     assert lines[-1].startswith(kind)
     # Windows does not name the program it could not start.
     assert text in lines[-1] or (os.name == "nt" and name == "tool not found")
-    assert proc.stdout == ""
+    assert _not_log(proc.stdout) == []
 
 
 def test_bad_values_stop_before_the_first_log_line(tmp_path):
     """Upstream converts the values in runBatch, before processInput logs."""
     for args in (OK + ["-g", "abc"], OK + ["-mf", "TO_X"]):
         proc = _run(tmp_path, args)
-        assert "|ABAQS|" not in proc.stderr
+        assert "|ABAQS|" not in proc.stdout + proc.stderr
         shutil.rmtree(tmp_path / "run")
 
 
@@ -137,12 +136,13 @@ def test_success_and_documented_differences(tmp_path):
     proc = _run(tmp_path, OK)
     assert proc.returncode == 0 and (tmp_path / "run" / "result.tsv").exists()
     shutil.rmtree(tmp_path / "run")
-    # Not in upstream, where "-h" is an unknown option (255).
     proc = _run(tmp_path, ["-h"])
+    assert proc.returncode == 255 and "Unrecognized option: -h" in proc.stderr
+    shutil.rmtree(tmp_path / "run")
+    proc = _run(tmp_path, ["--help"])
     assert proc.returncode == 0 and proc.stdout.startswith("usage: abaqs")
     shutil.rmtree(tmp_path / "run")
-    # Upstream stops with a NullPointerException (1); this port goes on
-    # without domains (PARITY_REPORT.md, section 7).
+    # Java v1.1.0 continues with an empty domain map.
     proc = _run(tmp_path, ["-ig", "synth1.gff3", "-is", "synth1.fasta", "-o", "result.tsv"])
     assert proc.returncode == 0
 
@@ -181,7 +181,7 @@ def test_verbose_log_repeats_the_first_pass_count_as_upstream(tmp_path):
     fixture, where 51 models are left)."""
     proc = _run(tmp_path, OK + ["-v", "-vo", "."])
     assert proc.returncode == 0
-    lines = [line.split("|ABAQS|1|", 1)[1] for line in proc.stderr.splitlines()
+    lines = [line.split("|ABAQS|1|", 1)[1] for line in proc.stdout.splitlines()
              if "Total collected" in line]
     assert lines == ["Total collected 78 mRNA records for analisys",
                      "Total collected 78 mRNA records for analisys after filtering"]

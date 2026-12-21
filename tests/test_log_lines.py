@@ -1,10 +1,10 @@
 """Log lines that upstream writes and that the port did not write before.
 
-Upstream (commit cbfe3c3) writes six kinds of lines that are not tied to an
+Upstream (v1.1.0) writes six kinds of lines that are not tied to an
 output file: the Java runtime, ignored annotation lines, record counts by
 type, the progress of the overlap mapping, protein sequences that do not
 look like proteins, and the run time. The texts and numbers expected here
-are those of the upstream jar on the fixture ``synth1`` (2026-12-09); the
+are those of the upstream jar on the synthetic fixture; the
 whole log of every golden case is compared in ``test_parity_goldens.py``.
 """
 from __future__ import annotations
@@ -42,7 +42,7 @@ def _run(tmp_path, args):
 
 
 def _messages(proc):
-    return [line.split("|ABAQS|1|", 1)[1] for line in proc.stderr.splitlines()]
+    return [line.split("|ABAQS|1|", 1)[1] for line in proc.stdout.splitlines()]
 
 
 # ---------------------------------------------------------------------------
@@ -52,7 +52,7 @@ def _messages(proc):
 def test_every_log_line_has_the_upstream_layout(tmp_path):
     proc = _run(tmp_path, OK + ["-v", "-vo", "."])
     assert proc.returncode == 0
-    lines = proc.stderr.splitlines()
+    lines = proc.stdout.splitlines()
     assert len(lines) > 250
     assert [line for line in lines if not PREFIX_RE.match(line)] == []
 
@@ -87,7 +87,7 @@ def test_run_time_is_the_last_line(tmp_path):
 def test_no_run_time_line_after_an_error_exit(tmp_path):
     proc = _run(tmp_path, ["-ig", "synth1.gff3", "-id", "synth1.interpro.tsv"])
     assert proc.returncode == 255
-    assert "All done" not in proc.stderr
+    assert "All done" not in proc.stdout
 
 
 # ---------------------------------------------------------------------------
@@ -96,7 +96,7 @@ def test_no_run_time_line_after_an_error_exit(tmp_path):
 
 def test_runtime_lines_follow_the_start_line_in_verbose_runs(tmp_path):
     messages = _messages(_run(tmp_path, OK + ["-v", "-vo", "."]))
-    assert messages[0] == "Starting ABAQS version '1.0'"
+    assert messages[0] == "Starting ABAQS version '1.1'"
     kinds = [re.match(r"Python (Runtime|VM|Vendor|Memory): \S", m) for m in messages[1:5]]
     assert [k.group(1) for k in kinds if k] == ["Runtime", "VM", "Vendor", "Memory"]
     assert messages[5] == "Loading input GFF3 from:'synth1.gff3'"
@@ -121,7 +121,6 @@ GFF_TEXT = (
     "s1\tsrc\tgene\t1\t90\t.\t+\t.\tID=g1\r\n"
     "s1\tsrc\twidget\t1\t90\t.\t+\t.\tID=w1\n"
     "s1\tsrc\tgadget\t1\n"
-    "s1\tsrc\tgene\t1\n"
 )
 
 
@@ -138,8 +137,6 @@ def test_ignored_lines_are_logged_as_upstream(caplog):
         # Fewer than eight columns: upstream reads the type first.
         ("WARNING", "Unrecognized GFF record type:'gadget'"),
         ("WARNING", "Ignored unrecognized GFF/GTF record: 's1\tsrc\tgadget\t1'"),
-        # Upstream fails on this line (known type, column missing); the port drops it.
-        ("WARNING", "Ignored unrecognized GFF/GTF record: 's1\tsrc\tgene\t1'"),
     ]
 
 

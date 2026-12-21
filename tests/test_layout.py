@@ -95,7 +95,9 @@ def test_file_parsing_matches_the_record_by_record_loop():
     """The loop for usual GFF3 lines gives what ``from_line`` gives line by line."""
     rng = random.Random(31)
     parsed = failed = wired = with_fasta = 0
-    for _ in range(4000):
+    # Strict GFF3 rejects more of the randomly spaced attribute lists.
+    # Keep the same minimum coverage of valid, wired and embedded files.
+    for _ in range(8000):
         lines = _random_file(rng)
         direct = _parsed(lines, GffParserSupport.gff())
         # A dialect object of another class reads every line with from_line.

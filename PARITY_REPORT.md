@@ -1,4 +1,190 @@
-# abaqs-py parity report
+# ABAQS-py parity report
+
+## ABAQS v1.1.0 comparison, 20 December 2026
+
+The Python changes start from [ABAQS-py 2.1.0, `f4140b7`](https://github.com/iPsychonaut/abaqs-py/commit/f4140b7ed49b00787a32c56dd30b1e618934a95c).
+The reference is the [Java v1.1.0 release](https://github.com/mycocosm-lbl/abaqs/releases/tag/v1.1.0)
+at [`d10ff7d`](https://github.com/mycocosm-lbl/abaqs/commit/d10ff7d7a6f924d23cae83939dfe91a98883980c).
+The package version remains separate from the Java banner (`1.1`).
+
+**The unmodified Java release and Python agreed in 64 of 74 comparisons.**
+All ten differences occurred with deliberately tied overlap candidates. Eight
+also changed the filtered annotation. The counts below describe these specific
+inputs and this JVM. They do not estimate the frequency of ties in real data.
+
+| Cases | Java v1.1.0 matches | Separate ordered Java experiment |
+|---|---:|---:|
+| Repository reference cases, including both no-domain runs | 24 / 24 | 24 / 24 |
+| Other checks, including one expected parsing failure | 26 / 26 | 26 / 26 |
+| Additional sorting, regex, numeric and malformed-input cases | 12 / 12 | 12 / 12 |
+| Tied overlaps, six orderings with and without `-v` | 2 / 12 | 12 / 12 |
+| Total | **64 / 74** | **74 / 74** |
+
+The regression suite passed **958 tests** on each of CPython 3.9.6 and 3.12.16.
+The live comparison used CPython 3.12.16, Maven 3.9.11 and Temurin 21.0.13.1
+on macOS arm64. The [reference build record](tests/fixtures/expected/java-d10ff7d/PROVENANCE.txt)
+contains the exact release commit, JDK and local JAR digest. A rebuild can have
+a different digest. Only the clean Java build supplied the saved reference files.
+
+The [CI workflow](.github/workflows/tests.yml) runs pytest on Python 3.9 and
+3.12 with the committed synthetic reference files. The counts above are local
+results. See [UPSTREAM_FIXES.md](UPSTREAM_FIXES.md) for unresolved upstream issues.
+
+### What changed
+
+| Area | Default behavior and regression coverage |
+|---|---|
+| Release updates | `1.1` banner, new warning, no-domain scoring and creation of nested `-vo` folders even without `-v`. Each no-domain reference run scored 0.3612 before and 0.4501 after filtering. |
+| Command line | Use the first occurrence across aliases. Validate later numeric values and domain patterns too. `-ib C:50% -ib C:100%` scores 0.2943 / 0.3574. Logs go to stdout, usage goes to stdout, diagnostics go to stderr, and `-h` exits 255. |
+| Numeric syntax | Check the Java signed integer range, decimal and hexadecimal floats, suffixes, exponents, `NaN` and `Infinity`. The parser handles separate negative values such as `-io -1e-3`. |
+| BUSCO | `-ibf` always parses native output, even under `summary.txt` or a name containing `compleasm`. Both renamed controls scored 0.3345 / 0.4134. `-bcl` takes the first matching file in directory order. |
+| Mapping | Bare `id`, `seqid`, `source` and `attributes` are columns. Support Java literal quoting, tested pattern flags, unmatched headers and conditional group lookup. An unused `-g 999` works with `-ip`. |
+| FASTA | Sort numeric runs by significant digits, including 4,301 digits, without changing Python's process-wide integer conversion limit. Check punctuation, zero padding, case and Unicode. |
+| Annotation I/O | Match short-row failures, strand and record-type handling, GFF3 attribute splitting and JDK 21 score-column text such as `1.0E-4`. Test gzip format and contents. |
+| Optional features | Explicit switches select compleasm, bare attributes, lenient GFF3 attributes and stderr logging. Discovery, automatic execution, four scoring corrections and order shuffling remain off by default. See the [migration table](README.md#moving-from-abaqs-py-210). |
+
+### Additional coverage
+
+The 12 new CLI cases include punctuation and large numeric IDs, a Unicode word,
+a four-column gene row, a floating-point suffix, an invalid underscore, a
+combining mark, a canonically equivalent character class, Unicode case folding,
+a detached negative exponent, two unknown record types and a malformed
+attribute list. Java v1.1.0 skips an unknown GFF3 type and fails on an unknown
+GTF type. Bad numeric arguments can fail before the startup log.
+
+[Mapper replay](tests/parity/compare_mapper_cases.py) sent 211 calls from 110
+transformer definitions to the release JAR. Every returned value, including null
+and the original spelling of captures, matched on both Python versions. This
+test covers successful transformer compilation, including `CE` ranges,
+negated classes, reordered combining marks and Hangul. With `CE`, a literal `é` can match
+`e` plus a combining acute accent. A standalone `\u00E9` escape matches only
+the encoded character. A positive bracket class handles the escape differently.
+
+### Upstream decision needed for tied overlaps
+
+[FeatureTrack.java](https://github.com/mycocosm-lbl/abaqs/blob/v1.1.0/src/main/java/org/mycocosm/abaqs/compare_tracks/FeatureTrack.java#L36-L87)
+uses an unordered set for features and an unordered map for matches. Traversal
+can change the grouping before a representative transcript is selected. Python
+keeps input order for this step. `--fix-isoform-ties` acts later and cannot
+repair a grouping difference. Changing verbosity should leave scores unchanged.
+
+The [four-model example](tests/fixtures/data/tied1432.gff3) uses
+[the existing synthetic assembly](tests/fixtures/data/synth1.fasta).
+
+| Program | Verbose | Before | After | Retained mRNAs |
+|---|---|---:|---:|---|
+| Java v1.1.0 | Off | 0.1579 | 0.2268 | 1, 2, 4 |
+| Java v1.1.0 | On | 0.1755 | 0.2748 | 1, 4 |
+| Python | Either | 0.1755 | 0.2748 | 1, 4 |
+| Ordered Java experiment | Either | 0.1755 | 0.2748 | 1, 4 |
+
+In a separate copy of the Java tag, changing only `FeatureTrack.features`
+from `HashSet` to `java.util.LinkedHashSet` and the local `mappedPairs`
+from `HashMap` to `java.util.LinkedHashMap` reproduced Python on this matrix.
+This is evidence for an upstream ordering fix. It preserves the insertion
+order of a fixed file. A rule independent of input permutation would require
+an additional tie policy from upstream. The Java experiment is excluded from
+the Python package and its expected outputs.
+
+### Optional safeguards and the paper
+
+[Liu et al. (2026)](https://doi.org/10.1093/bioinformatics/btag832), section 2.3.1,
+specify a strict overlap threshold above 25%. The discussion describes keeping
+the longest representative. Neither section specifies the traversal order for
+overlapping candidates or which equal-length representative to keep. The paper
+also describes a masking threshold above 50% for suspicious TE domains.
+The release default for `-sdc` is 0.90. The port keeps that default.
+
+The opt-in `--stable-overlaps` policy orders mRNAs before matching in both
+passes. It also resolves ties in protein length by ID. The
+[permutation test](tests/test_stable_overlaps.py) checks 24 orders of four
+model blocks in two formats, each with logging set to quiet and verbose.
+The default produced three distinct pairs of scores across these 96 runs.
+With stable ordering, every run kept mRNAs 1 and 4 and scored 0.1755 / 0.2748.
+The filtered file still lists surviving models in source order. This separate
+test of Python reproducibility does not enter the Java comparison totals.
+
+The [published component checks](tests/test_published_tables.py) recomputed
+1,573 S1A, 171 S1B, 88 S5 and 88 S4 scores from the repository's table exports.
+All 1,920 absolute differences were below 0.000001. Five further S4 rows
+lacked matching S5 components. These checks verify the score calculation.
+Reproducing the original annotations and their component values requires the
+corresponding genome inputs and settings.
+
+### Other behaviors to raise upstream
+
+- [Unmatched FASTA records](https://github.com/mycocosm-lbl/abaqs/blob/v1.1.0/src/main/java/org/mycocosm/abaqs/main/ABAQS.java#L1131-L1144)
+  share a null key. The last one can be reused for multiple missing GFF keys.
+  In `unmatched_both` both programs returned 0.0472 / 0.0677. A successful run
+  can conceal an ID mismatch. For one-to-one mappings, `--strict-protein-ids`
+  rejects blank or duplicate keys and missing sequences before external commands.
+  An upstream error or warning would make this safer.
+- [BUSCO output discovery](https://github.com/mycocosm-lbl/abaqs/blob/v1.1.0/src/main/java/org/mycocosm/abaqs/main/ABAQS.java#L785-L818)
+  can select stale data when several summaries exist. Specify an absolute
+  `-wd` and start with a clean directory. A unique result and consistent
+  absolute paths would remove the ambiguity. The Python option
+  `--strict-busco-output` isolates each `-bcl` invocation and requires one
+  matching in-run summary with a positive group total.
+- Preserve upstream handling of unmarked BUSCO counts, the first-residue stop
+  check, empty CDS spans, equal-length representatives and `TO_DOT`. Any
+  change to shared defaults needs an upstream decision.
+
+### Reproduction
+
+From the Python repository root, use a new temporary directory without spaces,
+Bash, POSIX tools, Git, Maven, JDK 21 and a Python environment with pytest.
+
+```bash
+python -m pytest -q tests
+work=$(mktemp -d)
+git clone --depth 1 --branch v1.1.0 https://github.com/mycocosm-lbl/abaqs.git "$work/java"
+git -C "$work/java" rev-parse HEAD
+mvn -q -f "$work/java/pom.xml" package
+jar="$work/java/target/abaqs-jar-with-dependencies.jar"
+python tests/parity/compare_mapper_cases.py --jar "$jar"
+python tests/parity/compare_v1_1.py --jar "$jar" --out "$work/release"
+```
+
+Verify the printed commit is `d10ff7d7a6f924d23cae83939dfe91a98883980c`.
+The last command exited **1** in this run. Inspect `$work/release/cases.tsv`
+and each case's `log.diff`, `argv.json`, streams and outputs. The default
+rejects every difference. Use `--allow-overlap-differences` only to allow
+`review` rows for the 12 ordering probes. Missing files, incomplete runs,
+unexpected status codes and other mismatches still fail. Use a new output
+directory for each invocation. Select `--suite original` for the original 62
+or `--suite additional` for the 12 new checks. Both run by default. A change
+in the log destination is reported separately from its normalized messages
+and always fails the strict check.
+
+The [runner](tests/parity/compare_v1_1.py) compares both result blocks,
+filtered annotation bytes, saved intermediate tables, extra files, verbose
+per-model events and [normalized messages](tests/parity/parity_events.py).
+For gzip outputs it checks compression and decompressed bytes. Both programs
+overwrite the intermediate tables on the second pass. Normalization handles
+timestamps, runtime information, temporary paths, progress and specified
+equal-key log ordering. The malformed row checks require status 1, the
+offending record in stderr and no result files. A dash means no comparison
+applies. To regenerate the Java references in a disposable checkout, use the
+clean release JAR only.
+
+```bash
+python tests/parity/make_java_goldens.py --jar "$jar" --commit d10ff7d7a6f924d23cae83939dfe91a98883980c
+```
+
+**Scope.** The comparison uses synthetic fixtures and recording stand-ins for
+BUSCO and InterProScan. A precomputed synthetic summary exercises the explicit
+compleasm path. The real-genome panel below was not rerun against v1.1.0.
+Python's regex engine cannot guarantee arbitrary Java pattern compatibility,
+particularly property classes, scoped modifiers and complex canonical
+equivalence. Interpreter banners, help layout and tracebacks differ.
+
+---
+
+# Historical results through ABAQS-py 2.1.0
+
+The following dated sections describe earlier code and Java builds. References
+to previous targets, log streams, defaults and no-domain failures apply to those
+versions. The v1.1.0 comparison above supersedes those claims for this checkout.
 
 Parity target: upstream Java ABAQS, https://github.com/mycocosm-lbl/abaqs,
 commit `3059a8040aebb99c9bdaa0d5f2f1353057a4301d` (2026-11-17). Since
@@ -1146,19 +1332,9 @@ python3 -m coverage run --source=abaqs -m pytest tests -q
 python3 -m coverage report
 ```
 
-Regenerate the fixtures and the Java golden files:
-
-```bash
-python3 tests/fixtures/generate_fixtures.py
-```
-
-```bash
-JAVA_ONLY=1 SKIP_APT=1 ABAQS_JAVA_DIR=/path/to/abaqs-java bash tests/parity/setup_env.sh
-```
-
-```bash
-python3 tests/parity/make_java_goldens.py --jar /path/to/abaqs-java/target/abaqs-jar-with-dependencies.jar --commit 3059a8040aebb99c9bdaa0d5f2f1353057a4301d
-```
+For the current JAR and reference regeneration commands see
+[Reproduction](#reproduction) above. Only regenerate the inputs in a disposable
+checkout using `python3 tests/fixtures/generate_fixtures.py`.
 
 `tests/fixtures/data/synth1.proteins.fasta` is the `-op` output of the upstream
 jar for `gff3_default`; it is not written by the generator.

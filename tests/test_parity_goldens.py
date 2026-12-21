@@ -1,6 +1,6 @@
-"""Differential tests against upstream Java ABAQS at commit cbfe3c3.
+"""Differential tests against upstream Java ABAQS at commit d10ff7d.
 
-The expected files under ``tests/fixtures/expected/java-cbfe3c3`` were
+The expected files under ``tests/fixtures/expected/java-d10ff7d`` were
 produced by the upstream jar (see PROVENANCE.txt there and
 ``tests/parity/make_java_goldens.py``). Every case runs the abaqs-py CLI
 with the same arguments and compares:
@@ -42,12 +42,11 @@ import parity_events as pe
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "tests" / "fixtures"
-EXPECTED = FIXTURES / "expected" / "java-cbfe3c3"
+EXPECTED = FIXTURES / "expected" / "java-d10ff7d"
 MANIFEST = json.loads((FIXTURES / "cases.json").read_text())
 CASES = MANIFEST["cases"]
 OG_EXT = MANIFEST.get("og_ext", {})
 EXTRA_FILES = MANIFEST.get("extra_files", {})
-JAVA_FAILS = MANIFEST["java_fails"]
 
 
 def run_abaqs_py(args, tmp_path: Path, ext: str) -> subprocess.CompletedProcess:
@@ -103,7 +102,8 @@ def test_events_are_identical(case_run):
 def test_log_lines_are_identical(case_run):
     name, tmp_path, proc, _ext = case_run
     expected = pe.read_log(EXPECTED / name / "log.txt.gz")
-    actual = pe.log_messages(proc.stderr, {str(tmp_path): "{tmp}", str(FIXTURES / "tools"): "{tools}"})
+    assert proc.stderr == ""
+    actual = pe.log_messages(proc.stdout, {str(tmp_path): "{tmp}", str(FIXTURES / "tools"): "{tools}"})
     # run_abaqs_py joins the -og path with the separator of this system; the
     # expected log was written where it is "/".
     actual = [line.replace("{tmp}" + os.sep, "{tmp}/") for line in actual]
@@ -141,16 +141,11 @@ def test_extra_files_are_byte_identical(name, tmp_path):
     assert actual == expected
 
 
+def test_reference_matches_declared_upstream_commit():
+    from abaqs.scoring import UPSTREAM_PARITY_COMMIT
+    provenance = (EXPECTED / "PROVENANCE.txt").read_text().splitlines()
+    assert f"commit: {UPSTREAM_PARITY_COMMIT}" in provenance
+
+
 def test_every_case_has_a_golden():
     assert sorted(p.name for p in EXPECTED.iterdir() if p.is_dir()) == sorted(CASES)
-
-
-@pytest.mark.parametrize("name", sorted(JAVA_FAILS))
-def test_inputs_on_which_upstream_fails_still_score(name, tmp_path):
-    """Upstream stops with an exception on these inputs, so there is nothing
-    to compare with. abaqs-py continues and says so in the log."""
-    proc = run_abaqs_py(JAVA_FAILS[name]["args"], tmp_path, "gff3")
-    assert proc.returncode == 0, proc.stderr[-4000:]
-    assert "Upstream ABAQS stops here" in proc.stderr
-    blocks = pe.parse_result_blocks((tmp_path / "result.tsv").read_text())
-    assert blocks["before"]["Total proteins with domains"] == "0"
