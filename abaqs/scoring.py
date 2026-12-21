@@ -1,6 +1,6 @@
 """Core ABAQS scoring pipeline and BUSCO summary parsing.
 
-Parity target: upstream mycocosm-lbl/abaqs commit cbfe3c3 (2026-12-08).
+Parity target: upstream mycocosm-lbl/abaqs v1.1.0 (d10ff7d, 2026-12-18).
 
 Mirrors:
   org.mycocosm.abaqs.main.ABAQS#processInput  (orchestration and factors)
@@ -39,9 +39,6 @@ Upstream behaviour that is reproduced on purpose (see PARITY_REPORT.md):
     decimal representation).
 
 Where upstream stops with an exception:
-  - No ``--input-domains`` and no ``--interpro-command-line``: upstream
-    throws a NullPointerException. This port continues with no domains and
-    logs a warning.
   - A gene record without a protein, or an isoform candidate that is not a
     gene record: this port raises ``ValueError`` and names the record.
 
@@ -57,7 +54,7 @@ Python-only extensions (outside the parity set):
     run ``compleasm run``, then ``busco``. On failure it warns and uses
     ``complete=1.0, duplicated=0.0``. It is off by default, so missing BUSCO
     data gives the upstream result.
-  - ``-mg`` also accepts a bare attribute name such as ``proteinId``.
+  - Use --gff3-protein-id-attribute to request a named attribute directly.
 """
 
 from __future__ import annotations
@@ -73,6 +70,8 @@ import platform
 import re
 import subprocess
 import sys
+import tempfile
+import unicodedata
 from collections import Counter
 from dataclasses import dataclass, field
 from decimal import Decimal, ROUND_HALF_UP
@@ -94,8 +93,8 @@ _MASK32 = 0xFFFFFFFF
 
 log = logging.getLogger(__name__)
 
-VERSION = '1.0'
-UPSTREAM_PARITY_COMMIT = 'cbfe3c3b9d0f778df0b2bdb61149f4a31bf46ad1'
+VERSION = '1.1'
+UPSTREAM_PARITY_COMMIT = 'd10ff7d7a6f924d23cae83939dfe91a98883980c'
 
 
 class ErrorExitException(RuntimeError):
@@ -201,16 +200,339 @@ def _java_div(numerator: float, denominator: float) -> float:
         return math.copysign(float('inf'), numerator)
 
 
-def _translate_java_regex(pattern: str) -> str:
-    """Rewrite Java-only regex syntax into the Python equivalent."""
-    pattern = re.sub(r'\(\?<([A-Za-z][A-Za-z0-9]*)>', r'(?P<\1>', pattern)
-    pattern = re.sub(r'\\k<([A-Za-z][A-Za-z0-9]*)>', r'(?P=\1)', pattern)
-    return pattern
+# Java Pattern UNICODE_CHARACTER_CLASS uses IsWhite_Space, which is narrower
+# than Python re's Unicode whitespace (notably, U+001C..U+001F are excluded).
+_JAVA_UNICODE_SPACE_BODY = (
+    r'\u0009-\u000D\u0020\u0085\u00A0\u1680\u2000-\u200A'
+    r'\u2028\u2029\u202F\u205F\u3000'
+)
 
 
-def compile_java_regex(pattern: str, flags: int = 0) -> 're.Pattern':
-    """Compile a pattern written for ``java.util.regex``."""
-    return re.compile(_translate_java_regex(pattern), flags | re.ASCII)
+def _unicode_range_body(ranges: List[Tuple[int, int]]) -> str:
+    def escaped(cp: int) -> str:
+        return f'\\u{cp:04X}' if cp <= 0xFFFF else f'\\U{cp:08X}'
+    return ''.join(escaped(start) if start == end else escaped(start) + '-' + escaped(end)
+                   for start, end in ranges)
+
+
+@functools.lru_cache(maxsize=1)
+def _java_unicode_word_and_digit_bodies() -> Tuple[str, str]:
+    """Java 21 word and digit categories using this runtime's Unicode data."""
+    word_ranges: List[Tuple[int, int]] = []
+    digit_ranges: List[Tuple[int, int]] = []
+    word_start = digit_start = -1
+    category = unicodedata.category
+    for cp in range(sys.maxunicode + 1):
+        cat = category(chr(cp))
+        # Alphabetic = L + Nl + Other_Alphabetic. All Other_Alphabetic
+        # marks are already covered by Mn/Mc/Me; these four circled-letter
+        # ranges are the remaining additions (JDK 21 / Unicode 15).
+        other_alphabetic = (0x24B6 <= cp <= 0x24E9 or 0x1F130 <= cp <= 0x1F149
+                            or 0x1F150 <= cp <= 0x1F169 or 0x1F170 <= cp <= 0x1F189)
+        is_word = (cat[0] == 'L' or cat in ('Nl', 'Mn', 'Mc', 'Me', 'Nd', 'Pc')
+                   or cp in (0x200C, 0x200D) or other_alphabetic)
+        is_digit = cat == 'Nd'
+        if is_word and word_start < 0:
+            word_start = cp
+        elif not is_word and word_start >= 0:
+            word_ranges.append((word_start, cp - 1))
+            word_start = -1
+        if is_digit and digit_start < 0:
+            digit_start = cp
+        elif not is_digit and digit_start >= 0:
+            digit_ranges.append((digit_start, cp - 1))
+            digit_start = -1
+    if word_start >= 0:
+        word_ranges.append((word_start, sys.maxunicode))
+    if digit_start >= 0:
+        digit_ranges.append((digit_start, sys.maxunicode))
+    return _unicode_range_body(word_ranges), _unicode_range_body(digit_ranges)
+
+
+def _java_unicode_class(kind: str) -> str:
+    if kind in 'wW':
+        body = _java_unicode_word_and_digit_bodies()[0]
+    elif kind in 'dD':
+        body = _java_unicode_word_and_digit_bodies()[1]
+    else:
+        body = _JAVA_UNICODE_SPACE_BODY
+    negate = kind.isupper()
+    return ('[^' if negate else '[') + body + ']'
+
+
+def _java_unicode_word_boundary(boundary: bool) -> str:
+    word = _java_unicode_class('w')
+    if boundary:
+        return f'(?:(?<={word})(?!{word})|(?<!{word})(?={word}))'
+    return f'(?:(?<={word})(?={word})|(?<!{word})(?!{word}))'
+
+
+# Unicode case folding and Unicode classes are separate flags in Java.
+# With CI + UC only, literals fold as Unicode but \w, \d and \s stay ASCII.
+def _java_predefined(escaped: str, unicode_classes: bool) -> str:
+    if not unicode_classes:
+        return f'(?a:\\{escaped})'
+    if escaped in 'bB':
+        return _java_unicode_word_boundary(escaped == 'b')
+    return _java_unicode_class(escaped)
+
+
+def _java_bracket_class(char_class: str, unicode_classes: bool) -> str:
+    r"""Keep shorthand predicates separate from literal class members.
+
+    In particular [\w...] with CI and UC must not admit a Kelvin sign via
+    case folding of an expanded ASCII range. A negated class complements the
+    entire union. The consuming dot in that case includes line terminators.
+    """
+    negated = char_class.startswith('[^')
+    body = char_class[2:-1] if negated else char_class[1:-1]
+    predicates: List[str] = []
+
+    def replace(m: re.Match) -> str:
+        if m[0][1] in 'wWdDsS':
+            predicates.append(_java_predefined(m[0][1], unicode_classes))
+            return ''
+        return m[0]
+
+    rest = re.sub(r'\\.', replace, body, flags=re.DOTALL)
+    if not predicates:
+        return char_class
+    if rest:
+        if rest.startswith('^'):
+            rest = '\\' + rest
+        predicates.append(f'[{rest}]')
+    union = '(?:' + '|'.join(predicates) + ')'
+    return f'(?:(?!{union})(?s:.))' if negated else union
+
+
+@functools.lru_cache(maxsize=1)
+def _canonical_class_data() -> Tuple[str, Tuple[Tuple[str, str], ...]]:
+    """Return a single-code-point guard and the multi-code-point NFC spellings.
+
+    Java 21's Pattern.NFCCharProperty tests a singleton directly. For a longer
+    grapheme it tries only prefixes of length >= 2 that compose to one code
+    point. Keep the original text untouched so captures retain their spelling.
+    This table is built only for a mapper with CE and a bracket expression.
+    """
+    # The boundary after the first code point suffices. All multi-code-point
+    # spellings of one NFC character are contained in a grapheme. These are
+    # UAX #29 (Unicode 15) Prepend, Extend and SpacingMark exceptions used by
+    # JDK 21 in addition to Unicode general categories.
+    prepend = (r'\u0600-\u0605\u06DD\u070F\u0890\u0891\u08E2\u0D4E\U000110BD'
+               r'\U000110CD\U000111C2\U000111C3\U0001193F\U00011941\U00011A3A'
+               r'\U00011A84-\U00011A89\U00011D46\U00011F02')
+    extra = (r'\u200C\u200D\u0E33\u0EB3\uFF9E\uFF9F'
+             r'\U0001F3FB-\U0001F3FF\U000E0020-\U000E007F')
+    excluded = re.compile(r'[\u102B\u102C\u1038\u1062-\u1064\u1067-\u106D\u1083'
+                          r'\u1087-\u108C\u108F\u109A-\u109C\u1A61\u1A63\u1A64'
+                          r'\uAA7B\uAA7D]')
+    exceptions = re.compile(f'[{prepend}{extra}]')
+    marks: List[str] = []
+    controls: List[Tuple[int, int]] = []
+    aliases: Dict[str, List[str]] = {}
+    for cp in range(sys.maxunicode + 1):
+        ch = chr(cp)
+        cat = unicodedata.category(ch)
+        if cat[0] == 'M' and not excluded.fullmatch(ch):
+            marks.append(ch)
+        elif (cat in ('Cc', 'Cf', 'Cs', 'Cn', 'Zl', 'Zp') and cp != 0x0378
+              and not exceptions.fullmatch(ch)):
+            if controls and controls[-1][1] == cp - 1:
+                controls[-1] = (controls[-1][0], cp)
+            else:
+                controls.append((cp, cp))
+        # Hangul decomposes algorithmically, without a decomposition field.
+        if unicodedata.decomposition(ch) or 0xAC00 <= cp <= 0xD7A3:
+            nfd = unicodedata.normalize('NFD', ch)
+            if nfd != ch:
+                aliases.setdefault(nfd, []).append(ch)
+
+    extend = ''.join(marks) + extra
+    ordinary = '[^' + _unicode_range_body(controls) + ']'
+    regional = '[\U0001F1E6-\U0001F1FF]'
+    lead = '[\u1100-\u115F\uA960-\uA97C]'
+    vowel = '[\u1160-\u11A7\uD7B0-\uD7C6]'
+    tail = '[\u11A8-\u11FF\uD7CB-\uD7FB]'
+    syllable = '[\uAC00-\uD7A3]'
+    open_syllable = '[' + ''.join(map(chr, range(0xAC00, 0xD7A4, 28))) + ']'
+    # Apart from CRLF, two ASCII characters always have a boundary. Keep
+    # ordinary ASCII identifiers off the Unicode predicate path.
+    joined = (rf'{ordinary}[{extend}]|[{prepend}]{ordinary}|{regional}{regional}'
+              rf'|{lead}(?:{lead}|{vowel}|{syllable})|(?:{vowel}|{open_syllable}){vowel}'
+              rf'|(?:{tail}|{vowel}|{syllable}){tail}')
+    guard = rf'(?!\r\n|(?![\x00-\x7F]{{2}}|(?s:.)\Z)(?:{joined}))'
+
+    def spellings(text: str) -> Iterable[str]:
+        # NFD of a single character has at most four code points. Partition
+        # these into possible partially composed units, including aliases.
+        if not text:
+            yield ''
+            return
+        yield from (text[0] + rest for rest in spellings(text[1:]))
+        for i in range(1, len(text) + 1):
+            for unit in aliases.get(text[:i], ()):
+                for rest in spellings(text[i:]):
+                    yield unit + rest
+
+    pairs: Set[Tuple[str, str]] = set()
+    for nfd in aliases:
+        composed = unicodedata.normalize('NFC', nfd)
+        if len(nfd) < 2 or len(composed) != 1:
+            continue
+        # Only marks of different combining classes can change order.
+        for suffix in itertools.permutations(nfd[1:]):
+            for form in spellings(nfd[0] + ''.join(suffix)):
+                if len(form) > 1 and unicodedata.normalize('NFC', form) == composed:
+                    pairs.add((composed, form))
+    return guard, tuple(sorted(pairs))
+
+
+def _canonical_choices(forms: List[str]) -> str:
+    """Factor same-length spellings sharing a prefix or suffix into classes.
+
+    In particular, the 11,172 Hangul syllables admitted by a typical negated
+    class can share small groups of jamo.
+    """
+    if len(forms[0]) == 1:
+        return '[' + re.escape(''.join(sorted(forms))) + ']'
+    by_head: Dict[str, List[str]] = {}
+    for form in forms:
+        by_head.setdefault(form[0], []).append(form[1:])
+    by_suffix: Dict[str, List[str]] = {}
+    for head, tails in by_head.items():
+        by_suffix.setdefault(_canonical_choices(tails), []).append(head)
+    return '(?:' + '|'.join(_canonical_choices(heads) + suffix
+                            for suffix, heads in by_suffix.items()) + ')'
+
+
+@functools.lru_cache(maxsize=32)
+def _canonical_character_class(char_class: str, flags: int) -> str:
+    """Apply a bracket predicate to the composed character, including ranges."""
+    predicate = re.compile(char_class, flags).fullmatch
+    guard, pairs = _canonical_class_data()
+    by_length: Dict[int, List[str]] = {}
+    for composed, form in pairs:
+        if predicate(composed):
+            by_length.setdefault(len(form), []).append(form)
+    # Try longer compositions before shorter ones, as in Java. CI applies to
+    # the composed predicate only. 'e' in a decomposed spelling must not turn
+    # into 'E' when the predicate excludes 'É'.
+    choices = [guard + char_class]
+    for length in sorted(by_length, reverse=True):
+        choices.append('(?-i:' + _canonical_choices(by_length[length]) + ')')
+    return '(?:' + '|'.join(choices) + ')'
+
+
+# The first pass groups bracket classes and escapes to avoid translating
+# their contents as operators. The second protects Java's quoted literals
+# before translating group names, backreferences and code-point escapes.
+_JAVA_PATTERN_PIECE = re.compile(
+    r'(?P<bracket>\[\^?\]?(?:\\.|[^\\\]])*\])|\\.|.', re.DOTALL)
+_JAVA_REGEX_TOKEN = re.compile(
+    r'\\Q(?P<quoted>.*?)(?:\\E|\Z)|\\k<(?P<ref>[A-Za-z]\w*)>'
+    r'|\(\?<(?P<name>[A-Za-z]\w*)>|\\x\{(?P<hex>[0-9A-Fa-f]+)\}|\\.|.',
+    re.ASCII | re.DOTALL)
+
+
+def _canonical_equivalent_pattern(pattern: str) -> str:
+    """Expand CE literals, leaving capture spans and wildcard widths intact.
+
+    Java normalizes the source before interpreting escapes, so a literal é
+    accepts both spellings but a bare hex escape only matches its code point.
+    """
+    parts: List[str] = []
+    for m in _JAVA_PATTERN_PIECE.finditer(unicodedata.normalize('NFC', pattern)):
+        token = m[0]
+        if len(token) == 1 and not token.isascii():
+            nfd = unicodedata.normalize('NFD', token)
+            if nfd != token:
+                token = f'(?:{token}|{nfd})'
+        parts.append(token)
+    return ''.join(parts)
+
+
+def _java_group_syntax(pattern: str) -> str:
+    parts: List[str] = []
+    in_class = False
+    for m in _JAVA_REGEX_TOKEN.finditer(pattern):
+        token = m[0]
+        if m.lastgroup == 'quoted':
+            token = re.escape(m['quoted'])
+        elif m.lastgroup == 'hex':
+            token = '\\U%08x' % int(m['hex'], 16)
+        elif token == '[':
+            in_class = True
+        elif token == ']':
+            in_class = False
+        elif not in_class:
+            if m.lastgroup == 'name':
+                token = f"(?P<{m['name']}>"
+            elif m.lastgroup == 'ref':
+                token = f"(?P={m['ref']})"
+        parts.append(token)
+    return ''.join(parts)
+
+
+def _translate_java_regex(pattern: str, options: str = '', flags: int = 0) -> str:
+    """Translate Java mapper classes, line modes, quoting and captures."""
+    if 'c' in options:
+        pattern = _canonical_equivalent_pattern(pattern)
+    pattern = _java_group_syntax(pattern)
+    unix = 'd' in options
+    multiline = 'm' in options
+    unicode_classes = 'U' in options
+    translate_classes = unicode_classes or ('u' in options and 'i' in options)
+
+    # A CRLF is one terminator. Java multiline ^ also requires a character
+    # ahead, unlike Python's match after the last line terminator.
+    terminator = (r'\n' if unix else
+                  r'(?:\r\n|[\r\u0085\u2028\u2029]|(?<!\r)\n)')
+    after_line = (r'(?<=\n)' if unix else
+                  r'(?:(?<=\r)(?!\n)|(?<=[\n\u0085\u2028\u2029]))')
+    end = rf'(?:\Z|(?={terminator}\Z))'
+    operators = {
+        '.': '.' if unix or 's' in options else r'[^\n\r\u0085\u2028\u2029]',
+        '^': rf'(?:\A|{after_line})(?=[\s\S])' if multiline else r'\A',
+        '$': rf'(?:\Z|(?={terminator}))' if multiline else end,
+        r'\z': r'\Z', r'\Z': end,
+        # Python before 3.14 treats an empty string differently.
+        r'\B': r'(?:\B|\A\Z)',
+    }
+    parts: List[str] = []
+    for m in _JAVA_PATTERN_PIECE.finditer(pattern):
+        token = m[0]
+        if m.lastgroup == 'bracket':
+            if translate_classes:
+                token = _java_bracket_class(token, unicode_classes)
+            if 'c' in options:
+                token = _canonical_character_class(token, flags)
+        elif (translate_classes and len(token) == 2 and token[0] == '\\'
+              and token[1] in 'wWdDsSbB'):
+            token = _java_predefined(token[1], unicode_classes)
+        else:
+            token = operators.get(token, token)
+        parts.append(token)
+    return ''.join(parts)
+
+
+def compile_java_regex(pattern: str, flags: int = 0, *, options: str = '') -> 're.Pattern':
+    """Compile a Java-style mapper with Python's standard regex engine."""
+    if 'L' not in options:
+        # Leading inline flags also occur in -md, where PatternTransformer
+        # <<FLAGS syntax is unavailable.
+        while (prefix := re.match(r'^\(\?([idmsuxU]+)\)', pattern)):
+            options += prefix.group(1)
+            pattern = pattern[prefix.end():]
+    for name, flag in [('i', re.I), ('m', re.M), ('s', re.S), ('x', re.X)]:
+        if name in options:
+            flags |= flag
+        elif flags & flag:
+            options += name
+    if 'U' not in options and not ('u' in options and 'i' in options):
+        flags |= re.ASCII
+    if 'L' in options:  # LITERAL also supersedes CANON_EQ.
+        return re.compile(re.escape(pattern), flags)
+    return re.compile(_translate_java_regex(pattern, options, flags), flags)
 
 
 # ---------------------------------------------------------------------------
@@ -287,7 +609,7 @@ class BuscoData:
 
         Like upstream, a file without a "Total BUSCO groups searched" line
         is not rejected: the proportions become NaN (or infinite) and so
-        does the ABAQS score. A warning is logged.
+        does the ABAQS score.
         """
         complete = single_copy = duplicated = fragmented = missing = 0
         total = 0
@@ -313,10 +635,6 @@ class BuscoData:
                     missing     = value
                 elif 'total busco ' in category:
                     total       = value
-
-        if total == 0:
-            log.warning("No 'Total BUSCO groups searched' line in '%s'; "
-                        "BUSCO factors are not defined", path)
 
         return BuscoData(
             _java_div(float(complete), float(total)),
@@ -541,6 +859,11 @@ class ProteinRecord:
     sequence:   str              # amino-acid string
 
 
+# Java's HashMap accepts a null key when a mapper returns no ID.
+_Proteins = Dict[Optional[str], ProteinRecord]
+_Domains = Dict[Optional[str], List[str]]
+
+
 @dataclass(eq=False)
 class GeneRecord:
     """Per-mRNA record with the data needed for the quality metrics.
@@ -614,6 +937,7 @@ class Fixes:
     internal_stops: bool = False   # an internal stop codon makes a model incomplete
     zero_cds:       bool = False   # mRNAs without CDS are left out of isoform detection
     isoform_ties:   bool = False   # equal-length isoforms: keep the lowest mRNA id
+    stable_overlaps: bool = False  # order candidates before greedy matching
 
 
 NO_FIXES = Fixes()
@@ -710,13 +1034,11 @@ _FLAG_SPLIT_RE       = re.compile(r'\s*<<\s*', re.ASCII)
 _FLAG_TOKEN_SPLIT_RE = re.compile(r'[\s;,]+', re.ASCII)
 
 _PATTERN_FLAG_MAP = {
-    'CASE_INSENSITIVE': re.IGNORECASE, 'CI': re.IGNORECASE,
-    'DOTALL':           re.DOTALL,     'DA': re.DOTALL,
-    'MULTILINE':        re.MULTILINE,  'ML': re.MULTILINE,
-    'COMMENTS':         re.VERBOSE,    'CO': re.VERBOSE,
-    # No Python equivalent, accepted and ignored:
-    'UNICODE_CASE': 0, 'UC': 0, 'UNICODE_CHARACTER_CLASS': 0, 'UN': 0,
-    'UNIX_LINES': 0, 'UL': 0, 'CANON_EQ': 0, 'CE': 0,
+    'CASE_INSENSITIVE': 'i', 'CI': 'i', 'DOTALL': 's', 'DA': 's',
+    'MULTILINE': 'm', 'ML': 'm', 'COMMENTS': 'x', 'CO': 'x',
+    'UNICODE_CASE': 'u', 'UC': 'u', 'UNICODE_CHARACTER_CLASS': 'U', 'UN': 'U',
+    'UNIX_LINES': 'd', 'UL': 'd', 'CANON_EQ': 'c', 'CE': 'c',
+    'LITERAL': 'L', 'LI': 'L',
 }
 
 
@@ -755,18 +1077,16 @@ def _compile_pattern_transformer(definition: str) -> Callable[[Optional[str]], O
     else:
         raise ValueError(f"Illegal pattern transformer definition string: '{definition}'")
 
-    flags = 0
+    options = ''
     split2 = _java_split_drop_trailing(_FLAG_SPLIT_RE, pat_part)
     if len(split2) == 2:
         pat_part = split2[0].strip(' \t')
         for tok in _FLAG_TOKEN_SPLIT_RE.split(split2[1].strip(' \t').upper()):
-            if tok in ('LITERAL', 'LI'):
-                pat_part = re.escape(pat_part)
-            flags |= _PATTERN_FLAG_MAP.get(tok, 0)
+            options += _PATTERN_FLAG_MAP.get(tok, '')
     elif len(split2) != 1:
         raise ValueError(f"Illegal pattern transformer definition string: '{definition}'")
 
-    compiled = compile_java_regex(pat_part, flags)
+    compiled = compile_java_regex(pat_part, options=options)
 
     elements: Optional[List[Tuple[str, object]]] = None
     if template:
@@ -858,25 +1178,18 @@ def _make_gff3_protein_id_mapper(definition: str = DEFAULT_GFF3_TO_PROTEIN_ID_MA
     split on every ``:`` outside quotes and only the third field is used as
     the pattern, so a pattern that contains ``:`` must be quoted.
 
-    Python extension: a definition without ``:`` is taken as an attribute
-    name (``proteinId`` means ``attributes:proteinId``). Upstream rejects
-    such a definition.
+    A bare column is valid. In particular, ``attributes`` reads
+    ``proteinId`` and ``id`` reads the record ID. Other attributes need
+    an explicit ``attributes:`` prefix.
 
     Mirrors MapperDefinitionsFactory.Gff3RecordIdMapper.
     """
     if definition is None:
         definition = DEFAULT_GFF3_TO_PROTEIN_ID_MAPPER
-    if ':' in definition:
-        parts = _parse_delimited_line(definition, ':')
-        if len(parts) > 3:
-            log.warning("GFF mapper '%s' has more than three ':' separated fields; "
-                        "like upstream, only '%s' is used as the pattern",
-                        definition, parts[2])
-        column    = parts[0]
-        attr_name = parts[1] if len(parts) >= 2 else 'proteinId'
-        pat_def   = parts[2] if len(parts) >= 3 else _PATTERN_TRANSFORMER_SAME
-    else:
-        column, attr_name, pat_def = 'attributes', definition, _PATTERN_TRANSFORMER_SAME
+    parts = _parse_delimited_line(definition, ':')
+    column    = parts[0]
+    attr_name = parts[1] if len(parts) >= 2 else 'proteinId'
+    pat_def   = parts[2] if len(parts) >= 3 else _PATTERN_TRANSFORMER_SAME
 
     if column not in _GFF3_MAPPER_COLUMNS:
         raise ValueError(f"GFF3 column is invalid:'{column}' in mapper '{definition}'")
@@ -976,30 +1289,51 @@ def _load_scaffolds_fasta(path: str) -> Dict[str, str]:
     return scaffolds
 
 
-def _load_proteins_fasta(path: str, id_mapper) -> Dict[str, ProteinRecord]:
+def _load_proteins_fasta(path: str, id_mapper, *, strict: bool = False) -> _Proteins:
     """Load a protein FASTA keyed by mapped protein id.
 
-    Mirrors ABAQS.loadProteinsFastaWithIdMapper(). A record whose header
-    the mapper does not match is dropped (upstream stores it under a null
-    key, where nothing finds it).
+    ABAQS.loadProteinsFastaWithIdMapper() keeps the last record for each
+    key, including null. A missing GFF mapping can retrieve that record.
     """
     log.info("Loading proteins fasta from file:'%s'", path)
-    proteins: Dict[str, ProteinRecord] = {}
+    proteins: _Proteins = {}
     for name, extra, seq in _read_fasta_records(path):
         pid = id_mapper(name, extra)
-        if pid is None:
-            continue
+        if strict:
+            if not pid or not pid.strip():
+                raise ErrorExitException(f"FASTA header '{name}' has no mapped protein ID. Check -mp.")
+            if pid in proteins:
+                raise ErrorExitException(
+                    f"FASTA headers '{proteins[pid].protein_id}' and '{name}' both map "
+                    f"to protein ID '{pid}'. Check -mp.")
         proteins[pid] = ProteinRecord(name, extra, seq)
     log.info("Loading proteins fasta completed, total %s proteins loaded",
              f"{len(proteins):,}")
     return proteins
 
 
+def _validate_protein_ids(gff: GFF3Data, coding_predicate, id_mapper, proteins: _Proteins) -> None:
+    """Check one-to-one coverage before writing proteins or starting external tools."""
+    owners: Dict[str, str] = {}
+    for mrna in gff.get_records_by_predicate(coding_predicate):
+        pid = id_mapper(mrna)
+        if not pid or not pid.strip():
+            raise ErrorExitException(f"mRNA '{mrna.id}' has no mapped protein ID. Check -mg.")
+        if pid in owners:
+            raise ErrorExitException(
+                f"mRNAs '{owners[pid]}' and '{mrna.id}' both map to protein ID '{pid}'. Check -mg.")
+        protein = proteins.get(pid)
+        if protein is None or not protein.sequence.strip():
+            raise ErrorExitException(
+                f"mRNA '{mrna.id}' has no sequence for protein ID '{pid}'. Check -mg, -ip and -mp.")
+        owners[pid] = mrna.id
+
+
 def _translate_proteins(gff: GFF3Data, id_mapper,
                         coding_predicate: Callable[[Gff3Record], bool],
                         gene_code: GeneCode,
                         verbose: bool = False,
-                        layout: Optional['_Layout'] = None) -> Dict[str, ProteinRecord]:
+                        layout: Optional['_Layout'] = None) -> _Proteins:
     """Translate the CDS of every coding mRNA.
 
     ``layout``, when given, is ``_read_layout(gff)``: it names the coding
@@ -1009,7 +1343,7 @@ def _translate_proteins(gff: GFF3Data, id_mapper,
     """
     log.info("Translating proteins from gff3 data using gcode '%s(%d)'",
              gene_code.names[0], gene_code.id)
-    proteins: Dict[str, ProteinRecord] = {}
+    proteins: _Proteins = {}
     if layout is None:
         coding = [(rec, None) for rec in gff.get_records_by_predicate(coding_predicate)]
     else:
@@ -1035,21 +1369,25 @@ def _translate_proteins(gff: GFF3Data, id_mapper,
 
 
 def _load_domains(path: str, domains_re: 're.Pattern',
-                  verbose: bool = False) -> Tuple[Dict[str, List[str]], int, int]:
+                  verbose: bool = False) -> Tuple[_Domains, int, int]:
     """Load Pfam domain assignments: protein id to lower-case Pfam ids.
 
     Returns ``(domains, added_count, skipped_count)``. Mirrors ABAQS.loadDomains().
     """
-    for group in ('id', 'domain'):
-        if group not in domains_re.groupindex:
-            raise ValueError(f"Domains mapper pattern has no group named '{group}'")
-    domains: Dict[str, List[str]] = {}
+    domains: _Domains = {}
     added = skipped = 0
     with open_gzipped_or_plain(str(path)) as fh:
         for line in fh:
             line = line.rstrip('\n')
             m = domains_re.fullmatch(line)
-            if m and m.group('domain') is not None:
+            if m:
+                # Java asks for the named groups only after the first match.
+                if not added:
+                    for group in ('id', 'domain'):
+                        if group not in domains_re.groupindex:
+                            raise ValueError(f"Domains mapper pattern has no group named '{group}'")
+                if m.group('domain') is None:
+                    raise ValueError("Domains mapper matched without a domain")
                 pid  = m.group('id')
                 pfam = m.group('domain').lower()
                 current = domains.setdefault(pid, [])
@@ -1057,7 +1395,8 @@ def _load_domains(path: str, domains_re: 're.Pattern',
                     current.append(pfam)
                 added += 1
                 if verbose:
-                    log.info("Added domain '%s' to protein '%s'", pfam, pid)
+                    log.info("Added domain '%s' to protein '%s'", pfam,
+                             'null' if pid is None else pid)
             else:
                 skipped += 1
                 if verbose:
@@ -1220,8 +1559,8 @@ def _is_transposable_element(
 def _create_gene_records(
     gff: GFF3Data,
     masker: str,
-    proteins: Dict[str, ProteinRecord],
-    domains: Dict[str, List[str]],
+    proteins: _Proteins,
+    domains: _Domains,
     id_mapper,
     coding_predicate: Callable[[Gff3Record], bool],
     te_domains: Set[str],
@@ -1255,13 +1594,13 @@ def _create_gene_records(
                 raise ValueError(f"Scaffold '{mrna.seqid}' of mRNA '{mrna.id}' has no "
                                  f"sequence; upstream ABAQS fails on this input")
             masked = _compute_cds_masked_factor(scaffold_seq, mrna, masker)
-            record_domains = domains.get(protein_id) if protein_id is not None else None
+            record_domains = domains.get(protein_id)
             is_te = _is_transposable_element(
                 mrna, record_domains, masked, te_domains, suspected_te_domains,
                 no_domain_cutoff, suspected_cutoff, verbose)
             records[mrna.id] = GeneRecord(
                 mrna, len(mrnas), cds_start, cds_end,
-                proteins.get(protein_id) if protein_id is not None else None,
+                proteins.get(protein_id),
                 record_domains, masked, is_te)
     ordered = _java_hash_order(list(records), java_string_hash)
     return {mrna_id: records[mrna_id] for mrna_id in ordered}
@@ -1578,8 +1917,8 @@ def _gene_records_from_layout(
     layout: _Layout,
     scaffolds: Dict[str, str],
     masker: str,
-    proteins: Dict[str, ProteinRecord],
-    domains: Dict[str, List[str]],
+    proteins: _Proteins,
+    domains: _Domains,
     id_mapper,
     te_domains: Set[str],
     suspected_te_domains: Set[str],
@@ -1622,13 +1961,13 @@ def _gene_records_from_layout(
                 if scaffolds.get(mrna.seqid) is None:
                     raise ValueError(f"Scaffold '{mrna.seqid}' of mRNA '{mrna.id}' has no "
                                      f"sequence; upstream ABAQS fails on this input")
-            record_domains = domains.get(protein_id) if protein_id is not None else None
+            record_domains = domains.get(protein_id)
             is_te = _is_transposable_element(
                 mrna, record_domains, masked, te_domains, suspected_te_domains,
                 no_domain_cutoff, suspected_cutoff, verbose)
             records[mrna.id] = GeneRecord(
                 mrna, len(coding), cds_start, cds_end,
-                proteins.get(protein_id) if protein_id is not None else None,
+                proteins.get(protein_id),
                 record_domains, masked, is_te)
     ordered = _java_hash_order(list(records), java_string_hash)
     return {mrna_id: records[mrna_id] for mrna_id in ordered}
@@ -1786,6 +2125,22 @@ def _mrnas_for_tracks(gff: GFF3Data) -> Optional[List[Gff3Record]]:
     return [mrna for mrna in mrnas if mrna.children]
 
 
+def _validate_mrna_ids(gff: GFF3Data) -> None:
+    """Check the original tree, before filtering can hide a duplicate with no children."""
+    seen: Set[str] = set()
+    for mrna in gff.get_records_by_predicate(lambda r: r.type == Gff3Type.mRNA):
+        if not mrna.id or not mrna.id.strip() or mrna.id in seen:
+            raise ErrorExitException(
+                f"Expected unique, nonempty mRNA IDs. Invalid ID: {mrna.id!r}")
+        seen.add(mrna.id)
+
+
+def _stable_track_order(mrnas: List[Gff3Record]) -> List[Gff3Record]:
+    """Make both greedy traversal and equal-start index entries independent of file order."""
+    # Natural keys alone equate forms such as tx2, TX2 and tx02.
+    return sorted(mrnas, key=lambda m: (_natural_key(m.id), m.id))
+
+
 def _detect_isoforms(gff: GFF3Data, gene_records: Dict[str, GeneRecord],
                      isoforms_min_overlap: float, verbose: bool = False,
                      shuffle_seed: Optional[int] = None,
@@ -1802,6 +2157,7 @@ def _detect_isoforms(gff: GFF3Data, gene_records: Dict[str, GeneRecord],
 
     ``fixes.zero_cds`` leaves mRNAs without CDS out of both steps;
     ``fixes.isoform_ties`` changes which member of a group is kept.
+    ``fixes.stable_overlaps`` also orders candidates before matching.
 
     With ``verbose`` the groups are returned in the order in which upstream
     iterates its result map (the order of the lines "is isoform, will be
@@ -1866,6 +2222,8 @@ def _detect_isoforms(gff: GFF3Data, gene_records: Dict[str, GeneRecord],
     else:
         track_mrnas = layout.track_mrnas()
         segment_cache = layout.segment_cache
+    if fixes.stable_overlaps and track_mrnas is not None:
+        track_mrnas = _stable_track_order(track_mrnas)
     excluded_so_far: Set[str] = set()
     overlapped_count = 0
     max_rounds = len(gene_records) + 2
@@ -1885,9 +2243,12 @@ def _detect_isoforms(gff: GFF3Data, gene_records: Dict[str, GeneRecord],
                 _filter_by_mrna_ids_to_exclude(exclude))
             if not gc.isenabled():
                 gc.collect()        # the previous clone is cyclic garbage
-            track = FeatureTrack.create_from_gff3(current, 'gff3Data', model=True,
-                                                  shuffle_seed=shuffle_seed,
-                                                  skip_without_cds=fixes.zero_cds)
+            mrnas = current.get_records_by_predicate(lambda r: r.type == Gff3Type.mRNA)
+            if fixes.stable_overlaps:
+                mrnas = _stable_track_order(mrnas)
+            track = FeatureTrack.create_from_mrnas(
+                mrnas, 'gff3Data', model=True, shuffle_seed=shuffle_seed,
+                skip_without_cds=fixes.zero_cds)
         mapping = FeatureTrack.map_two_tracks_by_position_overlap(
             track, track, FeaturePair.compare_by_overlap_desc,
             _log_mapping_progress if verbose else None)
@@ -1954,9 +2315,34 @@ def _log_mapping_progress(processed: int, total: int, mapped: int) -> None:
              f"{processed:,}", share, f"{mapped:,}")
 
 
-def _natural_key(text: str) -> List[Tuple[int, object]]:
-    return [(0, int(tok)) if tok.isdigit() else (1, tok.lower())
-            for tok in re.findall(r'\d+|\D+', text)]
+def _natural_compare_key(text: str) -> List[Tuple[int, int, bytes]]:
+    """Mirror TextHelper.compareStringAndNumbers in ABAQS 1.1.
+
+    Java compares two ASCII digit runs numerically and all other pairs as
+    UTF-16 strings. A nonnumeric run starts either below '0' or above '9',
+    so digit runs form one contiguous group between those two text ranges.
+    Compare significant digits by length then lexically, avoiding Python's
+    limit on conversion of long decimal strings to integers.
+    """
+    key = []
+    for token in re.findall(r'[0-9]+|[^0-9]+', text):
+        if '0' <= token[0] <= '9':
+            digits = token.lstrip('0')
+            key.append((1, len(digits), digits.encode('ascii')))
+        else:
+            key.append((0 if token[0] < '0' else 2, 0, token.encode('utf-16-be', 'surrogatepass')))
+    return key
+
+
+def _natural_compare(left: str, right: str) -> int:
+    """Compare two IDs using the same keys that are cached by list.sort."""
+    a, b = _natural_compare_key(left), _natural_compare_key(right)
+    return (a > b) - (a < b)
+
+
+def _natural_key(text: str) -> List[Tuple[int, int, bytes]]:
+    """Case-insensitive variant used for the verbose isoform list."""
+    return _natural_compare_key(text.lower())
 
 
 def _log_isoforms(isoforms: Dict[str, IsoformGroup]) -> None:
@@ -2103,12 +2489,6 @@ def _compute_protein_length_distribution_factor(
 # External tools (upstream --busco-command-line / --interpro-command-line)
 # ---------------------------------------------------------------------------
 
-def _natural_compare_key(text: str):
-    """Sort key equal to TextHelper.compareStringAndNumbers for typical ids."""
-    return [(0, int(tok), '') if tok.isdigit() else (1, 0, tok)
-            for tok in re.findall(r'\d+|\D+', text)]
-
-
 # SequenceHelper.AMINOACID_SEQUENCE_VALID. Upstream takes the first match
 # and reports an error unless it covers the whole sequence; an empty
 # sequence is an error too. Both amount to "no full match".
@@ -2116,13 +2496,18 @@ _AMINOACID_SEQUENCE_VALID = re.compile(r'[arndcqeghilkmfpstwyuvbzx]+\*?',
                                        re.IGNORECASE | re.ASCII)
 
 
-def _dump_fasta(proteins: Dict[str, ProteinRecord], path: str, fasta_width: int,
+def _dump_fasta(proteins: _Proteins, path: str, fasta_width: int,
                 remove_stop_codons: str = 'none') -> None:
     """Write proteins as FASTA, sorted by id. Mirrors ABAQS.dumpFasta(),
     with its three warning lines for a sequence that is not made of amino
     acid letters and at most one stop at the end."""
     with open_text_output(path) as out:
-        for protein in sorted(proteins.values(), key=lambda p: _natural_compare_key(p.protein_id)):
+        # Tied IDs such as p1 and p01 retain the iteration order of the
+        # upstream HashMap, keyed by the mapped ID rather than the header.
+        ids = _java_hash_order(list(proteins), lambda k: 0 if k is None else java_string_hash(k))
+        ids.sort(key=lambda k: _natural_compare_key(proteins[k].protein_id))
+        for key in ids:
+            protein = proteins[key]
             seq = protein.sequence
             if _AMINOACID_SEQUENCE_VALID.fullmatch(seq) is None:
                 log.warning("Potentially invalid protein sequence")
@@ -2193,39 +2578,55 @@ def _run_external(command: List[str], cwd: str, what: str) -> None:
 
 
 def _run_busco_command(busco_command: str, working_dir: str,
-                       proteins: Dict[str, ProteinRecord], fasta_width: int) -> BuscoData:
+                       proteins: _Proteins, fasta_width: int, *, strict: bool = False) -> BuscoData:
     """Run BUSCO on the proteins. Mirrors the --busco-command-line branch of
-    ABAQS.computeOrLoadBuscoData()."""
+    ABAQS.computeOrLoadBuscoData() unless strict output selection is requested."""
     busco_dir_text = _java_resolve(_java_path(working_dir), 'busco')
     busco_dir = Path(busco_dir_text)
-    command = [tok for tok in re.split(r'\s+', _substitute_working_dir(busco_command, busco_dir_text))
-               if tok]
     busco_dir.mkdir(parents=True, exist_ok=True)
+    if strict:
+        # Isolate concurrent runs and retain their files for inspection. Split
+        # first so spaces inside the substituted path stay in one argument.
+        busco_dir_text = tempfile.mkdtemp(prefix='run-', dir=str(busco_dir.resolve()))
+        command = [_substitute_working_dir(tok, busco_dir_text) for tok in busco_command.split()]
+    else:
+        command = _substitute_working_dir(busco_command, busco_dir_text).split()
     protein_fasta = _java_resolve(busco_dir_text, 'busco-proteins.fasta')
     _dump_fasta(proteins, protein_fasta, fasta_width, 'none')
     busco_output_text = _java_absolute(_java_resolve(busco_dir_text, 'busco-output'))
     busco_output = Path(busco_output_text)
     # The tool runs inside the busco folder and gets the proteins as an
-    # absolute path. --out_path is the folder as given with -wd, so a relative
+    # absolute path. By default --out_path follows -wd, so a relative
     # -wd names a folder below the one the tool runs in (as in upstream).
     command += ['--mode', 'prot', '--in', _java_absolute(protein_fasta), '--out_path', busco_dir_text,
                 '--out', busco_output.name, '--force']
     log.info("Computing BUSCO using command line '%s' in directory: '%s'", ' '.join(command), busco_dir_text)
     _run_external(command, busco_dir_text, 'BUSCO')
-    accepted = sorted(p for p in busco_output.iterdir()
-                      if p.is_file() and _BUSCO_OUTPUT_FILTER_RE.fullmatch(p.name)) \
-        if busco_output.is_dir() else []
+    # FilesHelper.loadDirectory visits immediate children in filesystem order.
+    first = None
+    if busco_output.is_dir():
+        summaries = (p for p in busco_output.iterdir()
+                     if p.is_file() and _BUSCO_OUTPUT_FILTER_RE.fullmatch(p.name))
+        first = next(summaries, None)
+        if strict and first is not None:
+            if next(summaries, None) is not None:
+                raise ErrorExitException(f"Multiple BUSCO summaries in '{busco_output}'")
+            if not first.resolve().is_relative_to(busco_dir_text):
+                raise ErrorExitException(f"BUSCO summary points outside the current run: '{first}'")
     log.info("Computing BUSCO completed")
-    if not accepted:
+    if first is None:
         raise ErrorExitException("No BUSCO output file produced")
-    found = _java_resolve(busco_output_text, accepted[0].name)
+    found = _java_resolve(busco_output_text, first.name)
     log.info("Found BUSCO output file: '%s'", found)
-    return BuscoData.of_file(found)
+    summary = BuscoData.of_file(found)
+    if strict and summary.total_groups <= 0:
+        raise ErrorExitException(f"BUSCO summary has no positive group total: '{found}'")
+    return summary
 
 
 def _run_interpro_command(interpro_command: str, working_dir: str,
-                          proteins: Dict[str, ProteinRecord], fasta_width: int,
-                          verbose: bool) -> Tuple[Dict[str, List[str]], int, int]:
+                          proteins: _Proteins, fasta_width: int,
+                          verbose: bool) -> Tuple[_Domains, int, int]:
     """Run InterProScan on the proteins. Mirrors the --interpro-command-line
     branch of ABAQS.loadOrComputePfamDomains()."""
     working_dir_text = _java_path(working_dir)
@@ -2466,11 +2867,16 @@ def compute_abaqs(
     fix_isoform_ties:          bool           = False,
     shuffle_seed:              Optional[int]  = None,
     gff3_protein_id_attr:      Optional[str]  = None,
+    compleasm_summary:         Optional[str]  = None,
+    lenient_gff3_attributes:   bool           = False,
+    strict_busco_output:       bool           = False,
+    stable_overlaps:           bool           = False,
+    strict_protein_ids:        bool           = False,
 ) -> ABAQSResult:
     """Run the ABAQS pipeline: one pass on the input, one pass after
     removing transposable-element mRNAs and all but the longest isoform.
 
-    Mirrors ABAQS.processInput() at upstream commit cbfe3c3.
+    Mirrors ABAQS.processInput() in v1.1.0.
 
     ``busco_auto_run``, the ``fix_*`` arguments and ``shuffle_seed`` are not
     upstream options and are off by default. ``busco_auto_run`` looks for,
@@ -2479,40 +2885,61 @@ def compute_abaqs(
     ``fix_internal_stops`` calls a model with an internal stop codon
     incomplete, ``fix_zero_cds`` leaves mRNAs without CDS out of isoform
     detection, and ``fix_isoform_ties`` keeps the lowest mRNA id among
-    isoforms of equal protein length.
+    isoforms of equal protein length. ``stable_overlaps`` includes that rule and
+    orders mRNAs by ID before overlap matching. It excludes ``shuffle_seed``.
+    ``strict_protein_ids`` requires unique mapped FASTA IDs and a distinct
+    nonempty protein sequence record for each coding transcript.
     ``shuffle_seed`` shuffles the feature order used by the overlap mapping,
     to test whether a result depends on an order that upstream leaves
-    undefined. ``gff3_protein_id_attr`` is the old name of
-    ``gff3_protein_id_mapper``. ``working_dir`` is used by the two external
+    undefined. Use gff3_protein_id_attr for a bare attribute
+    name and compleasm_summary for an explicit compleasm file. Set
+    lenient_gff3_attributes to accept legacy GFF3 attribute syntax. An explicit
+    busco_file always uses the native BUSCO parser regardless of
+    its name. ``working_dir`` is used by the two external
     commands only; without it the folder is ``$TMPDIR`` if that is set, else
-    the current directory.
+    the current directory. With ``strict_busco_output=True``, run the explicit
+    BUSCO command in a fresh directory and require a single summary from it.
     """
     log.info("Starting ABAQS version '%s'", VERSION)
     if verbose:
         _show_runtime()
+    if stable_overlaps and shuffle_seed is not None:
+        raise ValueError("stable_overlaps cannot be combined with shuffle_seed")
     fixes = Fixes(internal_stops=fix_internal_stops, zero_cds=fix_zero_cds,
-                  isoform_ties=fix_isoform_ties)
+                  isoform_ties=fix_isoform_ties or stable_overlaps,
+                  stable_overlaps=stable_overlaps)
     if gff3_protein_id_attr is not None:
-        gff3_protein_id_mapper = gff3_protein_id_attr
+        # Preserve existing full mapper specifications passed through the legacy alias.
+        gff3_protein_id_mapper = (gff3_protein_id_attr if ':' in gff3_protein_id_attr
+                                  else 'attributes:' + gff3_protein_id_attr)
+    if compleasm_summary is not None and any(
+            item is not None for item in (busco_string, busco_file, busco_command)):
+        raise ValueError("Pass either a compleasm summary or a BUSCO source")
+    if strict_busco_output and (not busco_command or not busco_command.strip() or
+                                busco_string is not None or busco_file is not None or busco_auto_run):
+        raise ValueError("strict_busco_output requires busco_command as the only BUSCO source")
     if working_dir is None:
         working_dir = _default_working_dir()
     masker = _resolve_masker(masker_function)
 
     # ---- Gene code ----
-    codes = load_gene_codes_file(gene_code_file) if gene_code_file else load_default_gene_codes()
-    gene_code = codes[gene_code_id]
+    codes = load_gene_codes_file(gene_code_file) if gene_code_file is not None else load_default_gene_codes()
+    # Java loads the table even with -ip, but only translation needs a valid ID.
 
     # ---- Annotation ----
-    parser_support = GffParserSupport.infer_from_file_name(input_gff3)
+    parser_support = GffParserSupport.infer_from_file_name(
+        input_gff3, lenient_attributes=lenient_gff3_attributes)
     log.info("Loading input %s from:'%s'",
              'GTF' if parser_support.name == 'gtf' else 'GFF3', input_gff3)
     gff = parse_gff3_file(input_gff3, parser_support)
+    if stable_overlaps or strict_protein_ids:
+        _validate_mrna_ids(gff)
     log.info("Data loaded, total %s records (%s top-level records)",
              f"{len(gff.records):,}", f"{_count_top_level_regular(gff):,}")
     _log_type_counts(gff, parser_support)
 
     # ---- Scaffolds ----
-    if input_scaffolds_fasta:
+    if input_scaffolds_fasta is not None:
         gff = gff.replace_scaffolds(_load_scaffolds_fasta(input_scaffolds_fasta))
     elif not gff.has_scaffolds():
         raise ErrorExitException("You need to provide ether path to scaffolds fasta or "
@@ -2522,26 +2949,31 @@ def compute_abaqs(
     # ---- Mappers ----
     gff_id_mapper = _make_gff3_protein_id_mapper(gff3_protein_id_mapper)
     fasta_id_mapper = _make_fasta_protein_id_mapper(
-        protein_fasta_id_pattern or DEFAULT_PROTEIN_FASTA_TO_PROTEIN_ID_MAPPER)
+        DEFAULT_PROTEIN_FASTA_TO_PROTEIN_ID_MAPPER if protein_fasta_id_pattern is None
+        else protein_fasta_id_pattern)
     coding_predicate = parser_support.gene_coding_predicate()
     # The record tree read once; None for GTF and for unusual shapes.
     layout = _read_layout(gff) if type(parser_support) is GffParserSupport else None
 
     # ---- Proteins ----
-    if input_proteins_fasta:
-        proteins = _load_proteins_fasta(input_proteins_fasta, fasta_id_mapper)
+    if input_proteins_fasta is not None:
+        proteins = _load_proteins_fasta(input_proteins_fasta, fasta_id_mapper,
+                                        strict=strict_protein_ids)
     else:
+        gene_code = codes[gene_code_id]
         proteins = _translate_proteins(gff, gff_id_mapper, coding_predicate, gene_code, verbose,
                                        layout)
+    if strict_protein_ids:
+        _validate_protein_ids(gff, coding_predicate, gff_id_mapper, proteins)
     log.info("Total %s proteins", f"{len(proteins):,}")
-    if output_proteins_fasta:
+    if output_proteins_fasta is not None:
         log.info("Writing proteins fasta to '%s'", output_proteins_fasta)
         _dump_fasta(proteins, output_proteins_fasta, fasta_width, 'none')
         log.info("Wrote total %s protein sequences", f"{len(proteins):,}")
 
     # ---- Domains ----
-    if input_domains:
-        if domains_pattern:
+    if input_domains is not None:
+        if domains_pattern is not None:
             domains_re = compile_java_regex(domains_pattern)
         else:
             domains_re = compile_java_regex(DEFAULT_DOMAINS_MAPPER, re.IGNORECASE)
@@ -2551,9 +2983,7 @@ def compute_abaqs(
         domains, added, skipped = _run_interpro_command(
             interpro_command, working_dir, proteins, fasta_width, verbose)
     else:
-        log.warning("No domains file or Interpro command line specified. Upstream "
-                    "ABAQS stops here with a NullPointerException; continuing "
-                    "with no domains")
+        log.warning("No domains file or Interpro command line specified, assuming no domains")
         domains, added, skipped = {}, 0, 0
     log.info("Total added %s domains to %s unique proteins", f"{added:,}", f"{len(domains):,}")
     if skipped > 0:
@@ -2574,15 +3004,15 @@ def compute_abaqs(
     if busco_string:
         log.info("Using provided BUSCO summary:'%s'", busco_string)
         busco = BuscoData.of(busco_string, fix_counts=fix_busco_counts)
-    elif busco_file:
+    elif busco_file is not None:
         log.info("Loading BUSCO from file:'%s'", busco_file)
-        bf_name = Path(busco_file).name.lower()
-        if bf_name == 'summary.txt' or 'compleasm' in bf_name:
-            busco = BuscoData.of_compleasm_file(busco_file)
-        else:
-            busco = BuscoData.of_file(busco_file)
+        busco = BuscoData.of_file(busco_file)
+    elif compleasm_summary is not None:
+        log.info("Loading compleasm from file:'%s'", compleasm_summary)
+        busco = BuscoData.of_compleasm_file(compleasm_summary)
     elif busco_command:
-        busco = _run_busco_command(busco_command, working_dir, proteins, fasta_width)
+        busco = _run_busco_command(busco_command, working_dir, proteins, fasta_width,
+                                   strict=strict_busco_output)
     elif busco_auto_run and input_scaffolds_fasta:
         busco = _load_or_run_busco_data(input_scaffolds_fasta, busco_lineage, busco_threads)
     else:
@@ -2668,7 +3098,7 @@ def compute_abaqs(
         parser_support   = parser_support,
     )
 
-    if output_gff:
+    if output_gff is not None:
         write_filtered_gff(result, output_gff, fasta_width)
     if verbose:
         log.info("ABAQS score for '%s' before filtering:%s", input_gff3, _f(before.abaqs_score, 4))

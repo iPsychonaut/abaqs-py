@@ -26,7 +26,7 @@ folder, so the files on disk describe the second pass (after filtering).
 
 Usage:
     python3 tests/parity/make_java_goldens.py --jar /path/to/abaqs-jar-with-dependencies.jar \
-        --commit cbfe3c3 [--case NAME ...]
+        --commit d10ff7d7a6f924d23cae83939dfe91a98883980c [--case NAME ...]
 """
 from __future__ import annotations
 
@@ -71,7 +71,7 @@ def main() -> int:
             continue
         ext = og_ext.get(name) or ("gtf" if any(x.endswith(".gtf") for x in args) else "gff3")
         with tempfile.TemporaryDirectory() as tmp:
-            tmp = Path(tmp)
+            tmp = Path(tmp).resolve()  # The external test tools use physical paths.
             args = [x.replace("{tools}", str(FIXTURES / "tools")).replace("{tmp}", str(tmp)) for x in args]
             cmd = [a.java, "-jar", str(jar), *args, "-v", "-vo", str(tmp),
                    "-og", str(tmp / f"filtered.{ext}"), "-o", str(tmp / "result.tsv")]

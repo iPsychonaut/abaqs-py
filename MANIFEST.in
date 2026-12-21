@@ -1,0 +1,13 @@
+# Keep the source distribution testable without adding fixtures to the wheel.
+include PARITY_REPORT.md UPSTREAM_FIXES.md
+include tests/conftest.py tests/test_*.py
+include tests/parity/*.py tests/parity/*.sh
+include tests/fixtures/cases.json tests/fixtures/generate_fixtures.py
+include tests/fixtures/tools/*.sh
+include tests/fixtures/data/synth1.* tests/fixtures/data/leading_stop.*
+include tests/fixtures/data/tied1432.gff3 tests/fixtures/data/MODELS.tsv
+include tests/fixtures/data/reference-proteins-length-distribution.*.tsv.gz
+include tests/fixtures/data/short_summary.specific.synth_odb10.synth1.txt
+recursive-include tests/fixtures/expected *.tsv *.txt *.sha256 *.gz
+include tests/published/README.md tests/published/export_tables.py
+include tests/published/S1A.csv tests/published/S1B.csv tests/published/S4.csv tests/published/S5.csv

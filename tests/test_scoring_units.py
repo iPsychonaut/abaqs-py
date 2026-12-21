@@ -214,8 +214,8 @@ def _one_mrna():
     ("attributes:proteinId:.*->{0}", "42"),          # previous upstream default
     ("attributes:Name:jgi\\|\\w+\\|(\\d+)->p{1}", "p42"),
     ("seqid::(.*)->{1}_x", "s1_x"),
-    ("source", None),                                # bare name: attribute "source", absent
-    ("proteinId", "42"),                             # bare attribute name (Python extension)
+    ("source", "src"),
+    ("attributes", "42"),
     ("attributes:missing:.*->{0}", None),
     ("attributes:proteinId:(\\d)->{1}", None),       # pattern must match the whole value
 ])

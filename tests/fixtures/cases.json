@@ -1,5 +1,5 @@
 {
-  "_comment": "Argument sets shared by the Java golden runner and the pytest parity tests. Paths are relative to tests/fixtures/data. Both tools also get -v, -vo <dir>, -og <dir>/filtered.<ext> and -o <dir>/result.tsv; abaqs-py gets no further option. In an argument, {tools} stands for tests/fixtures/tools and {tmp} for the output folder of the run. 'og_ext' sets the -og file extension for a case (default: same format as the input). 'extra_files' lists further files of a case, relative to {tmp}, whose SHA-256 is compared. 'java_fails' lists argument sets on which upstream stops with an exception; they have no golden output.",
+  "_comment": "Argument sets shared by the Java golden runner and the pytest parity tests. Paths are relative to tests/fixtures/data. Both tools also get -v, -vo <dir>, -og <dir>/filtered.<ext> and -o <dir>/result.tsv; abaqs-py gets no further option. In an argument, {tools} stands for tests/fixtures/tools and {tmp} for the output folder of the run. 'og_ext' sets the -og file extension for a case (default: same format as the input). 'extra_files' lists further files of a case, relative to {tmp}, whose SHA-256 is compared. 'java_fails' is empty at upstream v1.1.0 and is retained for manifest compatibility.",
   "cases": {
     "gff3_default": [
       "-ig",
@@ -226,6 +226,16 @@
       "leading_stop.fasta",
       "-id",
       "leading_stop.interpro.tsv"
+    ],
+    "gff3_no_domains": [
+      "-ig",
+      "synth1.gff3",
+      "-is",
+      "synth1.fasta"
+    ],
+    "gff3_embedded_fasta_no_domains": [
+      "-ig",
+      "synth1.embedded.gff3"
     ]
   },
   "og_ext": {
@@ -246,22 +256,5 @@
       "proteins.fasta"
     ]
   },
-  "java_fails": {
-    "gff3_no_domains": {
-      "args": [
-        "-ig",
-        "synth1.gff3",
-        "-is",
-        "synth1.fasta"
-      ],
-      "reason": "NullPointerException in ABAQS.loadOrComputePfamDomains when neither -id nor -icl is given"
-    },
-    "gff3_embedded_fasta_no_domains": {
-      "args": [
-        "-ig",
-        "synth1.embedded.gff3"
-      ],
-      "reason": "NullPointerException in ABAQS.loadOrComputePfamDomains when neither -id nor -icl is given"
-    }
-  }
+  "java_fails": {}
 }

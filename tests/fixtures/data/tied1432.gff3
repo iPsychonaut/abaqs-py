@@ -1,0 +1,23 @@
+##gff-version 3
+# synthetic fixture for abaqs-py parity tests
+#
+##sequence-region scaffold_1 1 36000
+##sequence-region scaffold_2 1 24000
+##sequence-region scaffold_3 1 2500
+##sequence-region scaffold_4 1 1200
+scaffold_1	synthetic	gene	201	563	0	+	.	ID=gene_1
+scaffold_1	synthetic	mRNA	201	563	.	+	.	ID=mRNA_1;Parent=gene_1
+scaffold_1	synthetic	exon	201	563	.	+	.	ID=exon_1_1;Parent=mRNA_1
+scaffold_1	synthetic	CDS	201	563	.	+	0	ID=CDS_1;Parent=mRNA_1
+scaffold_1	synthetic	gene	474	563	0	+	.	ID=gene_4
+scaffold_1	synthetic	mRNA	474	563	.	+	.	ID=mRNA_4;Parent=gene_4
+scaffold_1	synthetic	exon	474	563	.	+	.	ID=exon_4_4;Parent=mRNA_4
+scaffold_1	synthetic	CDS	474	563	.	+	0	ID=CDS_4;Parent=mRNA_4
+scaffold_1	synthetic	gene	201	440	0	+	.	ID=gene_3
+scaffold_1	synthetic	mRNA	201	440	.	+	.	ID=mRNA_3;Parent=gene_3
+scaffold_1	synthetic	exon	201	440	.	+	.	ID=exon_3_3;Parent=mRNA_3
+scaffold_1	synthetic	CDS	201	440	.	+	0	ID=CDS_3;Parent=mRNA_3
+scaffold_1	synthetic	gene	201	440	0	+	.	ID=gene_2
+scaffold_1	synthetic	mRNA	201	440	.	+	.	ID=mRNA_2;Parent=gene_2
+scaffold_1	synthetic	exon	201	440	.	+	.	ID=exon_2_2;Parent=mRNA_2
+scaffold_1	synthetic	CDS	201	440	.	+	0	ID=CDS_2;Parent=mRNA_2

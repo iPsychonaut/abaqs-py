@@ -20,6 +20,12 @@ for ((i = 0; i < ${#args[@]}; i++)); do
   esac
 done
 [ -s "$input" ] || { echo "fake_interproscan: input not found: $input" >&2; exit 3; }
+# Java can pass a logical /var path while bash resolves it to /private/var.
+# Normalize from the input path too, rather than recording the host temp path.
+interpro_dir="$(dirname "$input")"
+for ((i = 0; i < ${#recorded[@]}; i++)); do
+  recorded[$i]="${recorded[$i]/#$interpro_dir/<wd>/interpro}"
+done
 if grep -v '^>' "$input" | grep -q '[*]'; then
   echo "fake_interproscan: stop codon in input" >&2; exit 4
 fi

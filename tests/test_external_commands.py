@@ -27,7 +27,8 @@ pytestmark = pytest.mark.skipif(os.sep != "/" or shutil.which("bash") is None,
 RECORDER = r"""#!/usr/bin/env bash
 set -euo pipefail
 kind="$1"; shift
-{ echo "pwd: $PWD"; echo "args: $*"; echo "stdin bytes: $(wc -c < /dev/stdin)"; } > "$REC_DIR/$kind.txt"
+stdin_bytes=$(wc -c < /dev/stdin | tr -d '[:space:]')
+{ echo "pwd: $PWD"; echo "args: $*"; echo "stdin bytes: $stdin_bytes"; } > "$REC_DIR/$kind.txt"
 input=""; output=""; name=""; out_path="$PWD"
 args=("$@")
 for ((i = 0; i < ${#args[@]}; i++)); do
@@ -130,7 +131,7 @@ def test_default_without_tmpdir_is_the_current_directory(tmp_path):
         "stdin bytes: 0"]
     assert (f"Computing BUSCO using command line 'bash {tmp_path}/rec.sh busco --mode prot --in "
             f"{run}/./busco/busco-proteins.fasta --out_path ./busco --out busco-output --force' "
-            "in directory: './busco'") in proc.stderr
+            "in directory: './busco'") in proc.stdout
     # the tools write to the output stream of abaqs
     assert proc.stdout.count("says hello on stdout") == 2
     assert not (run / "result.tsv").exists()
@@ -152,7 +153,7 @@ def test_default_with_tmpdir_is_tmpdir(tmp_path):
         "stdin bytes: 0"]
     assert not (run / "busco").exists() and not (run / "interpro").exists()
     assert (f"Found BUSCO output file: '{tmpdir}/busco/busco-output/"
-            "short_summary.specific.synth_odb10.busco-output.txt'") in proc.stderr
+            "short_summary.specific.synth_odb10.busco-output.txt'") in proc.stdout
     assert (run / "result.tsv").read_text().count("ABAQS score") == 2
 
 
@@ -173,7 +174,7 @@ def test_relative_working_dir_busco_fails_as_upstream(tmp_path):
         f"args: --mode prot --in {run}/rel/sub/busco/busco-proteins.fasta --out_path rel/sub/busco "
         "--out busco-output --force",
         "stdin bytes: 0"]
-    assert "in directory: 'rel/sub/busco'" in proc.stderr
+    assert "in directory: 'rel/sub/busco'" in proc.stdout
 
 
 def test_relative_working_dir_interpro_fails_as_upstream(tmp_path):
@@ -187,3 +188,80 @@ def test_relative_working_dir_interpro_fails_as_upstream(tmp_path):
         "args: --applications Pfam --formats TSV --tempdir rel/sub/interpro "
         "--input rel/sub/interpro/interpro-proteins.fasta --outfile rel/sub/interpro/interpro-domains.tsv"]
     assert proc.stderr.splitlines()[-1] == "Interpro analisys failed, rc=1"
+
+
+def test_strict_busco_resolves_relative_directory_and_retains_output(tmp_path):
+    proc, seen, run = _run(tmp_path, ["--strict-busco-output", "-wd", "relative path"], interpro=False)
+    assert proc.returncode == 0, proc.stderr
+    (work,) = (run / "relative path/busco").glob("run-*")
+    assert seen["busco"] == [
+        f"pwd: {work}",
+        f"args: --mode prot --in {work}/busco-proteins.fasta --out_path {work} --out busco-output --force",
+        "stdin bytes: 0"]
+    assert (work / "busco-output/short_summary.specific.synth_odb10.busco-output.txt").is_file()
+    assert "ABAQS score:\t0.3345" in (run / "result.tsv").read_text()
+
+
+def test_strict_busco_never_reuses_previous_output(tmp_path, monkeypatch):
+    calls = []
+
+    def fake(command, cwd, what):
+        assert command[:2] == ["stub", f"--scratch={cwd}"]
+        calls.append(cwd)
+        if len(calls) == 1:
+            out = Path(cwd) / "busco-output"
+            out.mkdir()
+            shutil.copy(DATA / "short_summary.specific.synth_odb10.synth1.txt", out)
+
+    monkeypatch.setattr(scoring, "_run_external", fake)
+    args = ("stub --scratch=$[working-dir]", str(tmp_path / "work dir"), {}, 70)
+    summary = scoring._run_busco_command(*args, strict=True)
+    assert summary.complete == 720 / 758
+    with pytest.raises(scoring.ErrorExitException, match="No BUSCO output file"):
+        scoring._run_busco_command(*args, strict=True)
+    assert calls[0] != calls[1]
+
+
+@pytest.mark.parametrize("kind, message", [
+    ("duplicate", "Multiple BUSCO summaries"),
+    ("external", "outside the current run"),
+])
+def test_strict_busco_rejects_ambiguous_or_external_files(tmp_path, monkeypatch, kind, message):
+    def fake(command, cwd, what):
+        out = Path(cwd) / "busco-output"
+        out.mkdir()
+        source = DATA / "short_summary.specific.synth_odb10.synth1.txt"
+        if kind == "external":
+            (out / source.name).symlink_to(source)
+        else:
+            shutil.copy(source, out)
+            shutil.copy(source, out / "short_summary.specific.other.txt")
+
+    monkeypatch.setattr(scoring, "_run_external", fake)
+    with pytest.raises(scoring.ErrorExitException, match=message):
+        scoring._run_busco_command("stub", str(tmp_path), {}, 70, strict=True)
+
+
+@pytest.mark.parametrize("extras", [["-ib", "C:50%"], ["-ibf", "unused"], ["--busco-auto-run"]])
+def test_strict_busco_rejects_other_sources_before_launch(tmp_path, extras):
+    proc, seen, _ = _run(tmp_path, ["--strict-busco-output", *extras])
+    assert proc.returncode == 255
+    assert "--strict-busco-output requires -bcl" in proc.stderr
+    assert not seen
+
+
+def test_strict_busco_requires_command():
+    with pytest.raises(ValueError, match="strict_busco_output requires busco_command"):
+        scoring.compute_abaqs(input_gff3="unused", strict_busco_output=True)
+
+
+@pytest.mark.parametrize("total", ["", "0 Total BUSCO groups searched"])
+def test_strict_busco_requires_a_positive_total(tmp_path, monkeypatch, total):
+    def fake(command, cwd, what):
+        out = Path(cwd) / "busco-output"
+        out.mkdir()
+        (out / "short_summary.specific.test.txt").write_text("1 Complete BUSCOs (C)\n" + total)
+
+    monkeypatch.setattr(scoring, "_run_external", fake)
+    with pytest.raises(scoring.ErrorExitException, match="positive group total"):
+        scoring._run_busco_command("stub", str(tmp_path), {}, 70, strict=True)

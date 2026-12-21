@@ -1,0 +1,7 @@
+upstream: https://github.com/mycocosm-lbl/abaqs
+commit: d10ff7d7a6f924d23cae83939dfe91a98883980c
+jar sha256: 5fb51981ba900912fe8d320dcf449aea585253df01cea5b8f5f74825d3e0e3ae
+java -version:
+openjdk version "21.0.13.1" 2026-11-17 LTS
+OpenJDK Runtime Environment Temurin-21.0.13.1+2 (build 21.0.13.1+2-LTS)
+OpenJDK 64-Bit Server VM Temurin-21.0.13.1+2 (build 21.0.13.1+2-LTS, mixed mode, sharing)

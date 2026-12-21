@@ -256,13 +256,14 @@ _META_RE = re.compile(r'#[#!](\S+)\s*(.*)', re.ASCII)
 
 
 def old_parse_attributes(attr_str):
-    if not attr_str or attr_str == '.':
+    if not attr_str:
         return {}
     result = {}
-    for part in attr_str.split(';'):
-        if not part.strip():
-            continue
-        m = _ATTR_PARSE_RE.fullmatch(part) or _ATTR_PARSE_RE.fullmatch(part.strip())
+    parts = attr_str.split(';')
+    while parts and not parts[-1]:
+        parts.pop()
+    for part in parts:
+        m = _ATTR_PARSE_RE.fullmatch(part)
         if m:
             result[old_unescape(m.group(1))] = old_unescape(m.group(2))
         else:
@@ -271,9 +272,13 @@ def old_parse_attributes(attr_str):
 
 
 def old_strand_of(s):
+    """Reference lookup with the error behavior of ABAQS v1.1.0."""
     if not s:
-        return Strand.unknown
-    return {'+': Strand.plus, '-': Strand.minus, '.': Strand.none, '?': Strand.unknown}.get(s[0], Strand.unknown)
+        return None
+    try:
+        return Strand(s[0])
+    except ValueError:
+        raise ValueError(f"Illegal strand character: {s[0]!r}")
 
 
 def old_type_of(s):
@@ -305,9 +310,10 @@ def old_from_line(line, accept_missing_id, support):
             if key == 'FASTA':
                 return Gff3Record._fasta_marker()
             return Gff3Record._meta(key, val)
+        # Check the same required columns and trailing tabs as Java v1.1.0.
         parts = line.split('\t')
-        if len(parts) < 8:
-            return None
+        while parts and not parts[-1]:
+            parts.pop()
         seqid = old_unescape(parts[0])
         source = old_unescape(parts[1])
         type_ = support.to_type(parts[2])
@@ -326,7 +332,11 @@ def old_from_line(line, accept_missing_id, support):
             return Gff3Record._regular(None, seqid, source, type_, start, end, score, strand, phase, attrs)
         else:
             raise ValueError(f"Missing ID attribute in GFF3 line: {line!r}")
-    except (ValueError, IndexError) as e:
+    except IndexError as e:
+        raise ValueError(
+            f"Exception while parsing GFF3 line: {line!r} -- Malformed GFF/GTF record: "
+            f"expected at least 8 tab-separated columns, found {len(parts)}") from e
+    except ValueError as e:
         raise ValueError(f"Exception while parsing GFF3 line: {line!r} -- {e}") from e
 
 
@@ -405,7 +415,13 @@ def test_attribute_parsing_matches_the_replaced_code():
 
 def test_strand_and_type_lookup_match_the_replaced_code():
     for text in ['', '+', '-', '.', '?', 'x', '+-', '-+', ' +', 'plus']:
-        assert Strand.of(text) is old_strand_of(text)
+        try:
+            expected = old_strand_of(text)
+        except ValueError:
+            with pytest.raises(ValueError, match='Illegal strand character'):
+                Strand.of(text)
+        else:
+            assert Strand.of(text) is expected
     for text in [t.value for t in Gff3Type] + ['', 'Gene', 'mrna', 'cds ', 'chromosome']:
         assert Gff3Type.value_of_or_none(text) is old_type_of(text)
 
@@ -436,7 +452,13 @@ def test_record_writer_matches_the_replaced_code():
     for _ in range(3000):
         record = _random_record(rng)
         old, new = io.StringIO(), io.StringIO()
-        record._write_generic(old, support)
+        try:
+            record._write_generic(old, support)
+        except ValueError as error:
+            assert 'empty strand' in str(error)
+            with pytest.raises(ValueError, match='empty strand'):
+                record.write(new, support)
+            continue
         record.write(new, support)
         assert new.getvalue() == old.getvalue()
         escaped += '%' in old.getvalue()
@@ -502,13 +524,19 @@ def test_command_line_entry_runs_without_the_collector(tmp_path):
     for entry in ("main", "run"):
         out = tmp_path / entry
         (out / "vo").mkdir(parents=True)
-        code = ("import gc, sys\nfrom abaqs import cli\n"
-                f"cli.{entry}(sys.argv[1:])\nprint(gc.isenabled(), gc.get_freeze_count() > 0)\n")
+        # Some Python builds already have frozen objects at startup.
+        code = ("import gc, sys\nfrom abaqs import cli\nbefore_count = gc.get_freeze_count()\n"
+                f"cli.{entry}(sys.argv[1:])\nprint(gc.isenabled(), before_count, gc.get_freeze_count())\n")
         done = subprocess.run(
             [sys.executable, "-c", code, *arguments, "-o", str(out / "result.tsv"),
              "-og", str(out / "filtered.gff3"), "-vo", str(out / "vo")],
             cwd=ROOT, capture_output=True, text=True, check=True)
-        assert done.stdout.split() == (["True", "False"] if entry == "main" else ["False", "True"])
+        enabled, before, after = done.stdout.splitlines()[-1].split()
+        assert enabled == ("True" if entry == "main" else "False")
+        if entry == "main":
+            assert int(after) == int(before)
+        else:
+            assert int(after) > int(before)
         files[entry] = {str(f.relative_to(out)): f.read_bytes() for f in sorted(out.rglob("*")) if f.is_file()}
     assert len(files["main"]) == 4 and files["run"] == files["main"]
     module = subprocess.run([sys.executable, "-m", "abaqs", "--version"], cwd=ROOT, capture_output=True, text=True)

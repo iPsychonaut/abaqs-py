@@ -1,0 +1,34 @@
+ABAQS from input:	'synth1.gtf'
+before filtering
+
+Total records:	73
+Total genes:	72
+Total scaffolds:	4
+Total proteins:	78
+Total proteins with domains:	17
+Total unique domains:	6
+Protein lengths distribution factor:	0.2865
+Incomplete genes factor:	0.6154
+Transposable elements factor:	0.1282
+Isoforms count:	21
+Isoforms factor:	0.2692
+BUSCO duplicated factor:	0.1061
+BUSCO complete factor:	0.9499
+ABAQS score:	0.3288
+
+ABAQS after filtering
+
+Total records:	49
+Total genes:	48
+Total scaffolds:	3
+Total proteins:	48
+Total proteins with domains:	9
+Total unique domains:	3
+Protein lengths distribution factor:	0.2915
+Incomplete genes factor:	0.5833
+Transposable elements factor:	0.0000
+Isoforms count:	2
+Isoforms factor:	0.0417
+BUSCO duplicated factor:	0.1061
+BUSCO complete factor:	0.9499
+ABAQS score:	0.3753
